@@ -320,6 +320,32 @@ public sealed class RemoteServicesTests
         Assert.Equal("Tiny-Model", reference.Target);
     }
 
+    /// <summary>
+    /// D4: a download started with a saved token records the token's name on the master's operation reference (never the
+    /// value), so Tokens can list it; a raw token, or a name without a token, records none, and a reference without the
+    /// field (as written before) reads back with no name.
+    /// </summary>
+    [Fact]
+    public async Task Download_WithASavedToken_RecordsItsNameOnTheReference_NeverTheValue()
+    {
+        await using var env = await Env.StartAsync();
+        var downloader = new RemoteHuggingFaceDownloader(NodeId, env.Factory, env.Runner);
+        const string Token = "hf_namedDownloadSecret_0123456789";
+
+        await downloader.StartAsync(new DownloadRequest(AgentContractSeed.DownloadRepo, Token: Token, Folder: "named") { TokenName = "hf-team" }, Ct);
+        await downloader.StartAsync(new DownloadRequest(AgentContractSeed.DownloadRepo, Token: Token, Folder: "raw"), Ct);
+        await downloader.StartAsync(new DownloadRequest(AgentContractSeed.DownloadRepo, Folder: "public") { TokenName = "hf-team" }, Ct);
+
+        string file = await File.ReadAllTextAsync(Path.Combine(env.DataDir, "operations.json"), Ct);
+        Assert.DoesNotContain(Token, file, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(file, "hf-team"));
+        using var reread = new JsonAgentOperationReferenceStore(Options.Create(new MirbadLLMOptions { DataPath = env.DataDir }), TimeProvider.System);
+        var references = await reread.ListAsync(Ct);
+        Assert.Equal("hf-team", references.Single(r => r.Target == "named").TokenName);
+        Assert.Null(references.Single(r => r.Target == "raw").TokenName);
+        Assert.Null(references.Single(r => r.Target == "public").TokenName);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

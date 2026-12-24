@@ -164,6 +164,72 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ANodeThatStopsAnswering_IsDescribedInPlainWords_WithTheResponseShapeKept()
+    {
+        // XC-05 (owner answer 2 on phase 6): the reason and the refusal were the exception's message ("…unreachable: Connection refused (…)").
+        var cache = new RemoteJobTests.FakeNodeCache(new NodeLiveStatus { NodeId = "dgx", NodeUid = "uid", State = NodeState.Online });
+        using var factory = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<INodeStatusCache>(cache)));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var read = await factory.Services.GetRequiredService<IApiKeyStore>().CreateAsync("reader", ApiKeyScope.McpRead);
+        await ((AgentClientFactory)factory.Services.GetRequiredService<IAgentClientFactory>()).RefreshAsync(TestContext.Current.CancellationToken);
+        await _factory.StopAgentAsync();
+
+        JsonElement listed = Result(await CallTool(client, read.FullKey, "mirbad_list_downloads", new { }));
+        JsonElement structured = listed.GetProperty("structuredContent");
+        Assert.Equal("dgx", structured.GetProperty("nodeId").GetString());
+        Assert.False(structured.GetProperty("available").GetBoolean());
+        Assert.Equal(0, structured.GetProperty("page").GetProperty("total").GetInt32());
+        string reason = structured.GetProperty("reason").GetString()!;
+        Assert.StartsWith("The downloads on node 'dgx' cannot be read now. ", reason, StringComparison.Ordinal);
+        Assert.EndsWith("then try again.", reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("unreachable:", reason, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", reason, StringComparison.Ordinal);
+
+        string refused = AssertToolError(await CallTool(client, read.FullKey, "mirbad_get_download", new { folder = "qwen" }));
+        Assert.StartsWith("An error occurred invoking 'mirbad_get_download': Download 'qwen' on node 'dgx' cannot be read now. ", refused, StringComparison.Ordinal);
+        Assert.EndsWith("then try again.", refused, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARefusalOfEachToolFamily_KeepsTheErrorShape_AndNamesTheObjectAndTheNextStep()
+    {
+        using var client = Client();
+        var read = await Keys().CreateAsync("reader", ApiKeyScope.McpRead);
+        (string Tool, object Arguments, string Text)[] refusals =
+        [
+            ("mirbad_list_node_runtimes", new { nodeId = "nope" }, "Node 'nope' was not found; use mirbad_list_nodes to refresh."),
+            ("mirbad_get_model", new { modelId = "nope" }, "Model 'nope' was not found; use mirbad_list_models to refresh."),
+            ("mirbad_get_job", new { jobId = "nope" }, "Active job 'nope' was not found; use mirbad_list_jobs to refresh."),
+            ("mirbad_get_stable_name", new { name = "nope" }, "Stable name 'nope' was not found; use mirbad_list_stable_names to refresh."),
+            ("mirbad_get_recipe_install", new { modelId = "nope" }, "Model 'nope' was not found; use mirbad_list_models to refresh."),
+            ("mirbad_delete_model", new { modelId = "nope" }, "MCP Operator scope is required for this mutation; no state was changed (403 equivalent)."),
+        ];
+
+        foreach (var (tool, arguments, text) in refusals)
+        {
+            // The SDK puts the tool's name in front of the tool's own sentence.
+            Assert.Equal($"An error occurred invoking '{tool}': {text}", AssertToolError(await CallTool(client, read.FullKey, tool, arguments)));
+        }
+    }
+
+    /// <summary>The JSON-RPC result of a tools/call answer (sent as one server-sent event).</summary>
+    private static JsonElement Result(string answer)
+    {
+        using var document = JsonDocument.Parse(answer[(answer.IndexOf("data: ", StringComparison.Ordinal) + 6)..]);
+        return document.RootElement.GetProperty("result").Clone();
+    }
+
+    /// <summary>A tool error in the MCP shape a client reads (isError, one text content item); returns its text.</summary>
+    private static string AssertToolError(string answer)
+    {
+        JsonElement result = Result(answer);
+        Assert.True(result.GetProperty("isError").GetBoolean(), answer);
+        JsonElement content = Assert.Single(result.GetProperty("content").EnumerateArray());
+        Assert.Equal("text", content.GetProperty("type").GetString());
+        return content.GetProperty("text").GetString()!;
+    }
+
+    [Fact]
     public async Task FleetHealth_IsNotHealthy_WithNoKnownNodes()
     {
         using var client = Client();
@@ -209,6 +275,30 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Deploy_OnLlamaCpp_WhenTheNativeOneIsNotAvailable_KeepsMainsProcessDelivery_AndRefusesAnImage()
+    {
+        // The console's editor leaves an unavailable runtime out (phase 8 item 9); the MCP tool keeps main's lookup.
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(LlamaCppProcess with { Available = false }));
+
+        string withImage = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "native-gguf", servedName = "native", repoId = "org/native-GGUF", folder = "native-gguf", nodeId = "dgx",
+            runtime = "llamacpp", modelFile = "native-q8.gguf", image = "ghcr.io/ggml-org/llama.cpp:server",
+        });
+        Assert.Contains("runs llama.cpp as a native process, so it does not use image.", withImage, StringComparison.Ordinal); // "Node 'dgx' …", its quotes JSON-escaped
+        Assert.Null(await Models().GetAsync("native-gguf"));
+
+        string result = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "native-gguf", servedName = "native", repoId = "org/native-GGUF", folder = "native-gguf", nodeId = "dgx",
+            runtime = "llamacpp", modelFile = "native-q8.gguf",
+        });
+        Assert.DoesNotContain("\"isError\":true", result, StringComparison.Ordinal);
+        Assert.Equal(LaunchDelivery.Process, (await Models().GetAsync("native-gguf"))!.LlamaCpp!.Delivery);
+    }
+
+    [Fact]
     public async Task DeployAndUpdate_OnLlamaCpp_UseContextPerSlotAndParallelInLaunchArgs()
     {
         using var client = Client();
@@ -230,7 +320,7 @@ public sealed class McpEndpointTests : IDisposable
         Assert.Equal((524_288, 2), (model.LlamaCpp!.ContextSize, model.LlamaCpp.Parallel));
 
         var slotsUpdate = await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, parallelSlots = 1 });
-        Assert.Contains("Parallel slots", slotsUpdate, StringComparison.Ordinal);
+        Assert.Contains("Concurrent requests", slotsUpdate, StringComparison.Ordinal);
         model = (await Models().GetAsync(model.Id))!;
         Assert.Equal((524_288, 1), (model.LlamaCpp!.ContextSize, model.LlamaCpp.Parallel));
         Assert.Equal(["-c", "524288", "-np", "1"], LlamaCppArgsBuilder.Build(model, gpuCount: 0).SkipWhile(arg => arg != "-c").Take(4));
@@ -628,7 +718,7 @@ public sealed class McpEndpointTests : IDisposable
         string updated = await CallTool(client, key, "mirbad_update_model", new { modelId = "sg", extraArgs = Parsers, speculativeTokens = 8 });
 
         Assert.DoesNotContain("\"isError\":true", updated, StringComparison.Ordinal);
-        Assert.Contains("Container extra args: none \\u2192 --tool-call-parser qwen3_coder", updated, StringComparison.Ordinal);
+        Assert.Contains("Extra args: none \\u2192 --tool-call-parser qwen3_coder", updated, StringComparison.Ordinal);
         Assert.Contains("mirbad_stop_model", updated, StringComparison.Ordinal);
         var model = await Models().GetAsync("sg");
         Assert.Equal(Parsers, model!.Container!.ExtraArgs);

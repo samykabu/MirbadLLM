@@ -1,3 +1,4 @@
+using System.Globalization;
 using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
@@ -66,9 +67,135 @@ public sealed record JobGroup(string Key, ScenarioJob? Job, DateTimeOffset Start
 /// measurement. Executions outside any saved job (single sweeps, records older than durable jobs) form one standalone
 /// group, so no historical record disappears.
 /// </summary>
-public static class BenchmarkJobResults
+public static partial class BenchmarkJobResults
 {
     public const string StandaloneKey = "standalone";
+
+    /// <summary>
+    /// The one cleanup of a saved note, reason or error before a page shows it (review XC-05, owner decision 3 on phase 3):
+    /// records saved before jobs stopped saving exception messages can hold one. It drops stack lines ("at …"), an
+    /// inner-exception chain ("---&gt; …") and exception type names ("System.IO.IOException: "), and "The model returned
+    /// HTTP 503: {json body}" keeps the status and the body's own message ("…HTTP 503: The model is still loading"), never
+    /// the raw body. A plain sentence passes unchanged; text that was nothing but a stack reads "The server log has the details.".
+    /// </summary>
+    public static string? PlainReason(string? error)
+    {
+        if (string.IsNullOrWhiteSpace(error))
+        {
+            return error;
+        }
+
+        error = WithoutExceptionText(error);
+        if (HttpBody().Match(error) is not { Success: true } match)
+        {
+            return error;
+        }
+
+        try
+        {
+            using var body = System.Text.Json.JsonDocument.Parse(match.Groups["body"].Value);
+            var root = body.RootElement;
+            string? message = root.ValueKind != System.Text.Json.JsonValueKind.Object ? null
+                : root.TryGetProperty("error", out var e) && e.ValueKind == System.Text.Json.JsonValueKind.Object && e.TryGetProperty("message", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
+                : root.TryGetProperty("error", out e) && e.ValueKind == System.Text.Json.JsonValueKind.String ? e.GetString()
+                : root.TryGetProperty("message", out m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
+                : root.TryGetProperty("detail", out m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
+                : null;
+            string head = match.Groups["head"].Value;
+            return string.IsNullOrWhiteSpace(message) ? head : $"{head}: {message.Trim()}"; // the page ends the sentence, as with any saved error
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return error; // not JSON after all: the saved text is all there is
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<head>.*\bHTTP \d{3})\s*:\s*(?<body>[\{\[].*)$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
+    private static partial System.Text.RegularExpressions.Regex HttpBody();
+
+    /// <summary>A .NET exception type name, with its namespace and an HRESULT when printed ("System.Net.Http.HttpRequestException (0x80004005): ").</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:\b[A-Za-z_]\w*\.)*\b\w*Exception\b(?:\s*\(0x[0-9A-Fa-f]+\))?\s*:?[ \t]*", System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
+    private static partial System.Text.RegularExpressions.Regex ExceptionType();
+
+    /// <summary>A stack frame ("   at Namespace.Type.Method(Args) in file:line 12") or a stack marker ("--- End of stack trace …").</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*(?:at\s+\S+\(.*|at\s+[\w.`<>$]+\.[\w`<>$]+.*|---\s*End of .*)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
+    private static partial System.Text.RegularExpressions.Regex StackLine();
+
+    private static string WithoutExceptionText(string text)
+    {
+        int inner = text.IndexOf("--->", StringComparison.Ordinal);
+        if (inner >= 0)
+        {
+            text = text[..inner]; // an inner-exception chain is never shown; its outer message is
+        }
+
+        var lines = text.Split('\n')
+            .Where(line => !StackLine().IsMatch(line))
+            .Select(line => ExceptionType().Replace(line, "").Trim())
+            .Where(line => line.Length > 0)
+            .ToList();
+        return lines.Count == 0 ? "The server log has the details." : string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// What a job saves instead of an exception's message (owner decision 3 on phase 3): the cause in plain words. An
+    /// exception the product throws itself (an <see cref="InvalidOperationException"/>, an <see cref="ArgumentException"/> or a MirbadLLM exception type,
+    /// raised from MirbadLLM code) carries the product's own sentence, such as a start refusal, and keeps it through
+    /// <see cref="PlainReason"/>; any other exception (a file, a network, a parser, a bug) is named by its kind only. The
+    /// caller logs the exception itself.
+    /// </summary>
+    public static string PlainCause(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (IsProductSentence(exception) && PlainReason(exception.Message) is { Length: > 0 } own)
+        {
+            return own;
+        }
+
+        return exception switch
+        {
+            TimeoutException or OperationCanceledException => "A call did not answer in time.",
+            HttpRequestException { StatusCode: { } status } => string.Create(CultureInfo.InvariantCulture, $"A call was answered with HTTP {(int)status}."),
+            HttpRequestException or System.Net.Sockets.SocketException => "A node or the model could not be reached.",
+            UnauthorizedAccessException or IOException => "A file on this host could not be read or written.",
+            System.Text.Json.JsonException or FormatException => "An answer or a saved record could not be read.",
+            _ => "An unexpected error stopped it. The server log has the details.",
+        };
+    }
+
+    private static bool IsProductSentence(Exception exception)
+    {
+        var type = exception.GetType();
+        bool productType = exception is InvalidOperationException or ArgumentException || IsProductAssembly(type.Assembly);
+        // The place it was thrown, so a framework InvalidOperationException ("Sequence contains no elements") is not taken for the product's words.
+        return productType && exception.TargetSite?.DeclaringType?.Assembly is { } thrownIn && IsProductAssembly(thrownIn);
+    }
+
+    private static bool IsProductAssembly(System.Reflection.Assembly assembly) =>
+        assembly.GetName().Name?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// A saved job with its note, recovery note, outcome reasons and baseline errors through <see cref="PlainReason"/>: a
+    /// record saved before jobs stopped saving exception messages reads without stack or type names. The file is not changed.
+    /// </summary>
+    public static ScenarioJob Plain(ScenarioJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return job with
+        {
+            Note = PlainReason(job.Note),
+            RecoveryNote = PlainReason(job.RecoveryNote),
+            Outcomes = job.Outcomes?.Select(o => o with { Reason = PlainReason(o.Reason) }).ToList(),
+            Baselines = job.Baselines?.Select(b => b with { Error = PlainReason(b.Error) }).ToList(),
+        };
+    }
+
+    /// <summary>A saved execution with its note through <see cref="PlainReason"/> (trial errors are cleaned per cell).</summary>
+    public static ScenarioExecution Plain(ScenarioExecution run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.Note is null ? run : run with { Note = PlainReason(run.Note) };
+    }
 
     public static IReadOnlyList<JobGroup> Build(IReadOnlyList<ScenarioJob> jobs, IReadOnlyList<ScenarioExecution> runs,
         IReadOnlyList<ScenarioRevision> revisions, IReadOnlyList<PublicationRecord> publications,
@@ -81,6 +208,8 @@ public static class BenchmarkJobResults
         ArgumentNullException.ThrowIfNull(jobRunning);
         ArgumentNullException.ThrowIfNull(standaloneLive);
         models ??= new Dictionary<string, ModelDefinition>(StringComparer.Ordinal);
+        jobs = [.. jobs.Select(Plain)];
+        runs = [.. runs.Select(Plain)];
         var published = publications.Where(p => p.Active).Select(p => p.ScenarioTrial).OfType<(Guid, int, int)>().ToHashSet();
         var byRevision = revisions.GroupBy(r => r.Revision).ToDictionary(g => g.Key, g => g.First());
         var jobIds = jobs.Select(j => j.Id).ToHashSet();
@@ -230,14 +359,14 @@ public static class BenchmarkJobResults
             var recorded = run.Trials.Where(t => t.Window == window).ToList();
             if (recorded.FirstOrDefault(t => t.Repetition == 0) is { } whole)
             {
-                cells.Add(new(window, 0, PublicationEvidence.IsSkip(whole) ? TrialCellState.Skipped : TrialCellState.Failed, whole, whole.Error, false));
+                cells.Add(new(window, 0, PublicationEvidence.IsSkip(whole) ? TrialCellState.Skipped : TrialCellState.Failed, whole, PlainReason(whole.Error), false));
                 continue;
             }
             int last = Math.Max(reps, recorded.Select(t => t.Repetition).DefaultIfEmpty(0).Max());
             for (int r = 1; r <= last; r++)
             {
                 if (recorded.FirstOrDefault(t => t.Repetition == r) is { } trial)
-                    cells.Add(new(window, r, trial.Sample is null ? TrialCellState.Failed : TrialCellState.Done, trial, trial.Error,
+                    cells.Add(new(window, r, trial.Sample is null ? TrialCellState.Failed : TrialCellState.Done, trial, PlainReason(trial.Error),
                         trial.Sample is not null && published.Contains((run.Id, window, r))));
                 else
                     cells.Add(Missing(window, r));

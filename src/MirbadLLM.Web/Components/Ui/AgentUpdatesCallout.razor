@@ -1,55 +1,112 @@
 @namespace MirbadLLM.Web.Components.Ui
+@using System.Globalization
 @using MirbadLLM.Web.Api
+@using MirbadLLM.Orchestration.Agents
 @inject IServiceProvider Services
-@* Nodes page: the agents from another build than MirbadLLM (docs/multinode/agent-updates.md §3), "Update all" for the
-   ones that can be pushed, and the fleet's automatic updates. Each node's page has the notes and the manual steps. *@
+@inject ILogger<AgentUpdatesCallout> Log
+@* Nodes page: the agents from another build than MirbadLLM (docs/multinode/agent-updates.md §3), listed on arrival
+   (changes.md 6.4), "Update N nodes" for the ones that can be pushed, and the fleet's automatic updates. Both ask first:
+   the confirmation lists the nodes it touches and says each agent restarts. Each node's page has the notes and the
+   manual steps. It draws option C's "Agents" line; put it in the node table card's Tools. *@
 
 @{
-    var outdated = Admin?.OutdatedAgents() ?? [];
+    var outdated = Outdated;
     int pushable = outdated.Count(o => o.Blocker is null);
-    bool automatic = Admin?.UpdateSettings?.Automatic == true;
+    bool automatic = Automatic;
     // An admin always sees the switch, so automatic updates can be turned on while every agent is current.
     bool canSwitch = Admin?.UpdateSettings is not null && Caller is not null;
+    bool canPush = Caller is not null && Admin is not null && pushable > 0;
 }
-@if (outdated.Count > 0 || automatic || canSwitch)
-{
-    <div class="agent-updates" data-testid="agent-updates">
-        @if (canSwitch)
+<div class="agent-updates-c" aria-label="Agent updates" data-testid="agent-updates">
+    <span class="c-h3">Agents</span>
+    @if (outdated.Count > 0)
+    {
+        <StateBadge Badge="true" Tone="Tone.Busy" Icon="warning" Text="@string.Create(CultureInfo.InvariantCulture, $"{outdated.Count} outdated")" TestId="agent-updates-title" />
+        <span class="c-small" data-testid="agent-updates-list">
+            @foreach (var (node, blocker) in outdated)
+            {
+                <span data-testid="@($"agent-updates-{node.NodeId}")"><a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
+                    runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @Ended(node) @(blocker ?? "It can be updated from here.")</span>@(" ")
+            }
+            This master is <span class="c-num">@ProductVersion.Display(ProductVersion.Controller)</span>.
+        </span>
+        @if (canPush)
         {
-            <button type="button" role="switch" aria-checked="@(automatic ? "true" : "false")" class="btn btn-sm" disabled="@_busy" data-testid="agent-updates-automatic" @onclick="() => SetAutomaticAsync(!automatic)">
-                <span class="switch-track" aria-hidden="true"></span> Auto-update agents
-            </button>
+            <ActionButton Small="true" Icon="download" aria-haspopup="dialog" TestId="agent-updates-all" OnClick="AskUpdateAll">Update @NodesText(pushable)…</ActionButton>
         }
-        @if (outdated.Count > 0)
-        {
-            <details><summary data-testid="agent-updates-title">@outdated.Count awaiting update</summary>
-                <ul class="agent-updates-list">
-                    @foreach (var (node, blocker) in outdated)
-                    {
-                        <li data-testid="@($"agent-updates-{node.NodeId}")">
-                            <a href="@($"nodes/{Uri.EscapeDataString(node.NodeId)}")">@(node.DisplayName ?? node.NodeId)</a>
-                            <span class="num muted">@ProductVersion.Display(node.AgentVersion)</span>
-                            <span class="muted">· @(blocker ?? "can be updated from here")</span>
-                        </li>
-                    }
-                </ul>
-                @if (Caller is not null && Admin is not null)
-                {
-                    @if (pushable > 0)
-                    {
-                        <button type="button" class="btn btn-sm btn-primary" data-testid="agent-updates-all" disabled="@(_busy)" @onclick="UpdateAllAsync">
-                            <Icon Name="download" /> Update @(pushable == 1 ? "1 node" : $"{pushable} nodes")
-                        </button>
-                    }
-                }
-            </details>
-        }
-        @if (_message is not null)
-        {
-            <small role="status" data-testid="agent-updates-message">@_message</small>
-        }
-    </div>
-}
+    }
+    else
+    {
+        <StateBadge Badge="true" Tone="Tone.Ready" Icon="state-ready" Text="@($"All on {ProductVersion.Display(ProductVersion.Controller)}")" TestId="agent-updates-title" />
+    }
+    @if (canSwitch || automatic)
+    {
+        <div class="c-right">
+            <span data-testid="agent-updates-automatic-state">Automatic agent updates: <b>@(automatic ? "On" : "Off")</b></span>
+            @if (canSwitch)
+            {
+                <ActionButton Small="true" aria-haspopup="dialog" TestId="agent-updates-automatic" OnClick="() => AskAutomatic(!automatic)">@(automatic ? "Turn off…" : "Turn on…")</ActionButton>
+            }
+        </div>
+    }
+    @if (!OnOutcome.HasDelegate)
+    {
+        <ResultLine Outcome="_outcome" TestId="agent-updates-message" />
+    }
+</div>
+
+<ConfirmDialog Open="_askAll" OpenChanged="v => _askAll = v" Title="@($"Update the agent on {NodesText(_pushable.Count)}?")"
+               ConfirmLabel="@($"Update {NodesText(_pushable.Count)}")" Action="UpdateAllAsync" TestId="agent-updates-confirm-all"
+               ConfirmDisabled="@(_pushable.Count == 0)" ConfirmDisabledReason="@(_pushable.Count == 0 ? "No agent can be updated from here" : null)">
+    <p>
+        Each agent restarts on this MirbadLLM build (<span class="num">@ProductVersion.Display(ProductVersion.Controller)</span>). The node disconnects
+        briefly while its agent restarts. Your signed-in session authorizes the updates; each one writes an audit line.
+    </p>
+    <table class="c-tbl" data-testid="agent-updates-confirm-nodes">
+        <thead><tr><th>Node</th><th>Agent now</th><th>Updated?</th></tr></thead>
+        <tbody>
+            @foreach (var (node, blocker) in _listed)
+            {
+                <tr data-testid="@($"agent-updates-confirm-{node.NodeId}")">
+                    <td>@(node.DisplayName ?? node.NodeId)</td>
+                    <td class="num">@ProductVersion.Display(node.AgentVersion)</td>
+                    <td>@(blocker is null ? "Yes" : $"No: {blocker}")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="c-muted c-small">A node that cannot be updated from here is skipped and keeps its agent: not reachable, an update already running, no update helper yet, or no agent bundle for its system on this master.</p>
+</ConfirmDialog>
+
+<ConfirmDialog Open="_askAutomatic" OpenChanged="v => _askAutomatic = v" Title="@(_turnOn ? "Turn automatic agent updates on?" : "Turn automatic agent updates off?")"
+               ConfirmLabel="@(_turnOn ? "Turn on" : "Turn off")" CancelLabel="@(_turnOn ? "Keep it off" : "Keep it on")" Action="SetAutomaticAsync"
+               TestId="agent-updates-confirm-automatic">
+    @if (_turnOn)
+    {
+        <p>
+            The master then updates every outdated agent it can reach, one node at a time, without asking. Each node disconnects briefly while
+            its agent restarts. This is a setting of the master: it applies for every admin.
+        </p>
+        <p class="c-muted c-small" data-testid="agent-updates-confirm-automatic-now">
+            @if (_pushable.Count == 0)
+            {
+                <span>Now: no agent would be updated; every agent is current or cannot be updated from here.</span>
+            }
+            else
+            {
+                <span>Now: @NodesText(_pushable.Count) would be updated (@string.Join(", ", _pushable.Select(n => $"{n.DisplayName ?? n.NodeId}, {ProductVersion.Display(n.AgentVersion)} → {ProductVersion.Display(ProductVersion.Controller)}"))).</span>
+            }
+            Turn it off here at any time.
+        </p>
+    }
+    else
+    {
+        <p>
+            The master stops updating agents by itself. Outdated agents keep their build until you update them here or on their node's page.
+            This is a setting of the master: it applies for every admin.
+        </p>
+    }
+</ConfirmDialog>
 
 @code {
     [Parameter]
@@ -58,49 +115,141 @@
     [Parameter]
     public NodeApiCaller? Caller { get; set; }
 
-    private bool _busy;
-    private string? _message;
+    /// <summary>
+    /// The outcome of Update N nodes or the switch, for the page's own message (FL-09: in the tone of the outcome). Without
+    /// it, the line beside the controls says it.
+    /// </summary>
+    [Parameter]
+    public EventCallback<Outcome> OnOutcome { get; set; }
 
+    private Outcome? _outcome;
+    private bool _askAll;
+    private bool _askAutomatic;
+    private bool _turnOn;
+    private IReadOnlyList<(NodeLiveStatus Node, string? Blocker)> _listed = [];
+    private IReadOnlyList<NodeLiveStatus> _pushable = [];
 
-    private async Task UpdateAllAsync()
+    private IReadOnlyList<(NodeLiveStatus Node, string? Blocker)> Outdated => Admin?.OutdatedAgents() ?? [];
+
+    private IReadOnlyList<AgentOperationReference> _updates = [];
+
+    /// <summary>The saved agent updates: how a node's last one ended is said in its line (owner's answer 1 on phase 6).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Services.GetService<IAgentOperationReferenceStore>() is not { } store) return;
+        try
+        {
+            _updates = await store.ListAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            // The node's page says the saved progress could not be read; the list keeps its other words.
+            Log.LogWarning(ex, "Reading the saved agent updates failed");
+            _updates = [];
+        }
+    }
+
+    /// <summary>"Update ended: Failed." and its cause for a node whose last update did not succeed; nothing otherwise.</summary>
+    private RenderFragment? Ended(NodeLiveStatus node) =>
+        AgentUpdatePanel.Latest(_updates, node.NodeId, node.NodeUid) is { Status: AgentOperationReferenceStatus.Closed } latest
+            && latest.Outcome != AgentOperationOutcome.Succeeded
+            ? __builder =>
+            {
+                <b data-testid="@($"agent-updates-ended-{node.NodeId}")">@AgentUpdatePanel.EndedTitle(latest).</b>@(" ")@(AgentUpdatePanel.Cause(latest))
+            }
+            : null;
+
+    private bool Automatic => Admin?.UpdateSettings?.Automatic == true;
+
+    private static string NodesText(int count) => count == 1 ? "1 node" : string.Create(CultureInfo.InvariantCulture, $"{count} nodes");
+
+    /// <summary>Takes the list the confirmation shows; the update sends to the same nodes the master finds then.</summary>
+    private void Snapshot()
+    {
+        _listed = Outdated;
+        _pushable = [.. _listed.Where(o => o.Blocker is null).Select(o => o.Node)];
+    }
+
+    private void AskUpdateAll()
+    {
+        Snapshot();
+        _askAll = true;
+    }
+
+    private void AskAutomatic(bool on)
+    {
+        Snapshot();
+        _turnOn = on;
+        _askAutomatic = true;
+    }
+
+    private async Task<Outcome?> UpdateAllAsync()
     {
         if (Admin is null || Caller is null || Services.GetService<MirbadLLM.Orchestration.Agents.AgentOperationRunner>() is not { } runner)
         {
-            return;
+            return Outcome.Fail("Agent updates do not run on this master.");
         }
 
-        await RunAsync(async () =>
-        {
-            var result = await Admin.UpdateOutdatedAgentsAsync(new AgentUpdateStartRequest(), Caller, runner);
-            string started = result.Started.Count == 1 ? "1 update sent" : $"{result.Started.Count} updates sent";
-            return result.Skipped.Count == 0 ? $"{started}." : $"{started}; not sent: {string.Join("; ", result.Skipped.Select(s => $"{s.Key}: {s.Value}"))}";
-        });
-    }
-
-    private Task SetAutomaticAsync(bool automatic) => RunAsync(async () =>
-    {
-        await Admin!.SetAutomaticAgentUpdatesAsync(automatic, Caller!);
-        return automatic ? "Automatic agent updates are on." : "Automatic agent updates are off.";
-    });
-
-    private async Task RunAsync(Func<Task<string>> action)
-    {
-        _busy = true;
-        _message = null;
         try
         {
-            _message = await action();
-
+            var result = await Admin.UpdateOutdatedAgentsAsync(new AgentUpdateStartRequest(), Caller, runner);
+            await ReportAsync(UpdateOutcome(result));
+            return null;
         }
         catch (NodeApiException ex)
         {
-            _message = ex.Message;
-
+            return Outcome.Fail(ex.Message);
         }
-        finally
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException)
         {
-
-            _busy = false;
+            Log.LogWarning(ex, "Updating the outdated agents failed");
+            return Outcome.Fail("The updates were not sent: the master could not record them. Nothing was sent; try again, and if it keeps failing the master's log says why.");
         }
+    }
+
+    /// <summary>The result of Update N nodes in the tone of the outcome: all sent, some not sent (with each reason), none sent.</summary>
+    public static Outcome UpdateOutcome(AgentFleetUpdateResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        string sent = result.Started.Count == 1 ? "1 agent update sent" : string.Create(CultureInfo.InvariantCulture, $"{result.Started.Count} agent updates sent");
+        if (result.Skipped.Count == 0)
+        {
+            return Outcome.Ok(result.Started.Count == 0 ? "No agent needed an update." : $"{sent}. Progress shows on each node's page.");
+        }
+
+        string skipped = string.Join("; ", result.Skipped.Select(s => $"{s.Key}: {s.Value}"));
+        return result.Started.Count == 0
+            ? Outcome.Fail($"No agent update was sent. Not sent: {skipped}.")
+            : Outcome.Warn($"{sent}, {result.Skipped.Count} not sent. Sent: {string.Join(", ", result.Started.Select(s => s.NodeId))}. Not sent: {skipped}.");
+    }
+
+    private async Task<Outcome?> SetAutomaticAsync()
+    {
+        if (Admin is null || Caller is null)
+        {
+            return Outcome.Fail("Agent updates do not run on this master.");
+        }
+
+        try
+        {
+            await Admin.SetAutomaticAgentUpdatesAsync(_turnOn, Caller);
+            await ReportAsync(Outcome.Ok(_turnOn ? "Automatic agent updates are on." : "Automatic agent updates are off."));
+            return null;
+        }
+        catch (NodeApiException ex)
+        {
+            return Outcome.Fail(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Log.LogWarning(ex, "Saving the automatic agent update setting failed");
+            return Outcome.Fail("The setting was not saved: the master could not write it. Try again; if it keeps failing the master's log says why.");
+        }
+    }
+
+    private async Task ReportAsync(Outcome outcome)
+    {
+        _outcome = outcome;
+        await OnOutcome.InvokeAsync(outcome);
     }
 }

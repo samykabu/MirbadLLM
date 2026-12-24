@@ -1,12 +1,14 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
+@* The rubric review of one trial, as the Review line of a trial or an output column: "2 reviewers · accuracy 4.5,
+   format 5", or "Awaiting rubric review". *@
 @if (_review is { Reviewers: > 0 } reviewed)
 {
-    <p>@reviewed.Reviewers reviewer(s) · @string.Join(" · ", reviewed.Criteria.Select(c => $"{c.Criterion.Name} {c.Mean:0.##}"))</p>
+    <span data-testid="trial-review-summary">@JobWords.Plural(reviewed.Reviewers, "reviewer") · @string.Join(", ", reviewed.Criteria.Select(c => $"{c.Criterion.Name} {c.Mean:0.##}"))</span>
 }
 else if (_review is not null)
 {
-    <p>Awaiting rubric review</p>
+    <span class="c-muted" data-testid="trial-review-summary">Awaiting rubric review</span>
 }
 @code {
     [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;

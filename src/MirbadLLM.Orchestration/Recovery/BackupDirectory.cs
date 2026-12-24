@@ -124,7 +124,7 @@ public sealed partial class BackupDirectory
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new BackupDirectoryCheck(Path, false,
-                $"{Path} is not writable by mirbadllm (uid 1654): {ex.Message}");
+                $"{Path} is not writable by mirbadllm (uid 1654). {FailureText.Of(ex)}");
         }
     }
 
@@ -225,6 +225,76 @@ public sealed partial class BackupDirectory
         }
 
         return full;
+    }
+
+    /// <summary>
+    /// Deletes one backup file named by <paramref name="name"/> through <see cref="Resolve"/> (a bare backup file name inside
+    /// the directory, nothing else). False when there is no such file.
+    /// </summary>
+    /// <exception cref="IOException">The file could not be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">The directory does not let MirbadLLM delete it.</exception>
+    public bool Delete(string? name)
+    {
+        if (Resolve(name) is not { } path)
+        {
+            return false;
+        }
+
+        File.Delete(path);
+        return true;
+    }
+
+    /// <summary>
+    /// Reads one backup file for a restore, through <see cref="Resolve"/> and with the upload's limit
+    /// (<see cref="BackupService.MaxFileBytes"/>), so a listed file takes the same checks as an uploaded one.
+    /// </summary>
+    /// <exception cref="BackupFormatException">No such backup file, a link, or it is larger than the limit.</exception>
+    /// <exception cref="IOException">The file could not be read.</exception>
+    public async Task<byte[]> ReadAsync(string? name, CancellationToken ct = default)
+    {
+        if (Resolve(name) is not { } path)
+        {
+            throw new BackupFormatException($"{name} is not a backup file in {Path}. Choose a file from the list again.");
+        }
+
+        // A link (or reparse point) could lead out of the folder: only a plain file of the folder is read.
+        var file = new FileInfo(path);
+        if (file.LinkTarget is not null)
+        {
+            throw new BackupFormatException($"{name} is a link, not a backup file of {Path}. Copy the file itself into the folder.");
+        }
+
+        // A FIFO, device or socket reports a size of 0 on Linux, and opening a FIFO would wait for a writer: never opened.
+        // An empty regular file is no backup either.
+        if (file.Length == 0)
+        {
+            throw new BackupFormatException($"{name} is empty or not a regular file, so it is not a backup. Choose another file.");
+        }
+
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+        return await ReadCappedAsync(stream, BackupService.MaxFileBytes, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads at most one byte over <paramref name="max"/>, whatever the stream says its length is, so a file that grows (or a
+    /// special file) cannot fill the memory.
+    /// </summary>
+    /// <exception cref="BackupFormatException">The stream holds more than <paramref name="max"/> bytes.</exception>
+    internal static async Task<byte[]> ReadCappedAsync(Stream stream, long max, CancellationToken ct)
+    {
+        using var content = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, max + 1 - content.Length)), ct).ConfigureAwait(false)) > 0)
+        {
+            content.Write(buffer, 0, read);
+            if (content.Length > max)
+            {
+                throw new BackupFormatException($"The file is larger than {max / (1024 * 1024)} MiB; a mirbadllm backup is much smaller.");
+            }
+        }
+
+        return content.ToArray();
     }
 
     /// <summary><c>mirbadllm-backup-&lt;host&gt;-&lt;yyyyMMdd-HHmmss&gt;.json</c>, nothing else.</summary>

@@ -30,11 +30,12 @@ public sealed class ReleaseNotesUiTests : IAsyncDisposable
 
         var cut = _ctx.Render<Releases>();
 
-        var cards = cut.FindAll("[data-testid^=release-][data-testid$=-notes]");
-        Assert.Equal(3, cards.Count);
-        Assert.Equal("release-156-notes", cards[0].GetAttribute("data-testid"));
-        Assert.Contains("MLX runtime", cut.Find("[data-testid=release-153-notes-added]").TextContent, StringComparison.Ordinal);
+        // Option C (changes.md 7.20): a list, newest first, and the notes of one release beside it.
+        var rows = cut.FindAll("[data-testid=releases-list] button");
+        Assert.Equal(["release-156", "release-153", "release-150"], rows.Select(r => r.GetAttribute("data-testid")));
         Assert.Contains("install-hostd reads keys back", cut.Find("[data-testid=release-156-notes-fixed]").TextContent, StringComparison.Ordinal);
+        cut.Find("[data-testid=release-153]").Click();
+        Assert.Contains("MLX runtime", cut.Find("[data-testid=release-153-notes-added]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -42,14 +43,14 @@ public sealed class ReleaseNotesUiTests : IAsyncDisposable
     {
         _ctx.Services.AddSingleton(Notes("f7dce9640000dddd"));
         var cut = _ctx.Render<Releases>();
-        Assert.Contains("All 3", cut.Find("[data-testid=releases-kind-all]").ParentElement!.TextContent, StringComparison.Ordinal);
-        Assert.Equal(3, cut.FindAll(".release-day").Count);
-        cut.Find("[data-testid=releases-kind-added]").Change(true);
-        Assert.Single(cut.FindAll(".release-card"));
+        Assert.Equal("All 3", cut.Find("[data-testid=releases-kind-all]").TextContent.Trim());
+        Assert.Equal(3, cut.FindAll("[data-testid=releases-list] button").Count);
+        cut.Find("[data-testid=releases-kind-added]").Click();
+        Assert.Equal("release-153", Assert.Single(cut.FindAll("[data-testid=releases-list] button")).GetAttribute("data-testid"));
         Assert.NotNull(cut.Find("[data-testid=release-153-notes-added]"));
-        Assert.Empty(cut.FindAll(".release-group--fixed"));
-        cut.Find("[data-testid=releases-kind-all]").Change(true);
-        Assert.Equal(3, cut.FindAll(".release-card").Count);
+        Assert.Empty(cut.FindAll("[data-testid=release-153-notes-fixed]"));
+        cut.Find("[data-testid=releases-kind-all]").Click();
+        Assert.Equal(3, cut.FindAll("[data-testid=releases-list] button").Count);
     }
 
     [Fact]
@@ -57,9 +58,11 @@ public sealed class ReleaseNotesUiTests : IAsyncDisposable
     {
         _ctx.Services.AddSingleton(new ReleaseNotes([Notes("f7dce9640000dddd").Entries[0]]));
         var cut = _ctx.Render<Releases>();
-        cut.Find("[data-testid=releases-kind-added]").Change(true);
-        Assert.Empty(cut.FindAll(".release-card"));
+        cut.Find("[data-testid=releases-kind-added]").Click();
+        Assert.Empty(cut.FindAll("[data-testid=releases-list] button"));
         Assert.NotNull(cut.Find("[data-testid=releases-filter-empty]"));
+        cut.Find("[data-testid=releases-show-all]").Click();
+        Assert.Single(cut.FindAll("[data-testid=releases-list] button"));
     }
 
     [Fact]
@@ -103,9 +106,11 @@ public sealed class ReleaseNotesUiTests : IAsyncDisposable
         var cut = _ctx.Render<AgentUpdatePanel>(p => p.Add(x => x.Row, row));
 
         Assert.Contains("1.0.0 · 2d71c7d", cut.Find("[data-testid=agent-update-versions]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("MLX runtime", cut.Find("[data-testid=agent-update-notes-added]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("install-hostd reads keys back", cut.Find("[data-testid=agent-update-notes-fixed]").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=agent-update-notes-changed]")); // #150 is the agent's own build: not new to it
+        // Option C names how much the update brings and links to the notes on Releases: #153 and #156, not #150 (the
+        // agent's own build, not new to it).
+        var changes = cut.Find("[data-testid=agent-update-changes]");
+        Assert.Equal("2 merged changes", changes.TextContent);
+        Assert.Equal("releases", changes.GetAttribute("href"));
         Assert.NotNull(cut.Find("[data-testid=agent-update-no-bundle]")); // no bundle catalog in this host
 
         var same = _ctx.Render<AgentUpdatePanel>(p => p.Add(x => x.Row, row with { AgentVersion = "1.0.0+" + controller }));

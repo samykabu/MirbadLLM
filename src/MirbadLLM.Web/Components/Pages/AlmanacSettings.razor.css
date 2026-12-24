@@ -1,0 +1,19 @@
+/* Evaluate › Publishing (option C's "almanac"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* The explanation card and the pairing card are stacks: their paragraphs take the stack's gap, not a margin of their own. */
+p {
+    margin: 0;
+}
+
+/* On a phone the record's actions wrap under each other instead of pushing the table sideways. */
+@media (max-width: 700px) {
+    .c-tbl td.c-act .c-btns {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+}
+
+/* The stamp names the portal, whose address can be long: it may wrap on a narrow window instead of widening the page. */
+.c-al-stamp {
+    white-space: normal;
+}

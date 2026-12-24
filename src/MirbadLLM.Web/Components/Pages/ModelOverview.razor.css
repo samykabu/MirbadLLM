@@ -1,104 +1,42 @@
-/* Model overview: state and live numbers lead (full width), then configuration, the last benchmark and placement as
-   tiled panels split by the grid gap. No card sits inside another. */
-.overview-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    gap: var(--ss-sp-4);
-    align-items: start;
+/* A model's Overview (option C): layout only. Colour, type, radius and shadow come from wwwroot/c.css.
+   ".c-mo" wraps the page's parts without a box of its own, so that the rules below reach the parts it holds. */
+.c-mo { display: contents; }
+
+/* Live: the four charts, two by two, take the height the card has left. */
+.c-mo ::deep .c-mo-charts { flex: 1 1 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(84px, 1fr); min-height: 176px; }
+.c-mo ::deep .c-mo-fig { margin: 0; gap: 4px; min-width: 0; min-height: 0; }
+.c-mo ::deep .c-mo-fig .c-plot { flex: 1 1 auto; min-height: 48px; }
+
+/* The failed form: the log takes the height its card has left; the tabbed card keeps one height on every tab. */
+.c-mo ::deep .c-mo-right > .c-card:first-child { flex: 1 1 auto; }
+.c-mo ::deep .c-mo-right > .c-card:last-child { flex: 0 0 auto; }
+.c-mo ::deep .c-mo-log { flex: 1 1 0; min-height: 190px; }
+.c-mo ::deep .c-mo-pad { display: flex; padding: 12px; }
+.c-mo ::deep .c-mo-pane { min-height: 132px; }
+/* Configuration as a tab: two label-value pairs on a row, three in a wide window, one on a phone. */
+.c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(2, max-content minmax(0, 1fr)); }
+
+@media (min-width: 1101px) {
+    /* The first row is as high as the Live card needs or the window leaves: Configuration and a long list of
+       capability results scroll inside their cards and never stretch the row. */
+    .c-mo ::deep .c-mo-top > .c-card > .c-scroll { flex: 1 1 0; }
+    /* The row keeps the height the live figures need in every state, so the page does not jump when a model becomes Ready. */
+    .c-mo ::deep .c-mo-top { min-height: 394px; }
+    .c-mo ::deep .c-mo-pane { max-height: 232px; overflow: auto; }
 }
 
-.overview-panel {
-    display: grid;
-    gap: var(--ss-sp-3);
-    padding: var(--ss-sp-4);
-    min-width: 0;
+@media (min-width: 1700px) {
+    .c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(3, max-content minmax(0, 1fr)); }
 }
 
-.overview-state { grid-column: 1 / -1; }
-
-.overview-state-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ss-sp-2) var(--ss-sp-3);
+@media (max-width: 760px) {
+    .c-mo ::deep .c-mo-charts { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 96px; }
+    .c-mo ::deep .c-mo-figs .c-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c-mo ::deep .c-mo-figs .c-figs > :last-child { grid-column: 1 / -1; }
+    .c-mo ::deep .c-mo-about .c-tabs { flex-wrap: wrap; }
+    .c-mo ::deep .c-mo-log { flex: 0 0 auto; min-height: 0; max-height: 320px; }
+    .c-mo ::deep .c-mo-kv3 { grid-template-columns: max-content minmax(0, 1fr); }
 }
 
-.overview-kpis {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, max-content));
-    gap: var(--ss-sp-3) var(--ss-sp-7);
-    margin: 0;
-}
-
-.overview-kpis dt {
-    font-family: var(--ss-font-mono);
-    font-size: var(--ss-fs-100);
-    font-weight: 500;
-    color: var(--ss-text-muted);
-}
-
-.overview-kpis dd {
-    margin: 2px 0 0;
-    font-family: var(--ss-font-mono);
-    font-size: var(--ss-fs-400);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-}
-
-.overview-unit {
-    font-size: var(--ss-fs-100);
-    color: var(--ss-text-muted);
-}
-
-.overview-foot { font-size: var(--ss-fs-100); }
-
-.overview-facts {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--ss-sp-2) var(--ss-sp-4);
-    margin: 0;
-    align-items: baseline;
-}
-
-.overview-facts dt {
-    font-family: var(--ss-font-mono);
-    font-size: var(--ss-fs-100);
-    font-weight: 500;
-    color: var(--ss-text-muted);
-}
-
-.overview-facts dd {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.overview-copy {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: var(--ss-sp-2);
-}
-
-.overview-link {
-    justify-self: start;
-    font-family: var(--ss-font-mono);
-    font-size: 0.8125rem;
-}
-
-.overview-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ss-sp-2);
-}
-
-@media (max-width: 639.98px) {
-    .overview-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ss-sp-3); }
-}
-
-@media (pointer: coarse) {
-    .overview-link { display: inline-flex; align-items: center; min-height: 44px; }
-}
-
-.overview-copy code { min-width: 0; overflow-wrap: anywhere; }
-.overview-copy .btn { flex: none; }
+/* Last benchmark: in the narrow card of a model on two nodes the column names wrap, so the table fits without a sideways scroll. */
+.c-mo ::deep .c-mo-bench th { white-space: normal; }

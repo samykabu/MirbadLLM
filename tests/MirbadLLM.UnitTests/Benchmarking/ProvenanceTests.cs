@@ -703,7 +703,8 @@ public sealed class ProvenanceTests : IDisposable
         var cut = ctx.Render<MirbadLLM.Web.Components.Ui.BenchmarkResultView>(p => p.Add(x => x.Result, unknown).Add(x => x.TestId, "bench"));
 
         Assert.Empty(cut.FindAll("[data-testid=bench-quiet]"));
-        Assert.Contains("Noise unknown: incomplete telemetry for gemma during the runs", cut.Find("[data-testid=bench-unknown]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Noise unknown", cut.Find("[data-testid=bench-noise]").TextContent.Trim());
+        Assert.StartsWith("incomplete telemetry for gemma during the runs, so", cut.Find("[data-testid=bench-unknown]").TextContent, StringComparison.Ordinal);
 
         var quiet = ctx.Render<MirbadLLM.Web.Components.Ui.BenchmarkResultView>(p => p.Add(x => x.Result, Results.Make(10, 100)).Add(x => x.TestId, "bench"));
         Assert.Single(quiet.FindAll("[data-testid=bench-quiet]"));
@@ -728,7 +729,10 @@ public sealed class ProvenanceTests : IDisposable
 
         var different = ctx.Render<MirbadLLM.Web.Components.Ui.BenchmarkCompare>(p => p.Add(x => x.A, old).Add(x => x.B, office));
         string label = different.Find("[data-testid=compare-hardware]").TextContent;
-        Assert.Contains("different hardware (dgx vs pc-office, NVIDIA GeForce RTX 5070)", label, StringComparison.Ordinal);
+        Assert.Contains("The runs were measured on different hardware", label, StringComparison.Ordinal);
+        Assert.Contains("pc-office", label, StringComparison.Ordinal);
+        Assert.Contains("NVIDIA GeForce RTX 5070", label, StringComparison.Ordinal);
+        Assert.Contains("the numbers are not comparable", label, StringComparison.Ordinal);
     }
 
     // ================================================================ GPU idle on a discrete node

@@ -3,195 +3,285 @@
 @rendermode InteractiveServer
 @inject IApiKeyStore ApiKeyStore
 @inject IJSRuntime JS
+@inject IServiceProvider Services
 
 <PageTitle>API keys · Access · MirbadLLM</PageTitle>
 
-<AccessHeader Current="AccessPage.Keys" KeyCount="@_keys.Count(k => k.IsActive)" />
+@* Access › API keys (option C, screen "keys"; changes.md 7.30-7.36, AC-01, AC-02): the keys, active first and revoked
+   under their own group row with the date each was revoked, and what each scope reaches beside them. Add key is a
+   dialog that keeps a new key on screen until "I have copied it" is ticked; Edit scopes, Revoke and Delete ask first.
+   Nothing is created, changed, revoked or deleted on load: only from a dialog's button. The full key exists only in
+   _createdKey while the created view is open; it is never logged. *@
+<CPage TestId="keys-page">
+    <PageHeader Title="API keys">
+        <Stamp><span data-testid="keys-stamp">@StampText</span></Stamp>
+        <Actions>
+            <button type="button" class="c-btn c-btn--primary" aria-haspopup="dialog" data-testid="add-key" @ref="_addButton" @onclick="OpenAdd"><Icon Name="key" />Add key…</button>
+        </Actions>
+    </PageHeader>
 
-<p class="keys-intro" data-testid="keys-intro">
-    A key holds one or more scopes, and you can change them later. Inference calls models on <code>/v1</code>; Metrics reads <code>/metrics</code>; MCP Read and MCP Operator authenticate remote clients at <code>/mcp</code>.
-    MCP Read cannot mutate state. A key is shown once, so copy it straight into the client.
-</p>
-
-@if (_error is not null)
-{
-    <div class="callout callout--failed page-alert" role="alert" data-testid="keys-error">
-        <Icon Name="state-failed" />
-        <div class="callout-body">@_error</div>
-    </div>
-}
-
-<section class="section" aria-labelledby="keys-title">
-    <div class="section-head">
-        <h2 id="keys-title">Keys</h2>
-        @if (_keys.Count > 0)
-        {
-            <span class="section-note num">@_keys.Count(k => k.IsActive) active of @_keys.Count</span>
-            <button type="button" class="btn btn-sm btn-primary keys-add" data-testid="add-key" @ref="_addButton" @onclick="OpenAdd"><Icon Name="key" /> Add key</button>
-        }
-    </div>
-    @if (_keys.Count == 0)
+    @if (_refused is { } refused)
     {
-        <EmptyState Title="No API keys yet" HeadingLevel="3" Inline="true" TestId="keys-empty">
-            <ChildContent>
-                <p>Until the first inference key exists, anyone who can reach this host can call <code>/v1</code>. Creating one makes a key required from then on, so every client needs a key after that.</p>
-            </ChildContent>
+        <Callout Tone="Tone.Failed" Title="@refused.Title" Announce="true" TestId="keys-error">
+            <ChildContent>@refused.Why</ChildContent>
             <Actions>
-                <button type="button" class="btn btn-sm btn-primary" data-testid="add-key" @ref="_addButton" @onclick="OpenAdd"><Icon Name="key" /> Add key</button>
+                <ActionButton Small="true" Kind="ButtonKind.Ghost" OnClick="@(() => _refused = null)" TestId="keys-error-dismiss">Dismiss</ActionButton>
             </Actions>
-        </EmptyState>
+        </Callout>
     }
-    else
-    {
-        <div class="panel panel--scroll-x">
-            <table class="data-table data-table--stack data-table--stack-wide" data-testid="keys-table">
-                <caption class="visually-hidden">API keys</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Scope</th>
-                        <th scope="col">Key</th>
-                        <th scope="col">Last used</th>
-                        <th scope="col">Status</th>
-                        <th scope="col"><span class="visually-hidden">Actions</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var key in Pager.Slice(_keys, _page, _size))
-                    {
-                        <tr data-testid="key-row-@key.Id">
-                            <td class="col-primary">@key.Name<div class="muted keys-created">created <span class="num">@key.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span></div></td>
-                            <td data-label="Scope">
-                                <div class="key-scope-chips" data-testid="scopes-@key.Id">
-                                    @foreach (var scope in key.Scopes)
-                                    {
-                                        <span class="tag-chip">@ScopeLabel(scope)</span>
-                                    }
-                                </div>
-                            </td>
-                            <td data-label="Key"><code class="num">ssk_@(key.Prefix)&hellip;</code></td>
-                            <td data-label="Last used" class="num">@(key.LastUsedAt is null ? "Never" : key.LastUsedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</td>
-                            <td data-label="Status">
-                                <span class="state @(key.IsActive ? "state--ready" : "state--stopped")" data-testid="status-@key.Id">
-                                    <Icon Name="@(key.IsActive ? "state-ready" : "state-stopped")" /> @(key.IsActive ? "Active" : "Revoked")
-                                </span>
-                            </td>
-                            <td class="col-actions">
-                                @if (key.IsActive)
-                                {
-                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-testid="edit-scopes-@key.Id"
-                                            aria-label="@($"Edit scopes of {key.Name}")" @onclick="() => AskEditScopes(key)">
-                                        Edit scopes
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger" type="button" data-testid="revoke-@key.Id"
-                                            aria-label="@($"Revoke {key.Name}")" @onclick="() => AskRevoke(key)">
-                                        Revoke
-                                    </button>
-                                }
-                                else
-                                {
-                                    <button class="btn btn-sm btn-outline-danger" type="button" data-testid="delete-@key.Id"
-                                            aria-label="@($"Delete {key.Name}")" @onclick="() => AskDelete(key)">
-                                        <Icon Name="trash" /> Delete
-                                    </button>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        <Pager Total="_keys.Count" @bind-Page="_page" @bind-Size="_size" Noun="keys" TestId="keys-pager" />
-    }
-</section>
 
-<dialog @ref="_dialog" class="ss-dialog key-dialog" aria-labelledby="add-key-title" data-testid="add-key-dialog"
-        data-open="@(_addOpen ? "true" : "false")" @oncancel="OnDialogCancelAsync" @onclick="CloseAddAsync">
-    @* A click inside never reaches the dialog element; one on the backdrop does, and closes it. *@
-    <div class="ss-dialog-inner" @onclick:stopPropagation="true">
-        @if (_createdKey is null)
+    <GridRow Fill="true">
+        @if (_keys.Count == 0)
         {
-            <h2 id="add-key-title">Add an API key</h2>
-            @if (_createError is not null)
-            {
-                <div class="callout callout--failed" role="alert" data-testid="add-key-error">
-                    <Icon Name="state-failed" />
-                    <div class="callout-body">@_createError</div>
-                </div>
-            }
-
-            <EditForm Model="_newKey" OnValidSubmit="CreateAsync" data-testid="create-key-form" class="create-key-form">
-                <DataAnnotationsValidator />
-                <div class="field">
-                    <label class="field-label" for="key-name">Name</label>
-                    <InputText id="key-name" class="form-control" @bind-Value="_newKey.Name" data-testid="field-key-name" autofocus
-                               placeholder="e.g. laptop-cline" aria-describedby="key-name-hint key-name-error" />
-                    <span class="field-hint" id="key-name-hint">Who or what uses it, so you know what breaks when you revoke it.</span>
-                    <div id="key-name-error"><ValidationMessage For="() => _newKey.Name" /></div>
-                </div>
-                <div class="field">
-                    <span class="field-label" id="key-scope-label">Scopes</span>
-                    <div id="key-scope" role="group" data-testid="field-key-scope" aria-labelledby="key-scope-label" aria-describedby="key-scope-hint">
-                        @ScopePicker(_newScopes, "key-scope")
-                    </div>
-                    <span class="field-hint" id="key-scope-hint">Pick everything this key may reach. You can change it later with Edit scopes.</span>
-                </div>
-                @GateWarning(_newScopes)
-                <div class="ss-dialog-actions">
-                    <button type="button" class="btn btn-outline-secondary" data-testid="add-key-cancel" @onclick="CloseAddAsync">Cancel</button>
-                    <button type="submit" class="btn btn-primary" data-testid="create-key-submit"><Icon Name="key" /> Create key</button>
-                </div>
-            </EditForm>
+            <Card Span="9" Label="No API keys" TestId="keys-empty-card">
+                <EmptyState Icon="key" Title="No API keys yet" TestId="keys-empty">
+                    <ChildContent>
+                        <p>Until the first Inference key exists, anyone who can reach this host can call <code>/v1</code>. Creating one makes a key required from then on, so every client needs a key after that.</p>
+                    </ChildContent>
+                    <Actions>
+                        <button type="button" class="c-btn" aria-haspopup="dialog" data-testid="add-key-empty" @onclick="OpenAdd"><Icon Name="key" />Add key…</button>
+                        <ActionButton Href="access" TestId="keys-connect">Connect a client</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
         }
         else
         {
-            <h2 id="add-key-title">Key created</h2>
-            <div class="callout callout--ready" role="status" data-testid="created-key-banner">
-                <Icon Name="state-ready" />
-                <div class="callout-body">
-                    <span class="callout-title">Copy it now: it is shown once and won't be shown again.</span>
-                    <div class="created-key">
-                        <code class="num" data-testid="created-key-value">@_createdKey</code>
-                        <button class="btn btn-sm btn-outline-secondary" type="button" aria-label="Copy the new API key" data-testid="created-key-copy" @onclick="CopyCreatedKeyAsync">
-                            <Icon Name="@(_copied ? "check" : "copy")" /> @(_copied ? "Copied" : "Copy")
+            <Card Span="9" Title="Keys" Note="active first, then revoked" Table="true" TestId="keys-card">
+                <ChildContent>
+                    <table class="c-tbl c-tbl--nw c-ky-tbl" data-testid="keys-table">
+                        <caption class="visually-hidden">API keys, active first, then revoked</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Scopes</th>
+                                <th scope="col" class="c-p2">Key</th>
+                                <th scope="col" class="c-p2">Created <small>UTC</small></th>
+                                <th scope="col" class="c-p2">Last used <small>UTC</small></th>
+                                <th scope="col">State</th>
+                                <th scope="col" class="c-r">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ bool? group = null; }
+                            @foreach (var key in Pager.Slice(_keys, _page, _size))
+                            {
+                                if (group != key.IsActive)
+                                {
+                                    group = key.IsActive;
+                                    <tr class="c-group" data-testid="@(key.IsActive ? "keys-group-active" : "keys-group-revoked")">
+                                        <td colspan="7">@(key.IsActive ? "Active" : "Revoked") · @(key.IsActive ? ActiveCount : RevokedCount)</td>
+                                    </tr>
+                                }
+                                <tr @key="key.Id" data-testid="key-row-@key.Id">
+                                    <td><span class="c-name">@key.Name</span></td>
+                                    <td>
+                                        <span class="c-tags" data-testid="scopes-@key.Id">
+                                            @foreach (var scope in key.Scopes)
+                                            {
+                                                <span class="@(scope == ApiKeyScope.McpOperator ? "c-tag c-tag--warn" : "c-tag")">@ScopeLabel(scope)</span>
+                                            }
+                                        </span>
+                                    </td>
+                                    <td class="c-p2 c-num" data-testid="prefix-@key.Id">ssk_@(key.Prefix)&hellip;</td>
+                                    <td class="c-p2 c-num" data-testid="created-@key.Id">@UiFormat.ShortDateUtc(key.CreatedAt)</td>
+                                    <td class="c-p2 c-num" data-testid="last-used-@key.Id">@(key.LastUsedAt is { } used ? UiFormat.ShortDateUtc(used) : "Never")</td>
+                                    <td>
+                                        @if (key.RevokedAt is { } revokedAt)
+                                        {
+                                            <StateBadge Text="Revoked" Tone="Tone.Idle" Icon="state-stopped" TestId="@($"status-{key.Id}")" />
+                                            <span class="c-sub" data-testid="revoked-at-@key.Id">@UiFormat.ShortDateUtc(revokedAt)</span>
+                                        }
+                                        else
+                                        {
+                                            <StateBadge Text="Active" Tone="Tone.Ready" Icon="state-ready" TestId="@($"status-{key.Id}")" />
+                                        }
+                                    </td>
+                                    <td class="c-act">
+                                        <div class="c-btns">
+                                            @if (key.IsActive)
+                                            {
+                                                <button type="button" class="c-btn c-btn--sm" aria-haspopup="dialog" data-testid="edit-scopes-@key.Id"
+                                                        aria-label="@($"Edit scopes of {key.Name}…")" @onclick="() => AskEditScopes(key)">Edit scopes…</button>
+                                                <button type="button" class="c-btn c-btn--sm c-btn--danger" aria-haspopup="dialog" data-testid="revoke-@key.Id"
+                                                        aria-label="@($"Revoke {key.Name}…")" @onclick="() => AskRevoke(key)">Revoke…</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="c-btn c-btn--sm c-btn--danger" aria-haspopup="dialog" data-testid="delete-@key.Id"
+                                                        aria-label="@($"Delete {key.Name}…")" @onclick="() => AskDelete(key)"><Icon Name="trash" />Delete…</button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </ChildContent>
+                <Footer>
+                    <span>A key is shown once, when it is created. The list keeps its first characters.</span>
+                    <Pager Total="_keys.Count" @bind-Page="_page" @bind-Size="_size" Noun="keys" TestId="keys-pager" />
+                </Footer>
+            </Card>
+        }
+
+        <Card Span="3" Title="Scopes" Label="What a scope reaches" Note="a key holds one or more" TestId="keys-scopes">
+            <ChildContent>
+                <KeyValues TestId="keys-intro">
+                    <KeyValue Label="Inference">Calls models on <code>/v1</code>. Also reads <code>/metrics</code>.</KeyValue>
+                    <KeyValue Label="Metrics">Reads <code>/metrics</code>.</KeyValue>
+                    <KeyValue Label="MCP Read">Looks at nodes, models, downloads, jobs and results through <code>/mcp</code>. Cannot change anything.</KeyValue>
+                    <KeyValue Label="MCP Operator">Everything in MCP Read, and also deploys, changes, starts, stops and deletes models, reads their logs, benchmarks and tunes.</KeyValue>
+                </KeyValues>
+            </ChildContent>
+            <Footer>
+                <span data-testid="keys-gate">@GateSentence Scopes can be changed later; the key stays the same. <a href="access/mcp">MCP setup</a></span>
+            </Footer>
+        </Card>
+    </GridRow>
+
+    @* Add key: the form, then the new key. Not a ConfirmDialog, because the created view must refuse Esc until the key
+       is marked as copied (AC-01); a click outside a modal dialog does nothing. *@
+    <dialog @ref="_dialog" class="c-ui c-dlg" aria-labelledby="add-key-title" data-testid="add-key-dialog" data-open="@(_addOpen ? "true" : "false")"
+            @oncancel="OnDialogCancel" @oncancel:preventDefault="KeyOnScreen" @onclose="OnDialogClosed">
+        @if (_addOpen)
+        {
+            @if (_created is null)
+            {
+                <form data-testid="create-key-form" @onsubmit="CreateAsync">
+                    <header>
+                        <h2 id="add-key-title">Add an API key</h2>
+                        <button type="button" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close" data-testid="add-key-close" @onclick="CloseAdd"><Icon Name="close" /></button>
+                    </header>
+                    <div class="c-db">
+                        <div class="c-field">
+                            <label for="key-name">Name</label>
+                            <input id="key-name" class="@(NameTaken ? "c-input c-is-invalid" : "c-input")" data-testid="field-key-name" autofocus autocomplete="off"
+                                   placeholder="e.g. laptop-cline" aria-describedby="key-name-hint key-name-error" aria-invalid="@(NameTaken ? "true" : null)"
+                                   @bind="_newName" @bind:event="oninput" />
+                            <span class="c-hint" id="key-name-hint">Who or what uses it, so you know what breaks when you revoke it.</span>
+                            <span class="c-err" id="key-name-error" data-testid="key-name-error">
+                                @if (NameTaken)
+                                {
+                                    <Icon Name="state-failed" />@($"An active key is already named {_newName.Trim()}. Pick another name, so each client's key can be told apart.")
+                                }
+                            </span>
+                        </div>
+                        <div class="c-field">
+                            <span class="c-lbl" id="key-scope-label">Scopes</span>
+                            <div class="c-ky-scopes" role="group" data-testid="field-key-scope" aria-labelledby="key-scope-label" aria-describedby="key-scope-hint key-scope-error">
+                                @ScopePicker(_newScopes, "key-scope")
+                            </div>
+                            @if (_newScopes.Count == 0)
+                            {
+                                <span class="c-err" id="key-scope-error" data-testid="key-scope-error"><Icon Name="state-failed" />Pick at least one scope.</span>
+                            }
+                            else
+                            {
+                                <span class="c-hint" id="key-scope-hint">Pick everything this key may reach. You can change it later with Edit scopes.</span>
+                            }
+                        </div>
+                        @GateWarning(_newScopes)
+                        @if (_createError is not null)
+                        {
+                            <Callout Tone="Tone.Failed" Title="The key was not created" Announce="true" TestId="add-key-error">@_createError</Callout>
+                        }
+                    </div>
+                    <footer>
+                        @if (CreateOff is { } off)
+                        {
+                            <span class="c-why-off c-left" id="add-key-why" data-testid="create-key-why">@off</span>
+                        }
+                        else
+                        {
+                            <span class="c-left">The key is made when you press Create key.</span>
+                        }
+                        <button type="button" class="c-btn" data-testid="add-key-cancel" @onclick="CloseAdd">Cancel</button>
+                        <button type="submit" class="c-btn c-btn--primary" data-testid="create-key-submit" disabled="@(CreateOff is not null || _creating)"
+                                aria-describedby="@(CreateOff is not null ? "add-key-why" : null)" aria-busy="@(_creating ? "true" : null)"><Icon Name="key" />Create key</button>
+                    </footer>
+                </form>
+            }
+            else
+            {
+                <header>
+                    <h2 id="add-key-title">Key created: @_created.Record.Name</h2>
+                    @if (_copiedTicked)
+                    {
+                        <button type="button" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close" data-testid="add-key-close" @onclick="CloseAdd"><Icon Name="close" /></button>
+                    }
+                </header>
+                <div class="c-db">
+                    <Callout Tone="Tone.Ready" Title="Copy it now: it is shown once and won't be shown again" TestId="created-key-banner">
+                        @(_created.Record.Scopes.Count == 1 ? "Scope" : "Scopes") @string.Join(", ", _created.Record.Scopes.Select(ScopeLabel)).
+                        The client sends it as <code>Authorization: Bearer &lt;key&gt;</code>. Esc and a click outside leave this open.
+                    </Callout>
+                    <div class="c-secret">
+                        <span data-testid="created-key-value">@_created.FullKey</span>
+                        <button type="button" class="c-btn c-btn--sm" aria-label="Copy the new API key" data-testid="created-key-copy" @onclick="CopyCreatedKeyAsync">
+                            <Icon Name="copy" />Copy
                         </button>
                     </div>
+                    <ResultLine Outcome="_copyOutcome" TestId="created-key-copy-result" />
+                    <label class="c-check">
+                        <input type="checkbox" data-testid="created-key-copied" checked="@_copiedTicked" @onchange="e => _copiedTicked = e.Value is true" />
+                        <span>I have copied it</span>
+                    </label>
                 </div>
-            </div>
-            <div class="ss-dialog-actions">
-                <button type="button" class="btn btn-primary" data-testid="add-key-done" autofocus @onclick="CloseAddAsync">Done</button>
-            </div>
+                <footer>
+                    @if (_copiedTicked)
+                    {
+                        <span class="c-left">After Done the key cannot be shown again.</span>
+                    }
+                    else
+                    {
+                        <span class="c-why-off c-left" id="add-key-done-why" data-testid="add-key-done-why">Done is off until "I have copied it" is ticked.</span>
+                    }
+                    <button type="button" class="c-btn c-btn--primary" data-testid="add-key-done" disabled="@(!_copiedTicked)"
+                            aria-describedby="@(_copiedTicked ? null : "add-key-done-why")" @onclick="DoneAsync">Done</button>
+                </footer>
+            }
         }
-    </div>
-</dialog>
+    </dialog>
 
-<ConfirmDialog @bind-Open="_editOpen" Title="@($"Edit scopes of {_editTarget?.Name}")" ConfirmLabel="Save scopes"
-               ConfirmDisabled="@(_editScopes.Count == 0 || (_editTarget is not null && _editScopes.SetEquals(_editTarget.Scopes)))"
-               OnConfirm="ConfirmEditScopesAsync" TestId="edit-scopes-dialog">
-    @if (_editTarget is not null)
-    {
-        <div role="group" aria-label="Scopes" data-testid="edit-scopes-picker">
-            @ScopePicker(_editScopes, "edit-scope")
-        </div>
-        <p class="field-hint">The key stays the same, so clients need no new setup. A change applies from their next request, and they lose whatever you uncheck.</p>
-        @GateWarning(_editScopes)
-    }
-</ConfirmDialog>
+    <ConfirmDialog @bind-Open="_editOpen" Title="@($"Edit scopes of {_editTarget?.Name}")" ConfirmLabel="Save scopes"
+                   ConfirmDisabled="@(EditOff is not null)" ConfirmDisabledReason="@EditOff"
+                   FooterNote="@EditFooter" Action="ConfirmEditScopesAsync" TestId="edit-scopes-dialog">
+        @if (_editTarget is not null)
+        {
+            <div class="c-ky-scopes" role="group" aria-label="Scopes" data-testid="edit-scopes-picker">
+                @ScopePicker(_editScopes, "edit-scope")
+            </div>
+            @if (EditLoses.Count > 0 && _editScopes.Count > 0)
+            {
+                <Callout Tone="Tone.Busy" Title="@($"{_editTarget.Name} loses {UiFormat.JoinNames([.. EditLoses.Select(ScopeLabel)], "and")}")" TestId="edit-scopes-loses">
+                    The key stays the same, so the client needs no new setup. The change applies from its next request.@StillReadsMetrics
+                </Callout>
+            }
+            else
+            {
+                <p class="c-muted c-small" data-testid="edit-scopes-hint">The key stays the same, so clients need no new setup. A change applies from their next request, and they lose whatever you untick.</p>
+            }
+            @GateWarning(_editScopes)
+        }
+    </ConfirmDialog>
 
-<ConfirmDialog @bind-Open="_revokeOpen" Title="@($"Revoke {_revokeTarget?.Name}?")" ConfirmLabel="Revoke key" Destructive="true"
-               OnConfirm="ConfirmRevokeAsync" TestId="revoke-dialog" ConfirmTestId="@($"confirm-revoke-{_revokeTarget?.Id}")">
-    <p>
-        Clients using <code class="num">ssk_@(_revokeTarget?.Prefix)&hellip;</code> start getting <strong>401 Unauthorized</strong> on
-        @EndpointsOf(_revokeTarget) immediately. This can't be undone; create a new key to restore access.
-    </p>
-</ConfirmDialog>
+    <ConfirmDialog @bind-Open="_revokeOpen" Title="@($"Revoke {_revokeTarget?.Name}?")" ConfirmLabel="Revoke key" CancelLabel="Keep the key" Destructive="true"
+                   OnConfirm="ConfirmRevokeAsync" TestId="revoke-dialog" ConfirmTestId="@($"confirm-revoke-{_revokeTarget?.Id}")">
+        <p>
+            Clients using <code>ssk_@(_revokeTarget?.Prefix)&hellip;</code> start getting <b>401 Unauthorized</b> on
+            @EndpointsOf(_revokeTarget) immediately. @LastUseSentence(_revokeTarget) This can't be undone; create a new key to restore access.
+        </p>
+    </ConfirmDialog>
 
-<ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleteTarget?.Name}?")" ConfirmLabel="Delete key" Destructive="true"
-               OnConfirm="ConfirmDeleteAsync" TestId="delete-dialog" ConfirmTestId="@($"confirm-delete-{_deleteTarget?.Id}")">
-    <p data-testid="delete-dialog-body">
-        Delete revoked key '@(_deleteTarget?.Name)' (ssk_@(_deleteTarget?.Prefix)&hellip;)? This removes it from the list permanently.
-    </p>
-</ConfirmDialog>
+    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleteTarget?.Name}?")" ConfirmLabel="Delete key" CancelLabel="Keep it listed" Destructive="true"
+                   OnConfirm="ConfirmDeleteAsync" TestId="delete-dialog" ConfirmTestId="@($"confirm-delete-{_deleteTarget?.Id}")">
+        <p data-testid="delete-dialog-body">
+            Delete the revoked key @(_deleteTarget?.Name) (<code>ssk_@(_deleteTarget?.Prefix)&hellip;</code>@RevokedPhrase(_deleteTarget))? This takes it off the
+            list for good. @StaysClosed(_deleteTarget)
+        </p>
+    </ConfirmDialog>
+</CPage>
 
 @code {
     private static readonly (ApiKeyScope Scope, string TestId, string Label, string Hint)[] ScopeChoices =
@@ -202,116 +292,210 @@
         (ApiKeyScope.McpOperator, "mcp-operator", "MCP Operator", "Everything in MCP Read, and also deploy, change, start, stop and delete models, read their logs, benchmark and tune."),
     ];
 
+    /// <summary>A refused change, under the page head: what was not done (naming the key), why and what to do next.</summary>
+    private sealed record Refusal(string Title, string Why);
+
     private List<ApiKeyRecord> _keys = [];
     private int _page = 1;
     private int? _size;
-    private readonly NewKeyModel _newKey = new();
+    private string _newName = "";
     private readonly HashSet<ApiKeyScope> _newScopes = [ApiKeyScope.Inference];
     private bool _inferenceEverConfigured;
     private bool _metricsEverConfigured;
     private bool _editOpen;
     private ApiKeyRecord? _editTarget;
     private HashSet<ApiKeyScope> _editScopes = [];
-    private string? _createdKey;
+    private ApiKeyCreated? _created;
+    private bool _copiedTicked;
+    private Outcome? _copyOutcome;
     private string? _createError;
-    private string? _error;
+    private bool _creating;
+    private Refusal? _refused;
     private bool _addOpen;
     private bool _addShown;
+    private bool _focusAdd;
     private ElementReference _dialog;
     private ElementReference _addButton;
-    private bool _copied;
     private bool _revokeOpen;
     private ApiKeyRecord? _revokeTarget;
     private bool _deleteOpen;
     private ApiKeyRecord? _deleteTarget;
     private IJSObjectReference? _module;
 
+    private int ActiveCount => _keys.Count(k => k.IsActive);
+
+    private int RevokedCount => _keys.Count - ActiveCount;
+
+    private string StampText => _keys.Count == 0 ? "no keys yet" : $"{ActiveCount} active · {RevokedCount} revoked · times in UTC";
+
+    /// <summary>The new key is on screen and not marked as copied: Esc, a click outside and Done leave it there.</summary>
+    private bool KeyOnScreen => _addOpen && _created is not null && !_copiedTicked;
+
+    private bool NameTaken => _newName.Trim().Length > 0 &&
+        _keys.Any(k => k.IsActive && string.Equals(k.Name, _newName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private string? CreateOff =>
+        _newName.Trim().Length == 0 ? "Create is off: the key needs a name."
+        : NameTaken ? "Create is off: the name is in use by an active key."
+        : _newScopes.Count == 0 ? "Create is off: no scope is ticked."
+        : null;
+
+    private IReadOnlyList<ApiKeyScope> EditLoses => _editTarget is null ? [] : [.. _editTarget.Scopes.Where(s => !_editScopes.Contains(s))];
+
+    private string? EditOff =>
+        _editTarget is null ? null
+        : _editScopes.Count == 0 ? "Save is off: a key needs at least one scope. To end its access, revoke it."
+        : _editScopes.SetEquals(_editTarget.Scopes) ? "Save is off: nothing changed."
+        : null;
+
+    private RenderFragment? EditFooter => _editTarget is null || EditOff is not null ? null : @<span data-testid="edit-scopes-change">@ScopeList(_editTarget.Scopes) → @ScopeList(_editScopes)</span>;
+
+    // Losing Metrics while keeping Inference does not end /metrics: Inference also reads it.
+    private string StillReadsMetrics => EditLoses.Contains(ApiKeyScope.Metrics) && _editScopes.Contains(ApiKeyScope.Inference)
+        ? " It can still read /metrics, because Inference also reads it." : "";
+
+    private string GateSentence
+    {
+        get
+        {
+            List<string> closed = [], open = [];
+            (_inferenceEverConfigured ? closed : open).Add("/v1");
+            (_metricsEverConfigured ? closed : open).Add("/metrics");
+            return (closed.Count, open.Count) switch
+            {
+                (2, _) => "/v1 and /metrics require a key.",
+                (_, 2) => "/v1 and /metrics are open until their first key exists.",
+                _ => $"{closed[0]} requires a key; {open[0]} is open until its first key exists.",
+            };
+        }
+    }
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_addOpen == _addShown)
+        if (_addOpen == _addShown && !_focusAdd)
         {
             return;
         }
 
-        bool closing = _addShown;
-        _addShown = _addOpen;
         try
         {
-            await (await ModuleAsync()).InvokeVoidAsync(_addOpen ? "showDialog" : "closeDialog", _dialog);
-            if (closing)
+            if (_addOpen != _addShown)
             {
+                _addShown = _addOpen;
+                await (await ModuleAsync()).InvokeVoidAsync(_addOpen ? "showDialog" : "closeDialog", _dialog);
+            }
+
+            if (_focusAdd)
+            {
+                _focusAdd = false;
                 await _addButton.FocusAsync(); // back where the dialog was opened from
             }
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
         {
-            // Circuit gone; nothing to show.
+            // Circuit gone or the element re-rendered; showing and focus are conveniences here.
         }
     }
 
     private void OpenAdd()
     {
-        _createdKey = null;
+        _created = null;
         _createError = null;
-        _copied = false;
-        _newKey.Name = "";
+        _copiedTicked = false;
+        _copyOutcome = null;
+        _newName = "";
         _newScopes.Clear();
         _newScopes.Add(ApiKeyScope.Inference);
         _addOpen = true;
     }
 
-    private Task CloseAddAsync()
+    private void CloseAdd()
     {
+        if (KeyOnScreen)
+        {
+            return; // the key stays until it is marked as copied
+        }
+
         _addOpen = false;
-        _createdKey = null; // shown once: gone with the dialog
+        _created = null; // shown once: gone with the dialog
         _createError = null;
-        return Task.CompletedTask;
+        _copyOutcome = null;
+        _focusAdd = true;
     }
 
-    // Esc: the browser closes the dialog itself; keep the state in step.
-    private Task OnDialogCancelAsync()
+    // Esc. While the key is on screen the cancel is prevented (KeyOnScreen); otherwise the browser closes the dialog.
+    private void OnDialogCancel()
     {
-        _addShown = true; // so the next render still returns focus to the button
-        return CloseAddAsync();
+        if (!KeyOnScreen)
+        {
+            _addShown = false;
+            CloseAdd();
+        }
+    }
+
+    // A browser may close a modal dialog on a second Esc although the cancel was prevented: open it again while the key
+    // is still on screen, so the key is never lost before it is marked as copied.
+    private void OnDialogClosed()
+    {
+        _addShown = false;
+        if (!KeyOnScreen)
+        {
+            CloseAdd();
+        }
+    }
+
+    private async Task DoneAsync()
+    {
+        if (_created is null || !_copiedTicked)
+        {
+            return;
+        }
+
+        var record = _created.Record;
+        CloseAdd();
+        await LoadAsync();
+        Services.GetService<Toasts>()?.Ok($"{record.Name} is in the list: Active, {ScopeList(record.Scopes)}, created {UiFormat.ShortDateUtc(record.CreatedAt)} UTC.");
     }
 
     private async Task LoadAsync()
     {
         var all = await ApiKeyStore.ListAsync();
-        _keys = all.OrderByDescending(k => k.CreatedAt).ToList();
+        // Active first (newest first), then revoked (most recently revoked first).
+        _keys = [.. all.OrderBy(k => k.IsActive ? 0 : 1).ThenByDescending(k => k.RevokedAt ?? k.CreatedAt).ThenByDescending(k => k.CreatedAt)];
         _inferenceEverConfigured = await ApiKeyStore.HasAnyKeyAsync(ApiKeyScope.Inference);
         _metricsEverConfigured = await ApiKeyStore.HasAnyKeyAsync(ApiKeyScope.Metrics);
     }
 
     private async Task CreateAsync()
     {
+        if (CreateOff is not null || _creating || _created is not null)
+        {
+            return;
+        }
+
         _createError = null;
-        string name = _newKey.Name.Trim();
-        if (_keys.Any(k => k.IsActive && string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            _createError = $"An active key is already named {name}. Pick another name, so each client's key can be told apart.";
-            return;
-        }
-
-        if (_newScopes.Count == 0)
-        {
-            _createError = "Pick at least one scope.";
-            return;
-        }
-
+        _creating = true;
         try
         {
-            var created = await ApiKeyStore.CreateAsync(name, _newScopes);
-            _createdKey = created.FullKey;
-            _copied = false;
-            _newKey.Name = "";
+            _created = await ApiKeyStore.CreateAsync(_newName.Trim(), _newScopes);
+            _copiedTicked = false;
+            _copyOutcome = null;
+            _newName = "";
             await LoadAsync();
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            _createError = ex.Message;
+            _createError = "The name or the scopes were not accepted. Check both and press Create key again.";
+        }
+        catch (IOException)
+        {
+            _createError = "The key file on the master could not be written. Try again; if it keeps failing, check the master's data folder.";
+        }
+        finally
+        {
+            _creating = false;
         }
     }
 
@@ -322,16 +506,38 @@
         _editOpen = true;
     }
 
-    private async Task ConfirmEditScopesAsync()
+    private async Task<Outcome?> ConfirmEditScopesAsync()
     {
-        if (_editTarget is null)
+        if (_editTarget is not { } target || EditOff is not null)
         {
-            return;
+            return null;
         }
 
-        var updated = await ApiKeyStore.UpdateScopesAsync(_editTarget.Id, _editScopes);
-        _error = updated is null ? $"{_editTarget.Name} has been revoked, so its scopes can't change." : null;
+        ApiKeyRecord? updated;
+        try
+        {
+            updated = await ApiKeyStore.UpdateScopesAsync(target.Id, _editScopes);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException)
+        {
+            return Outcome.Fail($"The scopes of {target.Name} were not changed: the key file on the master could not be written. Try again.");
+        }
+
         await LoadAsync();
+        if (updated is null)
+        {
+            bool gone = !_keys.Any(k => k.Id == target.Id);
+            _refused = new Refusal(
+                $"The scopes of {target.Name} were not changed: the key has been {(gone ? "deleted" : "revoked")}",
+                gone
+                    ? "Another admin deleted it while the dialog was open. Create a new key if this client needs access again."
+                    : "Another admin revoked it while the dialog was open. A revoked key keeps its scopes as they were. Create a new key if this client needs access again.");
+            return null;
+        }
+
+        _refused = null;
+        Services.GetService<Toasts>()?.Ok($"Scopes of {updated.Name} saved: {ScopeList(updated.Scopes)}. Applies from its next request.");
+        return null;
     }
 
     private void AskRevoke(ApiKeyRecord key)
@@ -342,13 +548,32 @@
 
     private async Task ConfirmRevokeAsync()
     {
-        if (_revokeTarget is null)
+        if (_revokeTarget is not { } target)
         {
             return;
         }
 
-        await ApiKeyStore.RevokeAsync(_revokeTarget.Id);
+        bool revoked;
+        try
+        {
+            revoked = await ApiKeyStore.RevokeAsync(target.Id);
+        }
+        catch (IOException)
+        {
+            _refused = new Refusal($"{target.Name} was not revoked: the key file on the master could not be written", "The key still works. Try again; if it keeps failing, check the master's data folder.");
+            return;
+        }
+
         await LoadAsync();
+        if (!revoked)
+        {
+            _refused = new Refusal($"{target.Name} was not revoked: another admin revoked or deleted it meanwhile", "The list shows the key as it is now; nothing else changed.");
+            return;
+        }
+
+        _refused = null;
+        var now = _keys.FirstOrDefault(k => k.Id == target.Id)?.RevokedAt;
+        Services.GetService<Toasts>()?.Warn($"{target.Name} revoked{(now is { } at ? $" at {UiFormat.ShortDateUtc(at)} UTC" : "")}. It is listed under Revoked with that date.");
     }
 
     private void AskDelete(ApiKeyRecord key)
@@ -359,30 +584,56 @@
 
     private async Task ConfirmDeleteAsync()
     {
-        if (_deleteTarget is null)
+        if (_deleteTarget is not { } target)
         {
             return;
         }
 
-        var result = await ApiKeyStore.DeleteAsync(_deleteTarget.Id);
-        _error = result switch
+        ApiKeyDeleteResult result;
+        try
         {
-            ApiKeyDeleteResult.StillActive => $"{_deleteTarget.Name} is active again; revoke it before deleting it.",
-            ApiKeyDeleteResult.NotFound => null,
-            _ => null,
-        };
+            result = await ApiKeyStore.DeleteAsync(target.Id);
+        }
+        catch (IOException)
+        {
+            _refused = new Refusal($"{target.Name} was not deleted: the key file on the master could not be written", "It stays listed as revoked. Try again.");
+            return;
+        }
+
         await LoadAsync();
+        _refused = result == ApiKeyDeleteResult.StillActive
+            ? new Refusal($"{target.Name} was not deleted: the key is active", "Only a revoked key can be deleted. Revoke it first, then delete it.")
+            : null;
+        if (result == ApiKeyDeleteResult.Deleted)
+        {
+            Services.GetService<Toasts>()?.Ok($"{target.Name} deleted from the list.");
+        }
     }
 
     private async Task<IJSObjectReference> ModuleAsync()
         => _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
 
+    // A refused copy says so beside the button (changes.md 7.30, XC-04); the key stays selectable.
     private async Task CopyCreatedKeyAsync()
     {
-        if (_createdKey is not null)
+        if (_created is null)
         {
-            _copied = await (await ModuleAsync()).InvokeAsync<bool>("copyText", _createdKey);
+            return;
         }
+
+        bool copied;
+        try
+        {
+            copied = await (await ModuleAsync()).InvokeAsync<bool>("copyText", _created.FullKey);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            copied = false;
+        }
+
+        _copyOutcome = copied
+            ? Outcome.Ok("Copied. Paste it into the client now.")
+            : Outcome.Fail("Not copied: the browser refused. Select the key above and press Ctrl+C.");
     }
 
     private static string EndpointFor(ApiKeyScope scope) => scope switch
@@ -395,7 +646,22 @@
     private static string EndpointsOf(ApiKeyRecord? key)
         => key is null ? "/v1" : string.Join(", ", key.Scopes.Select(EndpointFor).Distinct());
 
+    private static string LastUseSentence(ApiKeyRecord? key) => key?.LastUsedAt is { } used
+        ? $"It was last used {UiFormat.ShortDateUtc(used)} UTC."
+        : "It has not been used.";
+
+    private static string RevokedPhrase(ApiKeyRecord? key) => key?.RevokedAt is { } at ? $", revoked {UiFormat.ShortDateUtc(at)} UTC" : "";
+
+    // Deleting never reopens an endpoint (IApiKeyStore.DeleteAsync keeps the "ever had a key" flag).
+    private static string StaysClosed(ApiKeyRecord? key)
+    {
+        string[] gated = [.. (key?.Scopes ?? []).Where(s => s is ApiKeyScope.Inference or ApiKeyScope.Metrics).Select(EndpointFor).Distinct()];
+        return gated.Length == 0 ? "" : $"{string.Join(" and ", gated)} {(gated.Length == 1 ? "keeps" : "keep")} requiring a key.";
+    }
+
     private static string ScopeLabel(ApiKeyScope scope) => ScopeChoices.First(c => c.Scope == scope).Label;
+
+    private static string ScopeList(IEnumerable<ApiKeyScope> scopes) => string.Join(", ", scopes.Order().Select(ScopeLabel));
 
     private static void ToggleScope(HashSet<ApiKeyScope> selected, ApiKeyScope scope, ChangeEventArgs e)
     {
@@ -409,18 +675,19 @@
         }
     }
 
-    private RenderFragment ScopePicker(HashSet<ApiKeyScope> selected, string testIdPrefix) => @<div class="key-scope-list">
+    private RenderFragment ScopePicker(HashSet<ApiKeyScope> selected, string testIdPrefix) => @<text>
         @foreach (var choice in ScopeChoices)
         {
-            <label class="form-check">
-                <input type="checkbox" class="form-check-input" checked="@selected.Contains(choice.Scope)" data-testid="@($"{testIdPrefix}-{choice.TestId}")"
+            <label class="c-check c-small">
+                <input type="checkbox" checked="@selected.Contains(choice.Scope)" data-testid="@($"{testIdPrefix}-{choice.TestId}")"
                        @onchange="e => ToggleScope(selected, choice.Scope, e)" />
-                <span>@choice.Label<span class="key-scope-hint">@choice.Hint</span></span>
+                <span><b>@choice.Label</b><br /><span class="c-muted">@choice.Hint</span></span>
             </label>
         }
-    </div>;
+    </text>;
 
-    // The first key holding one of these scopes closes its endpoint to clients without a key, for good (IApiKeyStore.HasAnyKeyAsync).
+    // The first key holding one of these scopes closes its endpoint to clients without a key, for good
+    // (IApiKeyStore.HasAnyKeyAsync; missed.md 7.17).
     private RenderFragment GateWarning(HashSet<ApiKeyScope> selected)
     {
         List<string> closing = [];
@@ -439,15 +706,9 @@
             return _ => { };
         }
 
-        return @<div class="callout callout--busy" role="status" data-testid="key-gate-warning">
-            <Icon Name="warning" />
-            <div class="callout-body">This is the first key for <code>@string.Join(" and ", closing)</code>. From then on, every client there needs a key, and deleting this key doesn't undo that.</div>
-        </div>;
-    }
-
-    private sealed class NewKeyModel
-    {
-        [Required]
-        public string Name { get; set; } = "";
+        string endpoints = string.Join(" and ", closing);
+        return @<Callout Tone="Tone.Busy" Icon="warning" Title="@($"This is the first key for {endpoints}")" TestId="key-gate-warning">
+            From then on, every client there needs a key, and deleting this key doesn't undo that.
+        </Callout>;
     }
 }

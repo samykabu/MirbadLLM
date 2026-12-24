@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -210,8 +211,11 @@ public sealed partial class DeployArtifactsTests
         Assert.Equal(new[] { pc.NodeId }, join.Nodes);
         Assert.True(join.AutoApprove);
         Assert.Equal(root + "/join", join.OutputDirectory);
+        // The calm demo keeps the product's enroll limit (DemoStates_AddFakeNodesAndModelsOnly_AndRefuseAnUnknownState checks where a state raises it).
+        Assert.Equal(new EnrollmentOptions().RateLimitPermits, enrollment.RateLimitPermits);
         DevJoinTokens.Validate(join, new DemoEnvironment("Development"), dgx.NodeId);
-        Assert.Contains($"--node-id {pc.NodeId} --state-dir \"$ROOT/{pc.NodeId}/state\" --address https://127.0.0.1:{pc.Port} ", script, StringComparison.Ordinal);
+        Assert.Contains("--node-id \"$1\" --state-dir \"$ROOT/$1/state\" --address \"https://127.0.0.1:$2\" ", script, StringComparison.Ordinal);
+        Assert.Contains($"\njoin {pc.NodeId} {pc.Port}\n", script, StringComparison.Ordinal);
 
         // Why the demo is Development: both switches refuse to start anywhere else, and the script says what that means.
         Assert.Contains("export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development", script, StringComparison.Ordinal);
@@ -224,6 +228,104 @@ public sealed partial class DeployArtifactsTests
             Assert.StartsWith("fake-", m[0], StringComparison.Ordinal);
             Assert.Contains(m[1], new[] { dgx.NodeId, pc.NodeId });
         });
+    }
+
+    /// <summary>
+    /// DEMO_STATES (deploy/demo/demo.sh): the states the calm demo cannot show come from more fake nodes and models, the
+    /// product's API and the Development-only seed (DevSeed: tokens, a backup run, a restore), never from product code of
+    /// their own, and an image started without the variable runs none of it.
+    /// </summary>
+    [Fact]
+    public async Task DemoStates_AddFakeNodesAndModelsOnly_AndRefuseAnUnknownState()
+    {
+        string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
+        string root = Regex.Match(script, @"^ROOT=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
+        string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+ \| \\\n +\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value
+            .Replace(" | \\\n", " | ", StringComparison.Ordinal).Split(" | ").Select(s => s.Trim())];
+        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes", "operate",
+            "backups", "restoring", "restored", "releases", "unlisted", "access", "updatefail", "imagepin"], states);
+        // Each state is documented where the script is described and where the preview is.
+        string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
+        Assert.All(states, state =>
+        {
+            Assert.Matches(new Regex($@"^#   {state} ", RegexOptions.Multiline), script);
+            Assert.Contains($"| `{state}` |", readme, StringComparison.Ordinal);
+            // A state's steps run only behind its own test.
+            Assert.Contains($"has {state}", script, StringComparison.Ordinal);
+        });
+        Assert.Contains("${DEMO_STATES:+-e \"DEMO_STATES=$DEMO_STATES\"}", File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")), StringComparison.Ordinal);
+
+        // The third agent file is a development fake on loopback like the other two (DemoAgent checks that it refuses to
+        // start outside Development). Its one model port is the port demo-dgx gives the model after its own two: that
+        // collision is what makes fake-vision fail to start.
+        (AgentOptions dgx, AgentOptions pc, AgentOptions lab) = (DemoAgent("demo-dgx", root), DemoAgent("demo-pc", root), DemoAgent("demo-lab", root));
+        string[][] calm = [.. Regex.Match(script, @"^MODELS=""([^""]+)""$", RegexOptions.Multiline).Groups[1].Value.Split(' ').Select(m => m.Split(':'))];
+        Assert.Equal(dgx.PortRangeStart + calm.Count(m => m[1] == dgx.NodeId), lab.PortRangeStart);
+        Assert.Equal(lab.PortRangeStart, lab.PortRangeEnd);
+        Assert.Contains($"start agent-{lab.NodeId} \"$AGENT\" --config \"$HERE/agent.{lab.NodeId}.json\"", script, StringComparison.Ordinal);
+
+        // Every node a state adds listens on its own loopback port, and every model it adds is named as a fake and placed
+        // on a demo node. The calm fleet's names stay: the UI checks read them.
+        var joins = Regex.Matches(script, @"^ *join (demo-[a-z]+) (\d+)$", RegexOptions.Multiline).Select(m => (Node: m.Groups[1].Value, Port: int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))).ToList();
+        Assert.Equal(["demo-pc", "demo-mac", "demo-lab", "demo-new", "demo-old", "demo-away", "demo-edge", "demo-rack", "demo-bad", "demo-dark"], joins.Select(j => j.Node));
+        Assert.Equal(joins.Count + 1, joins.Select(j => j.Port).Append(dgx.Port).Distinct().Count());
+        Assert.Equal((pc.Port, DemoAgent("demo-mac", root).Port, lab.Port), (joins[0].Port, joins[1].Port, joins[2].Port));
+        // Every node enrolls once from 127.0.0.1, demo-dgx from its bootstrap bundle and the others with join, within a
+        // minute when no real runs sit between them. Above the product's limit of attempts per address a minute (attention
+        // and runtimes: 6 nodes) the last join was refused, so the script gives that master one attempt per node, through
+        // the product's setting, in both of its starts; at or below the limit it changes nothing.
+        Match permits = Regex.Match(script, @"^\(\( \$\{#JOINERS\[@\]\} \+ 2 <= (\d+) \)\) \|\| settings\+=\(""(MirbadLLM__\w+)=\$\(\( \$\{#JOINERS\[@\]\} \+ 2 \)\)""\)$", RegexOptions.Multiline);
+        Assert.True(permits.Success, "demo.sh raises the enroll limit for the nodes it joins");
+        Assert.Equal(new EnrollmentOptions().RateLimitPermits, int.Parse(permits.Groups[1].Value, CultureInfo.InvariantCulture));
+        // The name is the product's setting: bound as the master binds its environment, it sets the enroll limit.
+        EnrollmentOptions raised = new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create(permits.Groups[2].Value.Replace("__", ":", StringComparison.Ordinal), (string?)"6")])
+            .Build().GetSection(EnrollmentOptions.SectionName).Get<EnrollmentOptions>()!;
+        Assert.Equal(6, raised.RateLimitPermits);
+        Assert.True(joins.Count + 1 > new EnrollmentOptions().RateLimitPermits, "all states together enroll more nodes than the product's limit");
+        Assert.Equal(2, Regex.Count(script, @"^ *start_master ""\$\{settings\[@\]\}"" ", RegexOptions.Multiline));
+        var added = Regex.Matches(script, @"^ +add_model (\S+) (\S+) ", RegexOptions.Multiline).Where(m => !m.Groups[1].Value.StartsWith('"')).ToList();
+        Assert.Equal(["fake-reasoner", "fake-vision", "fake-embed", "fake-archive", "fake-speech", "fake-ocr"], added.Select(m => m.Groups[1].Value));
+        Assert.All(added, m => Assert.Contains(m.Groups[2].Value, new[] { dgx.NodeId, lab.NodeId, "demo-old", "demo-edge" }));
+        Assert.DoesNotContain(added, m => calm.Any(c => c[0] == m.Groups[1].Value));
+
+        // jobs writes its records with fixed ids, so the UI check and the pages' notes can name /jobs?job=<id>: each id is in
+        // the README. The image's health check and the preview wait long enough for its real runs.
+        string[] jobIds = [.. Regex.Matches(script, @"=(00000000-0000-0000-0000-000000d3b\d{3})").Select(m => m.Groups[1].Value)];
+        Assert.Equal(5, jobIds.Length);
+        Assert.All(jobIds, id => Assert.Contains(id.Replace("-", "", StringComparison.Ordinal), readme, StringComparison.Ordinal));
+        int startPeriod = int.Parse(Regex.Match(Stage(File.ReadAllText(RepoFile("deploy", "Dockerfile")).ReplaceLineEndings("\n"), "demo"),
+            @"--start-period=(\d+)s").Groups[1].Value, CultureInfo.InvariantCulture);
+        int previewWait = int.Parse(Regex.Match(File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")), @"\+ (\d+) \)\)").Groups[1].Value, CultureInfo.InvariantCulture);
+        Assert.InRange(startPeriod, 240, previewWait);
+
+        // library files its saved runs, jobs and scenarios under fixed ids for the same reason: each run and job id is in the
+        // README, where the other packages look them up.
+        string[] runIds = [.. Regex.Matches(script, @"^  refile \w+ \S+ \S+ (\d{8}T\d{6}Z)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value)];
+        Assert.Equal(5, runIds.Length);
+        string[] libraryJobs = [.. Regex.Matches(script, @"=(00000000-0000-0000-0000-000000d4b\d{3})").Select(m => m.Groups[1].Value)];
+        Assert.Equal(2, libraryJobs.Length);
+        Assert.All(runIds.Append("20261211T143000Z").Concat(libraryJobs.Select(id => id.Replace("-", "", StringComparison.Ordinal))),
+            id => Assert.Contains(id, readme, StringComparison.Ordinal));
+
+        // The password and recovery states are the product's own settings, given to the master's process and nowhere else.
+        Assert.Contains("${password:+MirbadLLM__AdminPassword=demo}", script, StringComparison.Ordinal);
+        Assert.Contains("start_master MirbadLLM__Recovery__Mode=FleetRestore", script, StringComparison.Ordinal);
+
+        if (ReleaseBash() is not { } bash)
+        {
+            Assert.Skip("Runs deploy/demo/demo.sh with a state it refuses: needs bash (Linux, macOS, or Git for Windows).");
+            return;
+        }
+
+        // A refusal comes before the script touches anything (it would clear its state folder and start a master next).
+        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty", "runtimes,empty", "operate,empty",
+            "restoring,empty", "restored empty", "access,empty", "updatefail,empty", "restoring,restored", "releases unlisted", "updatefail,password" })
+        {
+            var refused = await RunAsync(bash, ["deploy/demo/demo.sh"], new() { ["DEMO_STATES"] = bad });
+            Assert.Equal(1, refused.Exit);
+            Assert.StartsWith("DEMO_STATES: ", refused.Error, StringComparison.Ordinal);
+            Assert.Equal("", refused.Output);
+        }
     }
 
     /// <summary>A demo node's agent.json, checked as the agent checks it at start: the fake runtime, on loopback only.</summary>

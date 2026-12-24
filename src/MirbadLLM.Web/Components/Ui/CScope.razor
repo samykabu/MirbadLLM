@@ -1,0 +1,18 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* The root of an option C region (wwwroot/c.css, header): it writes the class "c-ui", inside which option C's element
+   rules apply. A whole page uses CPage; CScope is for a piece outside a page (a banner, a panel). *@
+<div class="@CClass.Join("c-ui", Class)" data-testid="@TestId" @attributes="Attributes">@ChildContent</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

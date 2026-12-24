@@ -301,7 +301,7 @@ public sealed class AuditTests
         Assert.DoesNotContain("cookie-value-123", text, StringComparison.Ordinal);
 
         // The operation submitted inside the request is closed later: no observer line (the request line holds it).
-        await app.Observer.CloseAsync("op-qwen-1", AgentOperationOutcome.Succeeded, null, Ct);
+        await app.Observer.CloseAsync("op-qwen-1", AgentOperationOutcome.Succeeded, null, ct: Ct);
         Assert.Equal(7, (await app.Log.ReadAsync(new AuditQuery { Max = 100 }, Ct)).Count);
     }
 
@@ -324,6 +324,8 @@ public sealed class AuditTests
         [
             ("POST", "/api/nodes/{id}/fit"),   // MN-108 fit preview, read-only
             ("DELETE", "/api/nodes/{id}/job"), // MN-111, audited in JobApiEndpoints
+            ("DELETE", "/api/models/{id}/benchmarks/{runId}"), // phase 4 saved-run delete, run.delete written by SavedRunDeletion
+            ("DELETE", "/api/models/{id}/tuning/{runId}"),
             // MN-102 node admin API (NodeAdminService writes node.* lines), mapped by the W7 review (MN-126).
             ("POST", "/api/nodes/join-tokens"),
             ("DELETE", "/api/nodes/{id}/join-tokens"),
@@ -392,11 +394,11 @@ public sealed class AuditTests
         await observer.AddAsync(Reference("op-bg", OperationKinds.FolderDelete, "folder-x", owner: null), Ct);
         Assert.Empty(await log.ReadAsync(new AuditQuery(), Ct)); // nothing before the outcome is known
 
-        await observer.CloseAsync("op-job", AgentOperationOutcome.Succeeded, null, Ct);
-        await observer.CloseAsync("op-auto", AgentOperationOutcome.Failed, ErrorCodes.DockerUnavailable, Ct);
-        await observer.CloseAsync("op-bg", AgentOperationOutcome.Unknown, "hostd timed out", Ct);
-        await observer.CloseAsync("op-bg", AgentOperationOutcome.Unknown, null, Ct); // already closed: no second line
-        Assert.Null(await observer.CloseAsync("op-none", AgentOperationOutcome.Succeeded, null, Ct));
+        await observer.CloseAsync("op-job", AgentOperationOutcome.Succeeded, null, ct: Ct);
+        await observer.CloseAsync("op-auto", AgentOperationOutcome.Failed, ErrorCodes.DockerUnavailable, ct: Ct);
+        await observer.CloseAsync("op-bg", AgentOperationOutcome.Unknown, "hostd timed out", ct: Ct);
+        await observer.CloseAsync("op-bg", AgentOperationOutcome.Unknown, null, ct: Ct); // already closed: no second line
+        Assert.Null(await observer.CloseAsync("op-none", AgentOperationOutcome.Succeeded, null, ct: Ct));
 
         List<AuditRecord> lines = [.. (await log.ReadAsync(new AuditQuery(), Ct)).Reverse()];
         Assert.Equal(3, lines.Count);
@@ -409,7 +411,7 @@ public sealed class AuditTests
         // After a master restart (a new observer over the same store) an open reference still gets its line, by owner.
         await observer.AddAsync(Reference("op-move", OperationKinds.Stop, "m3", AuditOwners.Move("mv-1")), Ct);
         var restarted = new AuditingOperationReferenceStore(inner, log, clock);
-        await restarted.CloseAsync("op-move", AgentOperationOutcome.Succeeded, null, Ct);
+        await restarted.CloseAsync("op-move", AgentOperationOutcome.Succeeded, null, ct: Ct);
         Assert.Equal((AuditActors.SystemMove, AuditActions.ModelStop), ((await log.ReadAsync(new AuditQuery(), Ct))[0].Actor, (await log.ReadAsync(new AuditQuery(), Ct))[0].Action));
     }
 
@@ -429,9 +431,9 @@ public sealed class AuditTests
             await observer.AddAsync(Reference("op-later", OperationKinds.ImagePull, "tensorfold:source", AuditOwners.RecipeRefresh("qwen4", Operator)), Ct);
         }
 
-        await observer.CloseAsync("op-refresh", AgentOperationOutcome.Succeeded, null, Ct);
+        await observer.CloseAsync("op-refresh", AgentOperationOutcome.Succeeded, null, ct: Ct);
         // The second closes after a restart: only the durable owner is left to name the operator.
-        await new AuditingOperationReferenceStore(inner, log, clock).CloseAsync("op-later", AgentOperationOutcome.Failed, "build failed", Ct);
+        await new AuditingOperationReferenceStore(inner, log, clock).CloseAsync("op-later", AgentOperationOutcome.Failed, "build failed", ct: Ct);
 
         List<AuditRecord> lines = [.. (await log.ReadAsync(new AuditQuery(), Ct)).Reverse()];
         Assert.Equal(

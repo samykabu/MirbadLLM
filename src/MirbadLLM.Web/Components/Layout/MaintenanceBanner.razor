@@ -1,70 +1,47 @@
 @implements IAsyncDisposable
 @using MirbadLLM.Orchestration.Benchmarking
 @inject IServiceProvider Services
-@* App-wide notice while the router is in maintenance mode (a benchmark or tuning job runs): says that the API is
-   paused and for how long, links to the job, and can stop it. One notice per open window; a node-scoped window (P2,
-   design §6.5 / §12.3) names its node and lists the exempt models that keep serving there. Renders nothing otherwise. *@
-@foreach (var entry in _entries)
+@* App-wide notice while the router holds a maintenance window: what is paused, why, until when, and what the operator
+   can do about it (redesign changes.md 1.13; review XC-03, SH-11). One full-width banner of option C per open window,
+   read every 2 s; a status line, not an alert, because it stays on every page. The words and buttons of a window are
+   MaintenanceNotice's (the four kinds are described there). On the Overview the banner is not drawn: the same notice
+   is the first line of the page's verdict (phase 9 common change 5). Renders nothing otherwise. *@
+@if (!OnOverview)
 {
-    var window = entry.Window;
-    bool tuning = window.JobKind == MaintenanceJobKinds.Tuning;
-    bool restore = window.JobKind == MaintenanceJobKinds.Restore;
-    bool stopping = _stopping.Contains(window.JobId);
-    <div class="maintenance-banner" role="status" data-testid="maintenance-banner" data-node="@window.NodeId">
-        <Icon Name="pause" />
-        <div class="maintenance-text">
-            @if (restore)
-            {
-                <strong>API paused while a backup is restored — @Left(window) left.</strong>
-                <span>
-                    MirbadLLM is restoring a backup; API paused until ~<time datetime="@UiFormat.IsoUtc(window.EstimatedEnd)"
-                        data-fmt="hm">@UiFormat.ClockTimeUtc(window.EstimatedEnd)</time>. Clients get 503 with a Retry-After.
-                </span>
-            }
-            else if (window.IsGlobal)
-            {
-                <strong>API paused for @(tuning ? "tuning" : "benchmarking") — @Left(window) left.</strong>
-                <span>
-                    MirbadLLM is running @(tuning ? "a tuning run" : "a benchmark") on @window.ModelId; API paused until ~<time
-                        datetime="@UiFormat.IsoUtc(window.EstimatedEnd)" data-fmt="hm">@UiFormat.ClockTimeUtc(window.EstimatedEnd)</time>. Clients get 503 with a Retry-After.
-                </span>
-            }
-            else
-            {
-                <strong>Node @window.NodeId paused for @(tuning ? "tuning" : "benchmarking") — @Left(window) left.</strong>
-                <span>
-                    MirbadLLM is running @(tuning ? "a tuning run" : "a benchmark") on @window.ModelId on node <span data-testid="maintenance-node">@window.NodeId</span>;
-                    its models are paused until ~<time datetime="@UiFormat.IsoUtc(window.EstimatedEnd)"
-                        data-fmt="hm">@UiFormat.ClockTimeUtc(window.EstimatedEnd)</time> and their clients get 503 with a Retry-After.
-                    @if (entry.Exempt.Count > 0)
-                    {
-                        <span data-testid="maintenance-exempt">Still serving on @window.NodeId: @string.Join(", ", entry.Exempt).</span>
-                    }
-                    Models on other nodes keep serving.
-                </span>
-            }
+    @for (int i = 0; i < _entries.Count; i++)
+    {
+        var entry = _entries[i];
+        var window = entry.Window;
+        <div class="c-ui c-banner c-banner--warn" role="status" data-testid="maintenance-banner" data-node="@window.NodeId" data-kind="@MaintenanceNotice.KindOf(window)" @key="window.JobId">
+            <Icon Name="pause" />
+            <MaintenanceNotice Window="window" Exempt="entry.Exempt" Stopping="_stopping.Contains(window.JobId)" OnStop="Ask" WhyId="@($"maintenance-stopping-{i}")" />
         </div>
-        @if (!restore)
-        {
-            <div class="maintenance-actions">
-                <a class="btn btn-sm btn-outline-secondary" href="@($"models/{window.ModelId}/{(tuning ? "tune" : "benchmark")}")" data-testid="maintenance-view">View progress</a>
-                <button type="button" class="btn btn-sm btn-outline-danger" data-testid="maintenance-stop" disabled="@stopping" @onclick="() => Stop(window)">
-                    <Icon Name="stop" /> @(stopping ? "Stopping…" : tuning ? "Stop tuning" : "Stop benchmark")
-                </button>
-            </div>
-        }
-    </div>
+    }
+
+    <MaintenanceStopDialog Window="_ask" @bind-Open="_askOpen" OnStopped="@(id => _stopping.Add(id))" />
 }
 
 @code {
+    /// <summary>
+    /// The page's address relative to the base, as MainLayout gives SubNav. On the Overview ("" and "monitoring", which
+    /// redirects there) the banner draws nothing; null (a test, a host without the layout) shows it.
+    /// </summary>
+    [Parameter]
+    public string? Address { get; set; }
+
+    private bool OnOverview => Address is not null && NavMap.Find(Address).Goal == NavMap.Overview;
+
     private IMaintenanceMode? _maintenance;
     private IModelRegistry? _registry;
-    private ModelJobService? _jobs;
     private IReadOnlyList<Entry> _entries = [];
     /// <summary>Job ids whose Stop was pressed (each notice stops its own window's job, MN-126).</summary>
     private readonly HashSet<string> _stopping = new(StringComparer.Ordinal);
     private CancellationTokenSource? _cts;
     private Task? _loop;
+
+    /// <summary>The window whose Stop was pressed and waits for an answer in the dialog.</summary>
+    private MaintenanceState? _ask;
+    private bool _askOpen;
 
     private sealed record Entry(MaintenanceState Window, IReadOnlyList<string> Exempt);
 
@@ -72,7 +49,6 @@
     {
         _maintenance = Services.GetService<IMaintenanceMode>();
         _registry = Services.GetService<IModelRegistry>();
-        _jobs = Services.GetService<ModelJobService>();
         if (_maintenance is not null)
         {
             _cts = new CancellationTokenSource();
@@ -102,13 +78,7 @@
             }
         }
 
-        return [.. windows.Select(w => new Entry(w, MaintenanceModeService.ExemptModelIds(w, models)))];
-    }
-
-    private static string Left(MaintenanceState window)
-    {
-        var left = window.EstimatedEnd - DateTimeOffset.UtcNow;
-        return left <= TimeSpan.Zero ? "a little" : UiFormat.About(left);
+        return [.. windows.Select(w => new Entry(w, MaintenanceNotice.ExemptOf(w, models)))];
     }
 
     private async Task PollAsync(CancellationToken ct)
@@ -131,13 +101,15 @@
         }
     }
 
-    /// <summary>Stops the job holding <paramref name="window"/> only; jobs on other nodes keep running.</summary>
-    private void Stop(MaintenanceState window)
+    private void Ask(MaintenanceState window)
     {
-        if (_jobs?.CancelJob(window.JobId) == true)
+        if (_stopping.Contains(window.JobId))
         {
-            _stopping.Add(window.JobId);
+            return; // already stopping: the button says so
         }
+
+        _ask = window;
+        _askOpen = true;
     }
 
     public async ValueTask DisposeAsync()

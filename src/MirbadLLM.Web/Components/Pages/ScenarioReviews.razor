@@ -1,114 +1,645 @@
 @page "/scenario-reviews"
 @rendermode InteractiveServer
+@using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
-<PageTitle>Review outputs · MirbadLLM</PageTitle>
-<PageHeader Title="Review outputs" BackHref="scenarios" BackLabel="Scenario designer" />
-<div class="bench-work">
-@if (_message is not null) { <p role="status">@_message</p> }
-@if (_entries.Count == 0) { <p>Save a scenario with a human review criterion and finish a trial to review its output.</p> }
-else
-{
-    <section class="panel bench-panel"><label>Review group <select class="form-select" value="@_group" @onchange="ChooseGroup">
-        @foreach (var group in _entries.GroupBy(e=>e.Group)) { <option value="@group.Key">@group.First().Run.Scenario.Title · @group.First().Run.Scenario.SavedAt.ToString("u") · @group.First().Trial.Window tokens · trial @group.First().Trial.Repetition</option> }
-    </select></label>
-    <div class="bench-actions"><button class="btn btn-primary" type="button" @onclick="Single">Rate an output</button>
-    <button class="btn btn-outline-secondary" type="button" disabled="@(Group.Select(e=>e.Run.Model.Id).Distinct().Count()<2)" @onclick="Blind">Start blind comparison</button></div></section>
-    @if (_a is { } a)
-    {
-        <h2>@a.Run.Scenario.Title</h2>
-        <details><summary>Task and prompt</summary><p>@a.Run.Scenario.Description</p><pre>@a.Run.Scenario.Prompt</pre></details>
-        @if (_b is null)
+
+<PageTitle>Reviews · MirbadLLM</PageTitle>
+
+@* Reviews (option C, screen "reviews"; changes.md 5.17 to 5.23). One window: the review groups on the left, the trial's
+   prompt and its output in the middle, the rating form beside the output. A link names one trial (?run=&window=
+   &repetition=, ObjectLinks.Review, the job page's "Review this output"); that trial opens, or the page says which
+   trial was asked for and why it cannot be reviewed, opens nothing in its place and shows no rating form (RV-01, D-24).
+   A plain visit opens the newest group (missed.md 9). Blind comparison shows two outputs of two models side by side;
+   the vote is saved on the click, as before, and the models are named after it. Nothing is saved on load: the score
+   and mode switches only choose, and Save and the four vote buttons are plain buttons the UI check does not press. *@
+<CPage TestId="reviews">
+    <div class="c-rv">
+        <PageHeader Title="Reviews">
+            <Stamp>
+                @if (_entries is { Count: > 0 } listed)
+                {
+                    <span data-testid="reviews-stamp">@JobWords.Plural(Groups.Count, "group") · @JobWords.Plural(listed.Count, "output") · @listed.Count(e => Reviewers(e) == 0).ToString(CultureInfo.InvariantCulture) awaiting review</span>
+                }
+            </Stamp>
+            <Actions>
+                @if (_a is not null)
+                {
+                    @if (Models(_group) >= 2)
+                    {
+                        <div class="c-seg" role="group" aria-label="Review mode" data-testid="review-mode">
+                            <button type="button" aria-pressed="@(_blind ? "false" : "true")" @onclick="() => Show(Group.First())">Rate one output</button>
+                            <button type="button" aria-pressed="@(_blind ? "true" : "false")" @onclick="Blind">Blind comparison</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <ActionButton Small="true" DisabledReason="Blind comparison is off: this group has outputs of one model, and it needs two." TestId="review-blind">Blind comparison</ActionButton>
+                    }
+                    @if (_blind && (HasPage(_a) || (_b is not null && HasPage(_b))))
+                    {
+                        @PreviewControl("Preview of both outputs")
+                    }
+                }
+            </Actions>
+        </PageHeader>
+
+        @if (_error is not null)
         {
-            <label>Execution <select class="form-select" value="@a.Run.Id" @onchange="ChooseRun">
-                @foreach(var e in Group){ <option value="@e.Run.Id">@e.Run.Model.ServedName · @e.Run.StartedAt.ToString("u")</option> }
-            </select></label>
-            <p>@(_summary?.Reviewers > 0 ? $"{_summary.Reviewers} reviewer(s)" : "Awaiting review")</p>
-            @foreach(var score in _summary?.Criteria ?? []) { <span>@score.Criterion.Name · @score.Mean.ToString("0.0")/5 </span> }
+            <GridRow Fill="true">
+                <Card Span="12" Title="Review groups" TestId="reviews-error">
+                    <div data-region="error">
+                        <Callout Tone="Tone.Failed" Title="Reviews could not be read">
+                            <ChildContent>@_error Check that the MirbadLLM service account can read the data folder, then read again. Nothing was changed.</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="refresh" OnClick="LoadAsync" TestId="reviews-reload">Read again</ActionButton></Actions>
+                        </Callout>
+                    </div>
+                </Card>
+            </GridRow>
         }
-        <div class="output-grid">
-            <ReviewOutput @key="a.Run.Id" Output="@a.Trial.Sample!.Output" Label="@(_b is null ? "Output" : "Output A")" />
-            @if (_b is { } b) { <ReviewOutput @key="b.Run.Id" Output="@b.Trial.Sample!.Output" Label="Output B" /> }
-        </div>
-        <fieldset class="panel bench-panel" disabled="@(_busy || _revealed)">
-            <legend>@(_b is null ? "Private rating" : "Blind preference")</legend>
-            <label>Reviewer name <input class="form-control" maxlength="80" @bind="_name" /></label>
-            <p>Use the same name to update your rating for this trial.</p>
-            @foreach (var row in a.Run.Scenario.Rubric!.Select((c,i)=>(c,i)))
-            {
-                <fieldset><legend>@row.c.Name</legend>
-                <p>1 · @row.c.Low<br />3 · @row.c.Middle<br />5 · @row.c.High</p>
-                @if (_b is null) { <label>Score <select class="form-select" @bind="_scores[row.i]"><option value="-1">Choose a score</option>
-                    @for(int n=BenchmarkStore.MinimumRating(a.Run.Scenario,row.i);n<=5;n++){<option value="@n">@n</option>}
-                </select></label> }
-                </fieldset>
-            }
-            @if (_b is null)
-            {
-                <label>Comment <textarea class="form-control" maxlength="800" @bind="_comment"></textarea></label>
-                <label><input type="checkbox" @bind="_allowComment" /> Allow the publisher to include this comment anonymously</label>
-                <button type="button" class="btn btn-primary" @onclick="() => Save(null)">Save private rating</button>
-            }
-            else
-            {
-                <div class="bench-actions">@foreach(var choice in Choices){ <button class="btn btn-outline-secondary" type="button" @onclick="() => Save(choice)">@(choice is "A" or "B" ? choice+" wins" : choice)</button> }</div>
-            }
-        </fieldset>
-        @if (_revealed && _b is { } other) { <p>Output A · @a.Run.Model.ServedName<br />Output B · @other.Run.Model.ServedName</p> }
-    }
-}
-</div>
+        else if (_entries is null)
+        {
+            <GridRow Fill="true">
+                <Card Span="12" Title="Review groups" Busy="true" TestId="reviews-loading">
+                    <Region Status="RegionStatus.Loading" LoadingLabel="Reading the review groups…" />
+                </Card>
+            </GridRow>
+        }
+        else if (_entries.Count == 0 && _gone is null)
+        {
+            <GridRow Fill="true">
+                <Card Span="12" Title="Review groups" TestId="reviews-empty">
+                    <State><span class="c-count">0</span></State>
+                    <ChildContent>@NothingYet</ChildContent>
+                </Card>
+            </GridRow>
+        }
+        else
+        {
+            <GridRow Fill="true">
+                @GroupsCard
+                @if (_gone is { } gone)
+                {
+                    @GoneCard(gone)
+                }
+                else if (_a is { } a && _blind && _b is { } b)
+                {
+                    @BlindView(a, b)
+                }
+                else if (_a is { } one)
+                {
+                    @SingleView(one)
+                }
+            </GridRow>
+        }
+    </div>
+</CPage>
+
 @code {
-    [SupplyParameterFromQuery(Name="run")] public Guid? RunId {get;set;}
-    [SupplyParameterFromQuery] public int? Window {get;set;}
-    [SupplyParameterFromQuery] public int? Repetition {get;set;}
+    /// <summary>The run (a scenario execution) of the trial to open; with <see cref="Window"/> and <see cref="Repetition"/> it names one trial.</summary>
+    [SupplyParameterFromQuery(Name = "run")] public Guid? RunId { get; set; }
+
+    [SupplyParameterFromQuery] public int? Window { get; set; }
+
+    [SupplyParameterFromQuery] public int? Repetition { get; set; }
+
+    /// <summary>A trial that can be reviewed: its run finished, its scenario revision has review criteria, it has an output.</summary>
     private sealed record Entry(ScenarioExecution Run, ScenarioTrial Trial)
     {
         public string Group => $"{Run.Scenario.Revision}/{Trial.Window}/{Trial.Repetition}";
+
+        public (Guid, int, int) Key => (Run.Id, Trial.Window, Trial.Repetition);
+
+        public string Cell => JobWords.Cell(Trial.Window, Trial.Repetition);
+
+        public string Model => Run.Model.ServedName;
     }
-    private static readonly string[] Choices = ["A","B","Tie","Cannot judge"];
-    private List<Entry> _entries = [];
-    private IEnumerable<Entry> Group => _entries.Where(e=>e.Group==_group);
-    private string? _group, _message;
+
+    /// <summary>The trial a link named and could not open: what it was, why, its job, and the nearest trial that can be reviewed.</summary>
+    private sealed record Gone(string Title, string Reason, Guid? Job, string? JobTitle, Entry? Instead);
+
+    private static readonly string[] Choices = ["A", "B", "Tie", "Cannot judge"];
+
+    private IReadOnlyList<ScenarioExecution> _all = [];
+    private List<Entry>? _entries;
+    private Dictionary<(Guid, int, int), ReviewSummary> _summaries = [];
+    private string? _error;
+    private Gone? _gone;
+    private string? _group;
     private Entry? _a, _b;
-    private ReviewSummary? _summary;
-    private string _name="", _comment="";
-    private bool _allowComment, _busy, _revealed;
-    private int[] _scores=[];
-    protected override async Task OnParametersSetAsync()
+    private bool _blind, _revealed, _busy, _missing, _nameMissing, _allowComment;
+    private string _name = "", _comment = "";
+    private int[] _scores = [];
+    private Outcome? _outcome;
+    private ReviewOutput.PreviewSize _preview;
+
+    // The control a keyboard user pressed can leave the page (a row that becomes the open one, the vote buttons that
+    // give way to Next comparison); focus then goes to what took its place rather than to the top of the page.
+    private ElementReference _openGroup, _shownOutput, _bar;
+    private string? _focus;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _entries = (await Store.ScenarioExecutionsAsync()).Where(r=>r.FinishedAt.HasValue && r.Scenario.Rubric is {Count:>0})
-            .OrderByDescending(r=>r.StartedAt).SelectMany(r=>r.Trials.Where(t=>t.Sample is not null).Select(t=>new Entry(r,t))).ToList();
-        var first = _entries.FirstOrDefault(e=>e.Run.Id==RunId && e.Trial.Window==Window && e.Trial.Repetition==Repetition) ?? _entries.FirstOrDefault();
-        if(first is not null){ _group=first.Group; if (RunId.HasValue) await Show(first,null); }
+        var target = _focus switch { "group" => _openGroup, "output" => _shownOutput, "bar" => _bar, _ => default };
+        _focus = null;
+        if (target.Context is not null) await target.FocusAsync();
     }
-    private Task ChooseGroup(ChangeEventArgs e){ _group=e.Value?.ToString(); return Single(); }
-    private Task ChooseRun(ChangeEventArgs e) => Show(Group.First(x=>x.Run.Id.ToString()==e.Value?.ToString()),null);
-    private Task Single() => Show(Group.First(),null);
-    private Task Blind()
+
+    private IReadOnlyList<IGrouping<string, Entry>> Groups => [.. (_entries ?? []).GroupBy(e => e.Group)];
+
+    private IEnumerable<Entry> Group => (_entries ?? []).Where(e => e.Group == _group);
+
+    private int Models(string? group) => (_entries ?? []).Where(e => e.Group == group).Select(e => e.Run.Model.Id).Distinct(StringComparer.Ordinal).Count();
+
+    private int Reviewers(Entry entry) => _summaries.GetValueOrDefault(entry.Key)?.Reviewers ?? 0;
+
+    private static bool HasPage(Entry entry) => ReviewOutput.Page(entry.Trial.Sample!.Output).Html is not null;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
-        var pairs = Group.GroupBy(x=>x.Run.Model.Id).OrderBy(_=>Random.Shared.Next()).Take(2)
-            .Select(g=>g.ElementAt(Random.Shared.Next(g.Count()))).ToArray();
-        return Show(pairs[0],pairs[1]);
-    }
-    private async Task Show(Entry a,Entry? b)
-    {
-        _a=a; _b=b; _message=null; _revealed=false; _comment=""; _allowComment=false;
-        _scores=Enumerable.Repeat(-1,a.Run.Scenario.Rubric!.Count).ToArray();
-        _summary=b is null ? await Store.SummarizeReviewsAsync(a.Run,a.Trial) : null;
-    }
-    private async Task Save(string? choice)
-    {
-        if(_a is not { } a || _busy || _revealed) return;
-        _busy=true;
         try
         {
-            await Store.RecordReviewAsync(a.Run,a.Trial,_name,choice is null?_scores:[],_comment,_allowComment,_b?.Run,choice);
-            _revealed=choice is not null;
-            _summary=await Store.SummarizeReviewsAsync(a.Run,a.Trial);
-            _message=choice is null?"Private rating saved.":"Private preference saved.";
+            var all = await Store.ScenarioExecutionsAsync();
+            var entries = all.Where(r => r.FinishedAt.HasValue && r.Scenario.Rubric is { Count: > 0 }).OrderByDescending(r => r.StartedAt)
+                .SelectMany(r => r.Trials.Where(t => t.Sample is not null).Select(t => new Entry(r, t))).ToList();
+            var summaries = new Dictionary<(Guid, int, int), ReviewSummary>();
+            foreach (var entry in entries)
+            {
+                summaries[entry.Key] = await Store.SummarizeReviewsAsync(entry.Run, entry.Trial);
+            }
+
+            (_all, _entries, _summaries, _error) = (all, entries, summaries, null);
         }
-        catch(Exception ex) when(ex is ArgumentException or IOException){ _message=ex.Message; }
-        finally{ _busy=false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _error = ex is UnauthorizedAccessException ? "The master was refused access to its data folder." : "The master could not read its data folder.";
+            return;
+        }
+
+        await ArriveAsync();
     }
+
+    /// <summary>The trial the address names, or the newest group on a plain visit (missed.md 9); never another trial in place of a named one.</summary>
+    private async Task ArriveAsync()
+    {
+        _gone = null;
+        _a = _b = null;
+        _blind = false;
+        var entries = _entries ?? [];
+        if (RunId is null)
+        {
+            if (entries.Count > 0) Show(entries[0]);
+            return;
+        }
+
+        if (entries.FirstOrDefault(e => e.Run.Id == RunId && e.Trial.Window == Window && e.Trial.Repetition == Repetition) is { } named)
+        {
+            Show(named);
+            return;
+        }
+
+        _group = null;
+        _gone = await DescribeAsync(RunId.Value);
+    }
+
+    private async Task<Gone> DescribeAsync(Guid id)
+    {
+        var run = _all.FirstOrDefault(r => r.Id == id);
+        if (run is null)
+        {
+            return new("There is no saved scenario run with the id in the link",
+                "No run of this installation has that id: it was removed, or the link is wrong.", null, null, null);
+        }
+
+        string cell = Window is int w && Repetition is int r ? JobWords.Cell(w, r) : "No trial";
+        var trial = run.Trials.FirstOrDefault(t => t.Window == Window && t.Repetition == Repetition);
+        string reason = Window is null || Repetition is null ? "The link names the run but not its window and trial."
+            : run.FinishedAt is null ? "That run has no finish record: it is still going, or it stopped before it finished."
+            : run.Scenario.Rubric is not { Count: > 0 } ? "Its scenario revision has no review criteria."
+            : trial is null ? $"That trial was Not reached: the run has no record of {cell}."
+            : PublicationEvidence.IsSkip(trial) ? "That trial was Skipped, so it has no output."
+            : $"That trial Failed, so it has no output{(BenchmarkJobResults.PlainReason(trial.Error) is { Length: > 0 } why ? $": {why.TrimEnd('.')}" : "")}.";
+        string? jobTitle = null;
+        if (run.JobId is Guid job)
+        {
+            try
+            {
+                jobTitle = (await Store.ScenarioJobsAsync()).FirstOrDefault(j => j.Id == job) is { } found
+                    ? $"{found.SuiteName ?? "Benchmark job"} · {UiFormat.ShortDate(found.StartedAt)}" : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                jobTitle = null; // the job is still linked by its id below
+            }
+        }
+
+        // The nearest trial that can be reviewed: the same run (same window first, then the closest trial), else another output of the same group.
+        var entries = _entries ?? [];
+        var instead = entries.Where(e => e.Run.Id == id).OrderBy(e => e.Trial.Window == Window ? 0 : 1)
+                .ThenBy(e => Math.Abs(e.Trial.Window - (Window ?? 0))).ThenBy(e => Math.Abs(e.Trial.Repetition - (Repetition ?? 1))).FirstOrDefault()
+            ?? entries.FirstOrDefault(e => e.Run.Scenario.Revision == run.Scenario.Revision && e.Trial.Window == Window && e.Trial.Repetition == Repetition);
+        return new($"This trial has no output to review: {cell} of {run.Scenario.Title} on {run.Model.ServedName}", reason, run.JobId, jobTitle, instead);
+    }
+
+    private void Show(Entry entry)
+    {
+        _a = entry;
+        _b = null;
+        _blind = false;
+        _group = entry.Group;
+        Reset();
+    }
+
+    private void PickOutput(Entry entry)
+    {
+        Show(entry);
+        _focus = "output";
+    }
+
+    private void Next()
+    {
+        Blind();
+        _focus = "bar";
+    }
+
+    private void ChooseGroup(string key)
+    {
+        _focus = "group";
+        _group = key;
+        if (_blind && Models(key) >= 2) Blind();
+        else Show(Group.First());
+    }
+
+    /// <summary>Two outputs of two different models of this group, drawn at random, in a random order (as before).</summary>
+    private void Blind()
+    {
+        var pair = Group.GroupBy(e => e.Run.Model.Id).OrderBy(_ => Random.Shared.Next()).Take(2)
+            .Select(g => g.ElementAt(Random.Shared.Next(g.Count()))).ToArray();
+        if (pair.Length < 2) return;
+        (_a, _b, _blind) = (pair[0], pair[1], true);
+        Reset();
+    }
+
+    /// <summary>A new output or pair starts with an empty form and the preview closed (as before).</summary>
+    private void Reset()
+    {
+        _outcome = null;
+        _revealed = _missing = _nameMissing = _allowComment = false;
+        _comment = "";
+        _scores = [.. Enumerable.Repeat(-1, _a!.Run.Scenario.Rubric!.Count)];
+        _preview = ReviewOutput.PreviewSize.Off;
+    }
+
+    private async Task SaveRatingAsync()
+    {
+        if (_a is not { } a || _busy) return;
+        int missing = _scores.Count(s => s < 0);
+        _missing = missing > 0;
+        _nameMissing = string.IsNullOrWhiteSpace(_name);
+        if (_missing || _nameMissing)
+        {
+            string scores = missing == 1 ? "1 criterion has no score" : $"{missing.ToString(CultureInfo.InvariantCulture)} criteria have no score";
+            _outcome = Outcome.Fail(_nameMissing && _missing ? $"Not saved: enter a reviewer name; {scores}." : _nameMissing ? "Not saved: enter a reviewer name." : $"Not saved: {scores}.");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Store.RecordReviewAsync(a.Run, a.Trial, _name, [.. _scores], _comment, _allowComment);
+            _summaries[a.Key] = await Store.SummarizeReviewsAsync(a.Run, a.Trial);
+            _outcome = Outcome.Ok($"Saved for {a.Cell} of {a.Model}.");
+        }
+        catch (ArgumentException)
+        {
+            _outcome = Outcome.Fail("Not saved: the rating was refused. Keep the name to 80 characters, the comment to 800, and give every criterion a score in its range.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _outcome = Outcome.Fail("Not saved: the master could not write the rating to its data folder.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>A blind vote is saved on the click (as before); the two models are named after it.</summary>
+    private async Task VoteAsync(string choice)
+    {
+        if (_a is not { } a || _b is not { } b || _busy || _revealed) return;
+        _nameMissing = string.IsNullOrWhiteSpace(_name);
+        if (_nameMissing)
+        {
+            _outcome = Outcome.Fail("Not saved: enter a reviewer name first.");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await Store.RecordReviewAsync(a.Run, a.Trial, _name, [], "", false, b.Run, choice);
+            _revealed = true;
+            _focus = "bar";
+            _outcome = Outcome.Ok($"Preference saved: {Word(choice)}. Output A was {a.Model}, Output B was {b.Model}.");
+        }
+        catch (ArgumentException)
+        {
+            _outcome = Outcome.Fail("Not saved: the preference was refused. Keep the name to 80 characters.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _outcome = Outcome.Fail("Not saved: the master could not write the preference to its data folder.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Word(string choice) => choice is "A" or "B" ? $"{choice} wins" : choice;
+
+    private static string Facts(Entry entry, bool started = true)
+    {
+        var sample = entry.Trial.Sample!;
+        var where = entry.Trial.Provenance ?? entry.Run.Provenance;
+        string?[] parts =
+        [
+            started ? $"started {UiFormat.ShortDate(entry.Run.StartedAt)}" : null,
+            where?.NodeId,
+            where is null ? null : FleetNodes.RuntimeLabel(where.Runtime),
+            sample.DecodeTokensPerSecond is { } rate ? $"{UiFormat.Number(rate)} tok/s" : null,
+            sample.FirstTokenSeconds is { } first ? $"{UiFormat.Seconds(first)} to first token" : null,
+            sample.InputTokens is { } input ? $"{UiFormat.Whole(input)} input tokens" : null,
+            sample.FinishReason is { Length: > 0 } finish ? $"finish: {finish}" : null,
+        ];
+        return string.Join(" · ", parts.OfType<string>());
+    }
+
+    private string SizeLabel(ReviewOutput.PreviewSize size) => size switch
+    {
+        ReviewOutput.PreviewSize.Mobile => "Mobile 390 px",
+        ReviewOutput.PreviewSize.Desktop => "Desktop 1024 px",
+        _ => "Off",
+    };
+
+    private RenderFragment PreviewControl(string label) => @<div class="c-seg" role="group" aria-label="@label" data-testid="review-preview-size">
+        @foreach (var size in Enum.GetValues<ReviewOutput.PreviewSize>())
+        {
+            var chosen = size;
+            <button type="button" aria-pressed="@(_preview == chosen ? "true" : "false")" @onclick="() => _preview = chosen">@SizeLabel(chosen)</button>
+        }
+    </div>;
+
+    private RenderFragment NothingYet => @<EmptyState Icon="user" Title="Nothing to review yet" TestId="reviews-nothing">
+        <ChildContent>An output is listed here when its scenario has at least one review criterion and its run has finished.</ChildContent>
+        <Actions>
+            <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="edit" Href="scenarios">Add review criteria to a scenario</ActionButton>
+            <ActionButton Small="true" Icon="play" Href="benchmark-jobs">Run a suite</ActionButton>
+        </Actions>
+    </EmptyState>;
+
+    private RenderFragment GroupsCard => @<Card Span="3" Title="Review groups" Note="newest run first" Flush="true" Scroll="true" TestId="review-groups">
+        <State><span class="c-count">@Groups.Count</span></State>
+        <ChildContent>
+            @if (Groups.Count == 0)
+            {
+                <div class="c-rv-pad">@NothingYet</div>
+            }
+            else
+            {
+                <table class="c-tbl c-rv-groups" aria-label="Review groups: one scenario revision, window and trial">
+                    <thead class="c-stick"><tr><th>Scenario<small>window · trial · revision saved</small></th><th class="c-r">Outputs</th><th class="c-r">Awaiting</th></tr></thead>
+                    <tbody>
+                        @foreach (var group in Groups)
+                        {
+                            var first = group.First();
+                            bool open = group.Key == _group;
+                            <tr class="@(open ? "c-sel" : null)" data-testid="review-group">
+                                <td>
+                                    @if (open)
+                                    {
+                                        <b tabindex="-1" @ref="_openGroup">@first.Run.Scenario.Title</b>
+                                    }
+                                    else
+                                    {
+                                        <button class="c-btn c-btn--sm c-btn--ghost" type="button" @onclick="() => ChooseGroup(group.Key)">@first.Run.Scenario.Title</button>
+                                    }
+                                    <span class="c-sub">@first.Cell · @UiFormat.ShortDate(first.Run.Scenario.SavedAt)@(open ? " · open" : "")</span>
+                                </td>
+                                <td class="c-r">@group.Count()</td>
+                                <td class="c-r">@group.Count(e => Reviewers(e) == 0)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (_a is { } shown && _gone is null)
+                {
+                    @if (_blind && _b is not null)
+                    {
+                        <p class="c-small c-muted c-rv-pad" data-testid="review-blind-about">
+                            @JobWords.Plural(Group.Count(), "output") from @JobWords.Plural(Models(_group), "model"). Which model is A and which is B stays hidden
+                            until the preference is saved; the pair and its order are drawn at random.
+                        </p>
+                    }
+                    else
+                    {
+                        <table class="c-tbl c-rv-groups" aria-label="@($"Outputs of {shown.Cell}")" data-testid="review-outputs">
+                            <thead><tr><th>Output of @shown.Cell<small>model · started</small></th><th class="c-r">Reviewers</th></tr></thead>
+                            <tbody>
+                                @foreach (var entry in Group)
+                                {
+                                    bool on = entry == shown;
+                                    <tr class="@(on ? "c-sel" : null)" data-testid="review-output-row">
+                                        <td>
+                                            @if (on)
+                                            {
+                                                <b tabindex="-1" @ref="_shownOutput">@entry.Model</b>
+                                            }
+                                            else
+                                            {
+                                                <button class="c-btn c-btn--sm c-btn--ghost" type="button" @onclick="() => PickOutput(entry)">@entry.Model</button>
+                                            }
+                                            <span class="c-sub">@UiFormat.ShortDate(entry.Run.StartedAt)@(on ? " · shown" : "")</span>
+                                        </td>
+                                        <td class="c-r">@Reviewers(entry)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                }
+            }
+        </ChildContent>
+        <Footer><span>A group is one scenario revision, window and trial.</span></Footer>
+    </Card>;
+
+    private RenderFragment PromptCard(Entry entry, int span, string? note) => @<Card Span="span" Title="Task and trial prompt" Note="@note" Scroll="true" Class="c-rv-task" TestId="review-prompt">
+        <Actions>
+            <ActionButton Small="true" Icon="edit" Href="scenarios">Scenario</ActionButton>
+            @if (entry.Run.JobId is Guid job)
+            {
+                <ActionButton Small="true" Href="@(ObjectLinks.Job(job) + "#trials")" TestId="review-job">Job and trial</ActionButton>
+            }
+        </Actions>
+        <ChildContent>
+            <p class="c-small"><b>Task.</b> @entry.Run.Scenario.Description</p>
+            <pre class="c-log c-log--wrap" aria-label="The prompt this trial sent" data-testid="review-prompt-text">@entry.Run.Scenario.TrialPrompt(entry.Trial.Window, entry.Trial.Repetition)</pre>
+            <p class="c-small c-muted" data-testid="review-prompt-trial">
+                @JobWords.Tokens(entry.Trial.Window) window · trial @entry.Trial.Repetition · scenario revision @JobWords.ShortId(entry.Run.Scenario.Revision), saved @UiFormat.ShortDate(entry.Run.Scenario.SavedAt)
+            </p>
+        </ChildContent>
+    </Card>;
+
+    private RenderFragment SingleView(Entry a)
+    {
+        var summary = _summaries.GetValueOrDefault(a.Key);
+        var rubric = a.Run.Scenario.Rubric!;
+        return @<GridCol Span="9">
+            <GridRow Class="c-rv-inner">
+                <GridCol Span="7">
+                    @PromptCard(a, 0, $"what trial {a.Cell} sent")
+                    <ReviewOutput @key="a.Key" Output="@a.Trial.Sample!.Output" Tokens="a.Trial.Sample.OutputTokens" Label="Output" Prefix="out" Note="@a.Model"
+                                  Actions="@(HasPage(a) ? PreviewControl("Interactive preview of Output") : null)" Facts="@Facts(a)" Preview="_preview"
+                                  PreviewChanged="size => _preview = size" TestId="review-output" />
+                </GridCol>
+                <Card Span="5" Title="Your rating" Note="@(summary is { Reviewers: > 0 } s ? $"private · {JobWords.Plural(s.Reviewers, "reviewer")} so far" : "private · awaiting review")"
+                      Scroll="true" TestId="review-rating">
+                    <ChildContent>
+                        <div class="c-field">
+                            <label for="rv-name">Reviewer name <small>the same name updates your earlier rating</small></label>
+                            <input class="@(_nameMissing ? "c-input c-is-invalid" : "c-input")" id="rv-name" maxlength="80" autocomplete="off" @bind="_name" @bind:event="oninput"
+                                   aria-invalid="@(_nameMissing ? "true" : null)" data-testid="review-name" />
+                        </div>
+                        @for (int i = 0; i < rubric.Count; i++)
+                        {
+                            int index = i;
+                            var criterion = rubric[index];
+                            int lowest = BenchmarkStore.MinimumRating(a.Run.Scenario, index);
+                            bool unscored = _missing && _scores[index] < 0;
+                            <div class="c-field" data-testid="review-criterion">
+                                <span class="c-lbl">
+                                    @criterion.Name
+                                    @if (summary?.Criteria.ElementAtOrDefault(index) is { } mean)
+                                    {
+                                        <small>mean @UiFormat.Decimal1(mean.Mean) of 5</small>
+                                    }
+                                </span>
+                                <span class="c-hint">1 · @criterion.Low<br />3 · @criterion.Middle<br />5 · @criterion.High</span>
+                                <div class="c-seg" role="group" aria-label="@($"Score for {criterion.Name}, {lowest} to 5")" aria-describedby="@(unscored ? $"rv-err{index}" : null)">
+                                    @for (int n = lowest; n <= 5; n++)
+                                    {
+                                        int score = n;
+                                        <button type="button" aria-pressed="@(_scores[index] == score ? "true" : "false")" aria-label="@($"{criterion.Name}: {score}")"
+                                                @onclick="() => { _scores[index] = score; _outcome = null; }">@score</button>
+                                    }
+                                </div>
+                                @if (unscored)
+                                {
+                                    <span class="c-err" id="@($"rv-err{index}")"><Icon Name="state-failed" />Choose a score for @criterion.Name.</span>
+                                }
+                            </div>
+                        }
+                        <div class="c-field">
+                            <label for="rv-comment">Comment <small>@_comment.Length.ToString("N0", CultureInfo.InvariantCulture) of 800 characters</small></label>
+                            <textarea class="c-input c-rv-comment" id="rv-comment" maxlength="800" rows="2" @bind="_comment" @bind:event="oninput" data-testid="review-comment"></textarea>
+                        </div>
+                        <label class="c-check"><input type="checkbox" @bind="_allowComment" data-testid="review-share" /> Allow the publisher to include this comment anonymously</label>
+                    </ChildContent>
+                    <Footer>
+                        <ResultLine Outcome="_outcome" TestId="review-outcome" />
+                        @if (_outcome is null)
+                        {
+                            <span data-testid="review-for">Saves for @a.Cell of @a.Model.</span>
+                        }
+                    </Footer>
+                    <FooterActions>
+                        <ActionButton Kind="ButtonKind.Primary" OnClick="SaveRatingAsync" TestId="review-save">Save private rating</ActionButton>
+                    </FooterActions>
+                </Card>
+            </GridRow>
+        </GridCol>;
+    }
+
+    private RenderFragment BlindView(Entry a, Entry b) => @<GridCol Span="9" Class="c-rv-blind">
+        <GridRow Class="c-rv-top">
+            @PromptCard(a, 5, null)
+            <Card Span="7" Title="What to look for" Note="no score in a blind comparison" Scroll="true" Class="c-rv-task" TestId="review-look-for">
+                <div class="c-fields" style="@($"--n:{Math.Min(3, a.Run.Scenario.Rubric!.Count)}")">
+                    @foreach (var criterion in a.Run.Scenario.Rubric!)
+                    {
+                        <div class="c-field">
+                            <span class="c-lbl">@criterion.Name</span>
+                            <span class="c-hint">1 · @criterion.Low<br />3 · @criterion.Middle<br />5 · @criterion.High</span>
+                        </div>
+                    }
+                </div>
+            </Card>
+        </GridRow>
+        <GridRow Class="c-rv-pair">
+            <ReviewOutput @key="a.Key" Output="@a.Trial.Sample!.Output" Tokens="a.Trial.Sample.OutputTokens" Label="Output A" Prefix="a" Span="6"
+                          Note="@(_revealed ? a.Model : "model hidden")" Facts="@(_revealed ? $"{a.Model} · {Facts(a, started: false)}" : null)" Preview="_preview"
+                          PreviewChanged="size => _preview = size" TestId="review-output-a" />
+            <ReviewOutput @key="b.Key" Output="@b.Trial.Sample!.Output" Tokens="b.Trial.Sample.OutputTokens" Label="Output B" Prefix="b" Span="6"
+                          Note="@(_revealed ? b.Model : "model hidden")" Facts="@(_revealed ? $"{b.Model} · {Facts(b, started: false)}" : null)" Preview="_preview"
+                          PreviewChanged="size => _preview = size" TestId="review-output-b" />
+        </GridRow>
+        <Card Span="0" Title="Blind preference" Note="the models are named after you choose" Class="c-rv-bar" TestId="review-blind-bar">
+            <div class="c-row c-row--wrap" tabindex="-1" @ref="_bar">
+                <label class="c-row" for="rv-name-b"><span class="c-small c-muted">Reviewer name</span>
+                    <input class="@(_nameMissing ? "c-input c-rv-who c-is-invalid" : "c-input c-rv-who")" id="rv-name-b" maxlength="80" autocomplete="off"
+                           @bind="_name" @bind:event="oninput" aria-invalid="@(_nameMissing ? "true" : null)" data-testid="review-name" />
+                </label>
+                @if (_revealed)
+                {
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="Next" TestId="review-next">Next comparison</ActionButton>
+                }
+                else
+                {
+                    @foreach (var choice in Choices)
+                    {
+                        var picked = choice;
+                        <ActionButton Small="true" OnClick="() => VoteAsync(picked)" TestId="@($"review-vote-{picked.Replace(' ', '-')}")">@Word(picked)</ActionButton>
+                    }
+                }
+                <ResultLine Outcome="_outcome" TestId="review-outcome" />
+            </div>
+        </Card>
+    </GridCol>;
+
+    private RenderFragment GoneCard(Gone gone) => @<Card Span="9" Title="Trial from the link" TestId="review-gone">
+        <State><StateBadge Text="Not available" Tone="Tone.Failed" Icon="state-failed" Badge="true" /></State>
+        <ChildContent>
+            <Callout Tone="Tone.Failed" Title="@gone.Title" TestId="review-gone-callout">
+                <ChildContent>
+                    @if (gone.Job is Guid job)
+                    {
+                        <span>The link came from job <a href="@(ObjectLinks.Job(job) + "#trials")">@(gone.JobTitle ?? JobWords.ShortId(job))</a>. </span>
+                    }
+                    <span data-testid="review-gone-reason">@gone.Reason</span>
+                    No other output was opened in its place, so nothing can be rated against the wrong trial.
+                </ChildContent>
+                <Actions>
+                    @if (gone.Job is Guid open)
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Href="@(ObjectLinks.Job(open) + "#trials")" TestId="review-gone-job">Open the job</ActionButton>
+                    }
+                    @if (gone.Instead is { } instead)
+                    {
+                        <ActionButton Small="true" Kind="@(gone.Job is null ? ButtonKind.Primary : ButtonKind.Default)" Href="@ObjectLinks.Review(instead.Run.Id, instead.Trial.Window, instead.Trial.Repetition)"
+                                      TestId="review-gone-instead">Review @instead.Cell@(instead.Run.Id == RunId ? "" : $" of {instead.Model}") instead</ActionButton>
+                    }
+                </Actions>
+            </Callout>
+            <KeyValues>
+                <KeyValue Label="A trial can be reviewed when">its scenario revision has at least one review criterion, its run has finished, and the trial has an output.</KeyValue>
+                <KeyValue Label="Other reasons a link stops working">The trial failed or was skipped, so it has no output; the run is still going; the scenario has no review criteria.</KeyValue>
+                <KeyValue Label="What you can do here">
+                    @(Groups.Count > 0 ? "Pick a group on the left: every group listed has an output to review." : "Nothing can be reviewed yet: add review criteria to a scenario and run it.")
+                </KeyValue>
+            </KeyValues>
+        </ChildContent>
+    </Card>;
 }

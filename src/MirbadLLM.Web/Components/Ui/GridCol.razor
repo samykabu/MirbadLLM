@@ -1,0 +1,23 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* A grid cell that stacks cards (KIT rule 2): the cards inside take Span="0" and the last one grows to the row's
+   height. *@
+<div class="@CClass.Join("c-col", CClass.Span(Span, Wide), Class)" data-testid="@TestId">@ChildContent</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Columns of the 12 the cell takes: 2 to 10 or 12.</summary>
+    [Parameter, EditorRequired]
+    public int Span { get; set; }
+
+    /// <summary>The span in a window of 1700 px and wider (2 to 9); null keeps <see cref="Span"/>.</summary>
+    [Parameter]
+    public int? Wide { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+}

@@ -1,0 +1,4 @@
+/* Option C's notes (releases.html .rl-notes): the groups one under the other, lines indented under their tag. Layout only. */
+.c-rl-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.c-rl-groups ul { margin: 2px 0 0; padding-left: 18px; }
+.c-rl-groups li { overflow-wrap: anywhere; }

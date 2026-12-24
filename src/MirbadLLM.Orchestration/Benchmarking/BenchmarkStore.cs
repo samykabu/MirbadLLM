@@ -41,6 +41,40 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
     public Task<IReadOnlyList<TuningRun>> ListTuningAsync(string modelId, CancellationToken ct = default) =>
         ReadAllAsync<TuningRun>(Path.Combine(_root, "tuning", Safe(modelId)), ct);
 
+    /// <summary>
+    /// Deletes one saved benchmark run of <paramref name="modelId"/> (its file: the figures, the checks and the settings
+    /// measured). Returns false when there is no such run or an id is not a plain file name (nothing is touched then).
+    /// The publication ledger is left as it is. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>
+    /// when the file is there and cannot be deleted.
+    /// </summary>
+    public bool DeleteBenchmark(string modelId, string runId) => DeleteRun("benchmarks", modelId, runId);
+
+    /// <summary>As <see cref="DeleteBenchmark"/> for a saved tuning run (its file holds every candidate and the baseline).</summary>
+    public bool DeleteTuning(string modelId, string runId) => DeleteRun("tuning", modelId, runId);
+
+    private bool DeleteRun(string kind, string modelId, string runId)
+    {
+        ArgumentNullException.ThrowIfNull(modelId);
+        ArgumentNullException.ThrowIfNull(runId);
+        if (!PlainName(modelId) || !PlainName(runId))
+        {
+            return false;
+        }
+
+        string path = Path.Combine(_root, kind, modelId, runId + ".json");
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        File.Delete(path);
+        return true;
+    }
+
+    /// <summary>A single file or folder name that stays inside its folder: no separator, no "..", no reserved character.</summary>
+    private static bool PlainName(string name) =>
+        name.Length > 0 && Safe(name) == name && !name.StartsWith('.') && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.IndexOf(':') < 0;
+
     /// <summary>Discover saved histories independently of the live model registry.</summary>
     public IReadOnlyList<string> ListHistoryModelIds()
     {

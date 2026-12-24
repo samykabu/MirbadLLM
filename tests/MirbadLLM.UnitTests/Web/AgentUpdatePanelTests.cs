@@ -18,7 +18,7 @@ using TestContext = Xunit.TestContext;
 
 namespace MirbadLLM.UnitTests.Web;
 
-#pragma warning disable CA2000 // The fixture disposes its context, operation store and password guard.
+#pragma warning disable CA1707, CA2000 // underscore test names; the fixture disposes its context, operation store and password guard.
 
 public sealed class AgentUpdatePanelTests : IAsyncDisposable
 {
@@ -67,6 +67,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         _ctx.Services.AddSingleton<IAgentOperationReferenceStore>(_store);
         _ctx.Services.AddSingleton(_runner);
         _ctx.Services.AddSingleton(bundles);
+        _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
     }
 
     [Theory]
@@ -98,11 +99,15 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         var cut = Render();
         Assert.False(cut.Find("[data-testid=agent-update-start]").HasAttribute("disabled"));
         Assert.Empty(cut.FindAll("input[type=password]"));
-        Assert.Contains("low disk space", cut.Find("[data-testid=agent-update-health-note]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Updating does not clear the other health warnings.", cut.Find("[data-testid=agent-update-push]").TextContent, StringComparison.Ordinal);
         Assert.False(cut.Find("[data-testid=agent-update-manual]").HasAttribute("open"));
-        Assert.False(cut.Find("[data-testid=agent-update-changes]").HasAttribute("open"));
 
+        // Update now asks first (changes.md 6.13): nothing is sent until the confirmation.
         cut.Find("[data-testid=agent-update-start]").Click();
+        Assert.Equal("true", cut.Find("[data-testid=agent-update-confirm]").GetAttribute("data-open"));
+        Assert.Contains("compute-1", cut.Find("[data-testid=agent-update-confirm]").TextContent, StringComparison.Ordinal);
+        Assert.Null(_client.Request);
+        cut.Find("[data-testid=agent-update-confirm-confirm]").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=agent-update-running]")));
         Assert.NotNull(_client.Request);
         Assert.NotEmpty(_client.Request.Signature);
@@ -140,7 +145,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         Assert.Contains("reconnect", cut.Find("[data-testid=agent-update-running]").TextContent, StringComparison.Ordinal);
         Assert.Contains("op-update", cut.Find("[data-testid=agent-update-operations]").ParentElement!.TextContent, StringComparison.Ordinal);
 
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, ct: Ct);
         _cache.Nodes[NodeId] = _cache.Nodes[NodeId] with { State = NodeState.Degraded };
         cut.Render(p => p.Add(x => x.Row, Row()));
         Assert.Empty(cut.FindAll("[data-testid=agent-update-complete]"));
@@ -148,7 +153,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         cut.Render(p => p.Add(x => x.Row, Row()));
         cut.WaitForAssertion(() => Assert.Contains("Agent build verified", cut.Find("[data-testid=agent-update-complete]").TextContent, StringComparison.Ordinal));
         Assert.Contains("Build verified", cut.Find("[aria-current=step]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Node health is still Degraded", cut.Find("[data-testid=agent-update-health-remaining]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("compute-1 is still Degraded for another reason.", cut.Find("[data-testid=agent-update-health-remaining]").TextContent, StringComparison.Ordinal);
         Assert.Equal("nodes/compute-1#node-attention-title", cut.Find("[data-testid=agent-update-health-remaining] a").GetAttribute("href"));
         var module = _ctx.JSInterop.SetupModule("./interop.js");
         module.SetupVoid("showNodeHealth").SetVoidResult();
@@ -166,7 +171,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     public async Task FailureShowsItsReasonAndAllowsRetryButOldNodeIdentityDoesNotLeak()
     {
         await _store.AddAsync(Reference(), Ct);
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", ct: Ct);
         var cut = Render();
         cut.WaitForAssertion(() => Assert.Contains("installer rolled back", cut.Find("[data-testid=agent-update-result]").TextContent, StringComparison.Ordinal));
         Assert.Contains("Retry update", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
@@ -179,10 +184,10 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     public async Task PreviousBuildsSuccessfulUpdateDoesNotBlockTheNextUpdate()
     {
         await _store.AddAsync(Reference() with { Target = "222222222222" }, Ct);
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, ct: Ct);
         var cut = Render();
         Assert.Empty(cut.FindAll("[data-testid=agent-update-running]"));
-        Assert.Contains("Update now", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Update agent…", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -192,6 +197,149 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         var cut = Render();
         cut.WaitForAssertion(() => Assert.Contains("Could not read", cut.Find("[data-testid=agent-update-progress-error]").TextContent, StringComparison.Ordinal));
     }
+
+    // ---------- Option C (actions package, phase 6): asks first, open lines by hand, the outcome in words ----------
+
+    [Fact]
+    public void C_UpdateNow_AsksFirst_ThenSends_AndSaysItInTheToneOfTheOutcome()
+    {
+        var cut = RenderC();
+        Assert.Empty(cut.FindAll("section")); // the body of the node's "Agent outdated" reason: no heading of its own
+        Assert.NotEmpty(cut.FindAll("[data-testid=agent-update] .c-row"));
+        // "Update by hand" is folded beside the Update button (one row), once, with its commands inside.
+        var manual = Assert.Single(cut.FindAll("[data-testid=agent-update-manual]"));
+        Assert.Equal("details", manual.TagName, ignoreCase: true);
+        Assert.False(manual.HasAttribute("open"));
+        Assert.Same(cut.Find("[data-testid=agent-update-start]").ParentElement, manual.ParentElement);
+        Assert.NotEmpty(manual.QuerySelector("[data-testid=agent-update-commands]")!.TextContent);
+        cut.ClickAt("[data-testid=agent-update-start]");
+        var dialog = cut.Find("[data-testid=agent-update-confirm]");
+        Assert.Contains("c-dlg", dialog.ClassName, StringComparison.Ordinal);
+        Assert.Equal("true", dialog.GetAttribute("data-open"));
+        Assert.Equal("Update compute-1", cut.Find("[data-testid=agent-update-confirm-confirm]").TextContent.Trim());
+        Assert.Contains("Download, Install, Reconnect, Build verified", dialog.TextContent, StringComparison.Ordinal);
+        Assert.Null(_client.Request);
+
+        cut.ClickAt("[data-testid=agent-update-confirm-confirm]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=agent-update-running]")));
+        Assert.NotNull(_client.Request);
+        Assert.Contains("c-ok", cut.Find("[data-testid=agent-update-message]").ClassName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void C_UpdateByHand_IsOpen_WhenTheAgentCannotBeUpdatedFromHere()
+    {
+        var node = _cache.Nodes[NodeId];
+        _cache.Nodes[NodeId] = node with { Capabilities = node.Capabilities! with { Features = [] } };
+
+        var c = RenderC();
+        Assert.Contains("update helper", c.Find("[data-testid=agent-update-blocker]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("true", c.Find("[data-testid=agent-update-manual]").GetAttribute("data-open"));
+        Assert.NotEmpty(c.Find("[data-testid=agent-update-commands]").TextContent);
+        Assert.Equal("Cannot be updated from here", c.Find("[data-testid=agent-update-start-off-why]").TextContent);
+        Assert.Empty(c.FindAll("[data-testid=agent-update-start]"));
+
+        // Without a scope the panel draws the same thing (phase 8 removed the old look).
+        var bare = Render();
+        Assert.Equal("true", bare.Find("[data-testid=agent-update-manual]").GetAttribute("data-open"));
+        Assert.Empty(bare.FindAll("[data-testid=agent-update-start]"));
+    }
+
+    [Fact]
+    public async Task C_AFailedUpdate_SaysUpdateEndedFailed_WithItsCause_NotTheRawRecord()
+    {
+        await _store.AddAsync(Reference(), Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", ct: Ct);
+        var cut = RenderC();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=agent-update-result]")));
+        string text = cut.Find("[data-testid=agent-update-result]").TextContent;
+        // Owner's answer 1 on phase 6: the end state is named "Update ended: Failed", then the cause and the next step.
+        Assert.Equal("Update ended: Failed", cut.Find("[data-testid=agent-update-result] .c-ct").TextContent.Trim());
+        Assert.Contains("compute-1 still runs agent", text, StringComparison.Ordinal);
+        Assert.Contains("installer rolled back. Check the node's operations before retrying.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Failed:", text, StringComparison.Ordinal);
+        Assert.Contains("Retry update", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("The agent update was cancelled", AgentUpdatePanel.EndedTitle(Reference() with { Outcome = AgentOperationOutcome.Cancelled }));
+    }
+
+    [Fact]
+    public void Callout_ListsTheOutdatedAgentsOnArrival_WithOrWithoutAScope()
+    {
+        // Without a scope the callout draws option C's one "Agents" line too, and nothing else (no second list).
+        var bare = _ctx.Render<AgentUpdatesCallout>(p => p.Add(x => x.Admin, _admin).Add(x => x.Caller, Caller));
+        Assert.Empty(bare.FindAll("details"));
+        var line = Assert.Single(bare.FindAll("[data-testid=agent-updates]"));
+        Assert.Equal("agent-updates-c", line.ClassName);
+        Assert.Single(bare.FindAll("[data-testid=agent-updates-compute-1]"));
+        Assert.Contains("It can be updated from here.", bare.Find("[data-testid=agent-updates-compute-1]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("else if", bare.Markup, StringComparison.Ordinal);
+
+        var c = RenderCallout();
+        Assert.Empty(c.FindAll("details"));
+        Assert.Equal("1 outdated", c.Find("[data-testid=agent-updates-title]").TextContent.Trim());
+        Assert.Contains("runs 1.0.0", c.Find("[data-testid=agent-updates-compute-1]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Off", c.Find("[data-testid=agent-updates-automatic-state]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Callout_UpdateAll_AsksFirst_ListingTheNodesAndThatEachAgentRestarts()
+    {
+        var cut = RenderCallout();
+        cut.ClickAt("[data-testid=agent-updates-all]");
+        var dialog = cut.Find("[data-testid=agent-updates-confirm-all]");
+        Assert.Equal("true", dialog.GetAttribute("data-open"));
+        Assert.Equal("Update the agent on 1 node?", dialog.QuerySelector("h2")!.TextContent);
+        Assert.Contains("Each agent restarts", dialog.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Yes", cut.Find("[data-testid=agent-updates-confirm-compute-1]").TextContent, StringComparison.Ordinal);
+        Assert.Null(_client.Request);
+
+        cut.ClickAt("[data-testid=agent-updates-confirm-all-cancel]");
+        Assert.Null(_client.Request);
+
+        cut.ClickAt("[data-testid=agent-updates-all]");
+        cut.ClickAt("[data-testid=agent-updates-confirm-all-confirm]");
+        cut.WaitForAssertion(() => Assert.Contains("1 agent update sent", cut.Find("[data-testid=agent-updates-message]").TextContent, StringComparison.Ordinal));
+        Assert.NotNull(_client.Request);
+        Assert.Contains("c-ok", cut.Find("[data-testid=agent-updates-message]").ClassName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Callout_TheAutoUpdateSwitch_AsksFirst_NamingTheNodesItWouldUpdateNow()
+    {
+        Outcome? reported = null;
+        var cut = _ctx.Render<CScope>(p => p.AddChildContent<AgentUpdatesCallout>(c => c
+            .Add(x => x.Admin, _admin).Add(x => x.Caller, Caller).Add(x => x.OnOutcome, o => reported = o)));
+        cut.ClickAt("[data-testid=agent-updates-automatic]");
+        Assert.Contains("compute-1", cut.Find("[data-testid=agent-updates-confirm-automatic-now]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("one node at a time", cut.Find("[data-testid=agent-updates-confirm-automatic]").TextContent, StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-cancel]");
+        Assert.False(_admin.UpdateSettings!.Automatic);
+        Assert.Null(reported);
+
+        cut.ClickAt("[data-testid=agent-updates-automatic]");
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
+        cut.WaitForAssertion(() => Assert.True(_admin.UpdateSettings!.Automatic));
+        Assert.Equal(Outcome.Ok("Automatic agent updates are on."), reported);
+        Assert.Empty(cut.FindAll("[data-testid=agent-updates-message]")); // the page says it
+        cut.WaitForAssertion(() => Assert.Equal("Turn off…", cut.Find("[data-testid=agent-updates-automatic]").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Callout_UpdateOutcome_TakesTheToneOfTheResult()
+    {
+        AgentUpdateStartResult Sent(string id) => new(id, "op", "1.0.0", "2.0.0");
+        Assert.Equal(Tone.Ready, AgentUpdatesCallout.UpdateOutcome(new([Sent("a")], new Dictionary<string, string>())).Tone);
+        var partly = AgentUpdatesCallout.UpdateOutcome(new([Sent("a")], new Dictionary<string, string> { ["b"] = "An update is already running." }));
+        Assert.Equal(Tone.Busy, partly.Tone);
+        Assert.Contains("Not sent: b: An update is already running.", partly.Text, StringComparison.Ordinal);
+        Assert.Equal(Tone.Failed, AgentUpdatesCallout.UpdateOutcome(new([], new Dictionary<string, string> { ["b"] = "x" })).Tone);
+    }
+
+    private IRenderedComponent<CScope> RenderC() => _ctx.Render<CScope>(p => p.AddChildContent<AgentUpdatePanel>(c => c
+        .Add(x => x.Row, Row()).Add(x => x.Admin, _admin).Add(x => x.Caller, Caller)));
+
+    private IRenderedComponent<CScope> RenderCallout() => _ctx.Render<CScope>(p => p.AddChildContent<AgentUpdatesCallout>(c => c
+        .Add(x => x.Admin, _admin).Add(x => x.Caller, Caller)));
 
     private Nodes.NodeRow Row() => Nodes.Merge(_nodes.Records[NodeId], _cache.Nodes[NodeId], []);
     private IRenderedComponent<AgentUpdatePanel> Render() => _ctx.Render<AgentUpdatePanel>(p => p

@@ -181,11 +181,17 @@ public static class LaunchSpecBuilder
         ArgumentNullException.ThrowIfNull(node);
         if (ImageChange.Of(model, images) is { } changed)
         {
-            throw Refusal(node, ErrorCodes.SpecRejected,
-                $"Model '{model.Id}' was not started: its image {model.Container!.Image} changed on node '{node.Id}' " +
-                $"(pinned {changed.Pinned}, now {changed.Current}). Refresh the recipe image, or pin the new one.",
-                new SpecRejectedDetails("image changed"));
+            throw Refusal(node, ErrorCodes.SpecRejected, ImageChangedRefusal(model, node.Id, changed), new SpecRejectedDetails("image changed"));
         }
+    }
+
+    /// <summary>The start refusal of a model whose image changed, the words the console shows before a start too.</summary>
+    public static string ImageChangedRefusal(ModelDefinition model, string nodeId, ImageChange changed)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(changed);
+        return $"Model '{model.Id}' was not started: its image {model.Container?.Image} changed on node '{nodeId}' " +
+            $"(pinned {changed.Pinned}, now {changed.Current}). Refresh the recipe image, or pin the new one.";
     }
 
     /// <summary>

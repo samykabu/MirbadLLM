@@ -2,174 +2,197 @@
 @using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Nav
 @using MirbadLLM.Orchestration.Benchmarking
-
+@* The Compare and Outputs tabs of a job (changes.md 4.20, 4.21; review EB-06, EB-11, EB-12, EB-13, EB-15, D-25). Both
+   read one scenario revision at one context window, optionally on one node, from this job and the job it is compared
+   with; the choice lives in the address (revision, window, node, compare) and the address is shown with Copy link.
+   Compare lists only the results that exist, each row naming its job, and says in a callout what is missing and why.
+   Outputs puts the same trial of every deployment side by side under the prompt they all got. Layout: .razor.css. *@
 @{
     var scenarios = Job.Models.SelectMany(m => m.Scenarios).DistinctBy(s => s.Revision).ToArray();
     var revision = scenarios.FirstOrDefault(s => s.Revision == _revision)?.Revision ?? scenarios.FirstOrDefault()?.Revision;
+    var scenario = scenarios.FirstOrDefault(s => s.Revision == revision);
     var candidates = Job.Models.SelectMany(m => m.Scenarios.Where(s => s.Revision == revision).Select(s => (Model: m, Scenario: s))).ToArray();
-    var windows = candidates.SelectMany(c => c.Scenario.Windows).Select(w => w.Window).Distinct().Order().ToArray();
-    var window = windows.Contains(_window) ? _window : windows.FirstOrDefault();
-    var allRows = candidates.Select(c => new Row(c.Model, c.Scenario, c.Scenario.Windows.FirstOrDefault(w => w.Window == window))).ToArray();
+    var windows = candidates.SelectMany(c => c.Scenario.Cells).Select(c => c.Window).Distinct().Order().ToArray();
+    var window = windows.Contains(_window) ? _window : candidates.SelectMany(c => c.Scenario.Cells).Where(c => c.State == TrialCellState.Done).Select(c => c.Window).DefaultIfEmpty(windows.FirstOrDefault()).Min();
+    var allRows = candidates.Select(c => new Row(c.Model, c.Scenario, c.Scenario.Windows.FirstOrDefault(w => w.Window == window), Job.Key)).ToArray();
     var nodes = allRows.Select(r => r.Node).Distinct().Order().ToArray();
     var node = nodes.Contains(_node) ? _node : null;
-    var rows = allRows.Where(r => node is null || r.Node == node).ToArray();
-    var repetitions = rows.SelectMany(r => r.Scenario.Cells).Where(c => c.Window == window && c.Trial?.Sample is not null).Select(c => c.Repetition).Distinct().Order().ToArray();
-    var repetition = repetitions.Contains(_repetition) ? _repetition : repetitions.FirstOrDefault();
-    var points = rows.Where(r => r.Window is { DecodeMedian: > 0, FirstTokenMedian: >= 0 }).ToArray();
-    var maxDecode = points.Select(r => r.Window!.DecodeMedian!.Value).DefaultIfEmpty().Max();
-    var maxLatency = points.Select(r => r.Window!.FirstTokenMedian!.Value).DefaultIfEmpty().Max();
+    var inNode = allRows.Where(r => node is null || r.Node == node).ToArray();
+    var rows = inNode.Where(r => r.Cells.Any(c => c.State == TrialCellState.Done)).ToArray();
+    var missing = inNode.Where(r => !rows.Contains(r)).ToArray();
+    string title = scenario is null ? "no scenario" : $"{scenario.Title} · {JobWords.ShortId(scenario.Revision)}";
+    var trials = candidates.SelectMany(c => c.Scenario.Cells).Where(c => c.Trial?.Sample is not null && c.Repetition > 0)
+        .Select(c => (c.Window, c.Repetition)).Distinct().OrderBy(c => c.Window).ThenBy(c => c.Repetition).ToArray();
+    var repetition = trials.Contains((window, _repetition)) ? _repetition : trials.Where(t => t.Window == window).Select(t => t.Repetition).DefaultIfEmpty(1).Min();
 }
-<section class="panel evidence" aria-label="Evidence Board" data-testid="evidence-board">
-    <div class="board-head">
-        <div><h2>Compare results</h2><p>Read each deployment against the same scenario revision and context window.</p></div>
-        @if (scenarios.Length > 0)
-        {
-            <div class="filters">
-                <label>Scenario revision<select class="form-control" aria-label="Scenario revision" value="@revision" @onchange="e => Filter(e.Value?.ToString(), window, node)">
-                    @foreach (var s in scenarios) { <option value="@s.Revision">@s.Title · @s.Revision.ToString("N")[..8]</option> }
-                </select></label>
+<GridRow Fill="true">
+    <Card Span="12" Label="@(Part == "outputs" ? "Model outputs side by side" : "Compare deployments")" TestId="evidence-board">
+        <Tools>
+            @if (Part == "outputs")
+            {
+                <label class="c-small" for="eb-trial">Trial</label>
+                <select class="c-input c-eb-auto" id="eb-trial" aria-label="Output trial" value="@($"{window}-{repetition}")" @onchange="e => PickTrial(revision, node, e.Value?.ToString())" disabled="@(trials.Length == 0)">
+                        @foreach (var t in trials)
+                        {
+                            <option value="@($"{t.Window}-{t.Repetition}")">@JobWords.Cell(t.Window, t.Repetition)</option>
+                        }
+                        @if (trials.Length == 0)
+                        {
+                            <option value="">no output yet</option>
+                        }
+                </select>
+                <span class="c-small c-muted">@title · the same prompt went to every deployment</span>
+                <span class="c-right" data-testid="outputs-count">@JobWords.Plural(candidates.Sum(c => c.Scenario.Cells.Count(x => x.Trial?.Sample is not null)), "output") so far</span>
+            }
+            else
+            {
+                <label class="c-small" for="eb-sc">Scenario</label>
+                <select class="c-input c-eb-auto" id="eb-sc" aria-label="Scenario revision" value="@revision" @onchange="e => Filter(e.Value?.ToString(), 0, node, Compare)">
+                    @foreach (var s in scenarios)
+                    {
+                        <option value="@s.Revision">@s.Title · @JobWords.ShortId(s.Revision)</option>
+                    }
+                </select>
+                <label class="c-small" for="eb-w">Window</label>
+                <select class="c-input c-eb-auto" id="eb-w" aria-label="Context window" value="@window" @onchange="e => Filter(revision?.ToString(), ReadNumber(e.Value?.ToString()), node, Compare)" disabled="@(windows.Length == 0)">
+                    @foreach (var w in windows)
+                    {
+                        <option value="@w.ToString(CultureInfo.InvariantCulture)">@JobWords.Tokens(w)</option>
+                    }
+                </select>
                 @if (nodes.Length > 1)
                 {
-                    <label>Node<select class="form-control" aria-label="Node" value="@node" @onchange="e => Filter(revision?.ToString(), window, e.Value?.ToString())">
+                    <label class="c-small" for="eb-n">Node</label>
+                    <select class="c-input c-eb-auto" id="eb-n" aria-label="Node" value="@node" @onchange="e => Filter(revision?.ToString(), window, e.Value?.ToString(), Compare)">
                         <option value="">All nodes</option>
-                        @foreach (var name in nodes) { <option value="@name">@name</option> }
-                    </select></label>
-                }
-                <label>Context window<select class="form-control" aria-label="Context window" value="@window" @onchange="e => Filter(revision?.ToString(), ReadNumber(e.Value?.ToString()), node)" disabled="@(windows.Length == 0)">
-                    @foreach (var w in windows) { <option value="@w.ToString(CultureInfo.InvariantCulture)">@w.ToString("N0") tokens</option> }
-                </select></label>
-            </div>
-        }
-    </div>
-    @if (rows.Length == 0)
-    {
-        <p role="status">This job has no scenario results to compare yet.</p>
-    }
-    else if (windows.Length == 0)
-    {
-        <p role="status">No context windows were recorded for this scenario revision.</p>
-    }
-    else
-    {
-        @if (points.Length > 0)
-        {
-            <figure class="tradeoff">
-                <figcaption><strong>Generation speed and first-token delay</strong><span>Each numbered marker represents one execution at this context. Medians use measured trials. Dashed markers flag incomplete measurements or observed contention. Overlapping markers have separate rows below.</span></figcaption>
-                <div class="chart" role="group" aria-label="Decode speed increases to the right. First-token delay increases upward.">
-                    <span class="y-title">First-token delay ↑</span>
-                    <span class="y-max">@Metric(maxLatency) s</span>
-                    <div class="plot">
-                        @foreach (var point in points)
+                        @foreach (var name in nodes)
                         {
-                            var index = Array.IndexOf(rows, point) + 1;
-                            var x = 100 * (point.Window!.DecodeMedian!.Value / maxDecode);
-                            var y = maxLatency == 0 ? 0 : 100 * (point.Window.FirstTokenMedian!.Value / maxLatency);
-                            var caveat = point.Caveat;
-                            var description = $"Result {index}, {point.Name}{caveat}: {Metric(point.Window.DecodeMedian)} tok/s, {Metric(point.Window.FirstTokenMedian)} s to first token";
-                            <a class="point @(caveat.Length > 0 ? "caution" : "")" style="@FormattableString.Invariant($"left:{x:0.##}%;bottom:{y:0.##}%")" href="@Inspect(point, window)" aria-label="@description" title="@description">@index</a>
+                            <option value="@name">@name</option>
                         }
-                    </div>
-                    <div class="x-axis"><span>0</span><span>Decode speed →</span><span>@Metric(maxDecode) tok/s</span></div>
-                </div>
-            </figure>
-        }
-        <div class="matrix-wrap" role="region" aria-label="Comparison matrix" tabindex="0">
-            <table class="matrix">
-                <caption>Results at @window.ToString("N0") context tokens. A dash means the measurement is unavailable.</caption>
-                <thead><tr><th scope="col">Deployment / settings</th><th scope="col">First token<br /><small>median · s</small></th><th scope="col">Decode<br /><small>median · tok/s</small></th><th scope="col">Elapsed<br /><small>median · s</small></th><th scope="col">Coverage</th><th scope="col">Contention</th><th scope="col">Evidence</th></tr></thead>
-                <tbody>
-                @for (var i = 0; i < rows.Length; i++)
+                    </select>
+                }
+                @if (Related.Count > 0)
                 {
-                    var row = rows[i];
-                    var execution = row.Scenario.Execution;
-                    var cells = row.Cells;
-                    <tr data-testid="evidence-row">
-                        <th scope="row"><div class="deployment"><span class="index">@(i + 1)</span><div><strong>@row.Name</strong>
-                            <small>@row.Node · @(execution?.Model.Runtime.ToString() ?? row.Model.Runtime?.ToString() ?? "Runtime unrecorded")</small>
-                            @if (execution is not null)
-                            {
-                                <small>@(execution.Model.Quantization is { Length: > 0 } q ? $"Online quantization {q} · " : "")Speculation @UiFormat.ModelSpeculativeLabel(execution.Model)</small>
-                                <small>@UiFormat.RunTime(execution.StartedAt)</small>
-                            }
-                        </div></div></th>
-                        <td><strong>@Metric(row.Window?.FirstTokenMedian)</strong><small>@Spread(cells.Select(c => c.Trial?.Sample?.FirstTokenSeconds))</small></td>
-                        <td><strong>@Metric(row.Window?.DecodeMedian)</strong><small>@Spread(cells.Select(c => c.DecodeTokensPerSecond))</small></td>
-                        <td><strong>@Metric(row.Window?.ElapsedMedian)</strong><small>@Spread(cells.Select(c => c.Trial?.Sample?.ElapsedSeconds))</small></td>
-                        <td>@if (row.Window is { } coverage) { <strong>@coverage.Completed@(coverage.Planned is { } planned ? $"/{planned}" : "")</strong><small>@coverage.State</small> } else { <span>Outside plan</span> }</td>
-                        <td>@Contention(cells)</td><td><a href="@Inspect(row, window)" aria-label="@($"Inspect result {i + 1}, {row.Name}")">Inspect</a></td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-        @if (repetitions.Length > 0)
-        {
-            <div>
-                <button type="button" class="btn btn-outline-secondary" aria-expanded="@(_outputs ? "true" : "false")" @onclick="() => _outputs = !_outputs">@(_outputs ? "Hide outputs" : "Compare outputs")</button>
-            </div>
-            @if (_outputs)
-            {
-                <section class="outputs" aria-label="Output comparison">
-                    <div class="board-head"><h3>Model outputs</h3>
-                        <label>Trial<select class="form-control" aria-label="Output trial" value="@repetition" @onchange="e => _repetition = ReadNumber(e.Value?.ToString())">
-                            @foreach (var rep in repetitions) { <option value="@rep">Trial @rep</option> }
-                        </select></label>
-                    </div>
-                    <div class="output-grid">
-                        @foreach (var row in rows)
+                    <label class="c-small" for="eb-j">Compare with</label>
+                    <select class="c-input c-eb-auto c-eb-cap" id="eb-j" aria-label="Comparison job" value="@(Compare ?? "")" @onchange="e => Filter(revision?.ToString(), window, node, e.Value?.ToString())">
+                        <option value="">This job only</option>
+                        @foreach (var other in Related)
                         {
-                            var cell = row.Scenario.Cells.FirstOrDefault(c => c.Window == window && c.Repetition == repetition);
-                            <article><h4>@row.Name</h4><small>@row.Node · @row.Scenario.Outcome</small>
-                                @if (cell?.Trial?.Sample is { } sample && row.Scenario.Execution is { } run)
-                                {
-                                    <details><summary>Trial prompt</summary><pre>@run.Scenario.TrialPrompt(window, repetition)</pre></details>
-                                    <p><strong>@Metric(sample.DecodeTokensPerSecond) decode tok/s</strong> · @Metric(sample.FirstTokenSeconds) s to first token</p>
-                                    @if (sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null) { <small>Legacy timing through stream close</small> }
-                                    <small>@(sample.InputTokens?.ToString() ?? "—") input tokens · @(sample.CachedTokens?.ToString() ?? "—") cached · @(sample.OutputTokens?.ToString() ?? "—") output</small>
-                                    @if (cell.Trial.QualityScore is { } score) { <p>@score</p> }
-                                    @foreach (var check in cell.Trial.Checks ?? []) { <small>@check.Field · @(check.Passed ? "Passed" : "Failed")</small> }
-                                    @if (run.Scenario.Rubric is { Count: > 0 })
-                                    {
-                                        <TrialReviewSummary Run="run" Trial="cell.Trial" @key="(run.Id, window, repetition)" />
-                                    }
-                                    <pre>@sample.Output</pre>
-                                    <a href="@Inspect(row, window, repetition)">Inspect trial and files</a>
-                                }
-                                else { <p>@(cell?.Reason ?? "No output recorded for this trial.")</p> }
-                            </article>
+                            <option value="@other.Key">@JobWords.Title(other) · @string.Join(", ", other.Models.Select(m => m.ServedName))</option>
                         }
-                    </div>
-                </section>
+                    </select>
+                }
+                <div class="c-right c-row">
+                    <span class="c-mono c-small c-eb-link" data-testid="compare-link">@LinkText(revision, window, node)</span>
+                    <ActionButton Small="true" Icon="copy" data-copy="@(Nav.BaseUri + LinkText(revision, window, node))" TestId="compare-copy">Copy link</ActionButton><span role="status" class="c-small"></span>
+                </div>
             }
-        }
-    }
-</section>
+        </Tools>
+        <ChildContent>
+            @if (Part == "outputs")
+            {
+                @Outputs(candidates.Where(c => node is null || NodeOf(c.Model, c.Scenario) == node).ToArray(), window, repetition)
+            }
+            else if (rows.Length == 0)
+            {
+                <EmptyState Icon="clock" Title="Nothing to compare yet" TestId="compare-empty">
+                    <ChildContent>@(candidates.Length == 0 ? "This job has no scenario results." : $"A result appears here when a trial of {title} at {JobWords.Tokens(window)} ends. {string.Join(" ", missing.Select(MissingSentence))}")</ChildContent>
+                    <Actions><ActionButton Small="true" Href="@($"{ObjectLinks.Job(Job.Key)}#trials")">Trials</ActionButton></Actions>
+                </EmptyState>
+            }
+            else
+            {
+                <div class="c-g">
+                    <div class="c-col c-s3">
+                        @Chart(rows, window)
+                    </div>
+                    <div class="c-col c-s9 c-stack">
+                        <div class="c-tbl-wrap">
+                            <table class="c-tbl c-eb-cmp" aria-label="@($"Results that can be compared at {JobWords.Tokens(window)}, each from its own job")">
+                                <thead>
+                                    <tr><th class="c-min">#</th><th>Deployment<small>node, runtime, quantization, speculation</small></th><th class="c-p2">Job</th>
+                                        <th class="c-r">First token<small>median · spread</small></th><th class="c-r">Decode<small>tok/s · spread</small></th>
+                                        <th class="c-r c-p2">Elapsed<small>s · spread</small></th><th class="c-p2">Coverage<small>and contention</small></th><th class="c-min" aria-label="Inspect"></th></tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < rows.Length; i++)
+                                    {
+                                        var row = rows[i];
+                                        var execution = row.Scenario.Execution;
+                                        var cells = row.Cells;
+                                        bool other = row.JobKey != Job.Key;
+                                        <tr data-testid="evidence-row">
+                                            <td class="c-num">@(i + 1)</td>
+                                            <td><span class="c-eb-nw">@row.Name</span>
+                                                <span class="c-sub">@row.Node · @(execution is null ? row.Model.Runtime is { } rt ? FleetNodes.RuntimeLabel(rt) : "runtime unrecorded" : FleetNodes.RuntimeLabel(execution.Model.Runtime))@(execution?.Model.Quantization is { Length: > 0 } q ? $" · {q}" : "")@(execution is null ? "" : $" · {UiFormat.ModelSpeculativeLabel(execution.Model)}")</span></td>
+                                            <td class="c-p2">
+                                                @if (other)
+                                                {
+                                                    <a class="c-eb-nw" href="@ObjectLinks.Job(row.JobKey)" title="@(execution is null ? null : UiFormat.RunTime(execution.StartedAt))">@(execution is null ? "other job" : UiFormat.ShortDate(execution.StartedAt))</a><span class="c-sub">job @ShortKey(row.JobKey)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="c-eb-nw">this job</span><span class="c-sub" title="@(execution is null ? null : UiFormat.RunTime(execution.StartedAt))">@(execution is null ? "" : UiFormat.ShortDate(execution.StartedAt))</span>
+                                                }
+                                            </td>
+                                            <td class="c-r" data-l="First token">@Metric(row.Window?.FirstTokenMedian) s<span class="c-sub">@Spread(cells.Select(c => c.Trial?.Sample?.FirstTokenSeconds))</span></td>
+                                            <td class="c-r" data-l="Decode tok/s">@JobWords.Num(row.Window?.DecodeMedian)<span class="c-sub">@Spread(cells.Select(c => c.DecodeTokensPerSecond), JobWords.Num)</span></td>
+                                            <td class="c-r c-p2">@Metric(row.Window?.ElapsedMedian)<span class="c-sub">@Spread(cells.Select(c => c.Trial?.Sample?.ElapsedSeconds))</span></td>
+                                            <td class="c-p2">
+                                                @if (row.Window is { } coverage)
+                                                {
+                                                    <span>@coverage.Completed@(coverage.Planned is { } planned ? $" of {planned}" : "") trials</span><span class="c-sub">@coverage.State · contention: @Contention(cells)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Outside plan</span><span class="c-sub">contention: @Contention(cells)</span>
+                                                }
+                                            </td>
+                                            <td class="c-act"><ActionButton Small="true" Href="@Inspect(row, window)" Label="@($"Inspect result {i + 1}, {row.Name}{(other ? " in its own job" : "")}")">@(other && execution is not null ? $"Inspect in {UiFormat.ShortDate(execution.StartedAt)}" : "Inspect")</ActionButton></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (missing.Length > 0)
+                        {
+                            <Callout Tone="Tone.Idle" Icon="info" Title="Not in this comparison" TestId="compare-missing">@string.Join(" ", missing.Select(MissingSentence))</Callout>
+                        }
+                        <p class="c-small c-muted">Spread: number of trials, lowest to highest. Coverage reads "Outside plan" when a result comes from a window or a repetition count its job does not have. Contention: other GPU work seen while the trial ran (Observed), none seen, or no telemetry (Unknown).</p>
+                    </div>
+                </div>
+            }
+        </ChildContent>
+    </Card>
+</GridRow>
 
 @code {
+    /// <summary>This job, with the models of the compared job added (their rows name that job).</summary>
     [Parameter, EditorRequired] public JobGroup Job { get; set; } = default!;
+    /// <summary>"compare" (default) or "outputs".</summary>
+    [Parameter] public string Part { get; set; } = "compare";
+    /// <summary>Other runs of this suite, offered under "Compare with".</summary>
+    [Parameter] public IReadOnlyList<JobGroup> Related { get; set; } = [];
+    /// <summary>The compared job's key (the address's <c>compare</c>), or null.</summary>
+    [Parameter] public string? Compare { get; set; }
+
     private Guid? _revision;
     private int _window;
     private string? _node;
-    private bool _outputs;
     private int _repetition;
     private string? _loadedUrl;
 
-    private sealed record Row(ModelGroup Model, ScenarioGroup Scenario, WindowSummary? Window)
+    private sealed record Row(ModelGroup Model, ScenarioGroup Scenario, WindowSummary? Window, string ThisJob)
     {
         public TrialCell[] Cells => [.. Scenario.Cells.Where(c => c.Window == Window?.Window)];
-        public string Caveat
-        {
-            get
-            {
-                var cells = Cells;
-                var partial = Window?.Completed != Window?.Planned || cells.Any(c => c.Trial?.Sample?.FirstTokenSeconds is null || c.DecodeTokensPerSecond is null);
-                var noisy = cells.Any(c => c.Trial?.Sample?.Noisy == true);
-                return (partial ? ", incomplete measurements" : "") + (noisy ? ", contention observed" : "");
-            }
-        }
-        public string Node => Scenario.Execution?.Provenance?.NodeId ?? Scenario.Execution?.Model.Placement?.NodeId ?? Model.NodeId ?? "Node unrecorded";
+        public string Node => NodeOf(Model, Scenario);
         public string Name => Scenario.Execution?.Model.ServedName ?? Model.ServedName;
+        public string JobKey => Scenario.Execution?.JobId?.ToString("N") ?? ThisJob;
     }
+
+    private static string NodeOf(ModelGroup model, ScenarioGroup scenario) =>
+        scenario.Execution?.Provenance?.NodeId ?? scenario.Execution?.Model.Placement?.NodeId ?? model.NodeId ?? "Node unrecorded";
+
     protected override void OnParametersSet()
     {
         if (_loadedUrl == Nav.Uri) return;
@@ -180,28 +203,153 @@
         _revision = scenario?.Revision ?? (Guid.TryParse(query.GetValueOrDefault("revision"), out var id) ? id : null);
         var trial = query.GetValueOrDefault("trial").ToString().Split('-');
         _window = scenario is not null && trial.Length == 2 ? ReadNumber(trial[0]) : ReadNumber(query.GetValueOrDefault("window"));
-        if (_window == 0 && scenario is not null)
-            _window = (scenario.Windows.FirstOrDefault(w => w.Completed > 0) ?? scenario.Windows.FirstOrDefault())?.Window ?? 0;
         _node = query.GetValueOrDefault("node").ToString();
         if (scenario is not null && trial.Length == 2) _repetition = ReadNumber(trial[1]);
+        if (ReadNumber(query.GetValueOrDefault("repetition")) is > 0 and var rep) _repetition = rep;
     }
-    private void Filter(string? revision, int window, string? node)
+
+    /// <summary>Every choice goes into the address (EB-13), so a reload or a shared link shows the same comparison.</summary>
+    private void Filter(string? revision, int window, string? node, string? compare, int? repetition = null)
     {
         _revision = Guid.TryParse(revision, out var id) ? id : null;
         _window = window;
         _node = node;
+        if (repetition is { } r) _repetition = r;
         var url = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["job"] = Job.Key, ["revision"] = _revision, ["window"] = window == 0 ? null : window,
-            ["node"] = string.IsNullOrEmpty(node) ? null : node, ["scenario"] = null, ["trial"] = null,
+            ["node"] = string.IsNullOrEmpty(node) ? null : node, ["compare"] = string.IsNullOrEmpty(compare) ? null : compare,
+            ["repetition"] = repetition, ["scenario"] = null, ["trial"] = null,
         });
-        Nav.NavigateTo(url.Split('#')[0], replace: true);
+        Nav.NavigateTo(url.Split('#')[0] + (Part == "outputs" ? "#outputs" : "#compare"), replace: true);
     }
-    private static int ReadNumber(string? value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
-    private static string Spread(IEnumerable<double?> values)
+
+    private void PickTrial(Guid? revision, string? node, string? value)
     {
+        var parts = value?.Split('-') ?? [];
+        if (parts.Length != 2) return;
+        Filter(revision?.ToString(), ReadNumber(parts[0]), node, Compare, ReadNumber(parts[1]));
+    }
+
+    private string LinkText(Guid? revision, int window, string? node) =>
+        $"{ObjectLinks.Job(Job.Key)}{(Compare is { Length: > 0 } c ? $"&compare={Uri.EscapeDataString(c)}" : "")}{(revision is { } r ? $"&revision={r:N}" : "")}{(window > 0 ? $"&window={window.ToString(CultureInfo.InvariantCulture)}" : "")}{(node is { Length: > 0 } n ? $"&node={Uri.EscapeDataString(n)}" : "")}";
+
+    private static string ShortKey(string key) => key.Length > 8 ? key[^8..] : key;
+
+    /// <summary>Why a deployment has no result in this comparison, in one sentence (EB-06).</summary>
+    private static string MissingSentence(Row row)
+    {
+        var cells = row.Window is null ? [] : row.Cells;
+        string name = row.Name;
+        if (cells.Length == 0) return $"{name} has no trial at this window.";
+        if (cells.FirstOrDefault(c => c.State == TrialCellState.Skipped) is { } skipped) return $"{name}: window skipped{(skipped.Reason is { } why ? $" ({why.TrimEnd('.')})" : "")}.";
+        int queued = cells.Count(c => c.State is TrialCellState.Queued or TrialCellState.Running);
+        if (queued > 0) return $"{name} has no finished trial at this window yet ({queued} to run).";
+        if (cells.FirstOrDefault(c => c.State == TrialCellState.Failed) is { } failed) return $"{name}: every trial at this window failed{(failed.Reason is { } why ? $" ({why.TrimEnd('.')})" : "")}.";
+        return $"{name} was not reached at this window: {cells[0].Reason ?? "the job stopped before it"}";
+    }
+
+    private RenderFragment Chart(Row[] rows, int window) => __builder =>
+    {
+        var points = rows.Select((r, i) => (Row: r, Index: i + 1)).Where(p => p.Row.Window is { DecodeMedian: > 0, FirstTokenMedian: >= 0 }).ToArray();
+        <h3 class="c-h3">Generation speed and first-token delay</h3>
+        @if (points.Length == 0)
+        {
+            <p class="c-small c-muted">No result here has both a decode rate and a first-token time.</p>
+            return;
+        }
+        double minX = points.Min(p => p.Row.Window!.FirstTokenMedian!.Value), maxX = points.Max(p => p.Row.Window!.FirstTokenMedian!.Value);
+        double minY = points.Min(p => p.Row.Window!.DecodeMedian!.Value), maxY = points.Max(p => p.Row.Window!.DecodeMedian!.Value);
+        double spanX = Math.Max(maxX - minX, 1e-6), spanY = Math.Max(maxY - minY, 1e-6);
+        <div class="c-plot c-eb-plot">
+            <div class="c-ax"><span>@JobWords.Num(maxY)</span><span>@JobWords.Num(minY)</span></div>
+            <svg class="c-chart" viewBox="0 0 300 150" role="group" aria-label="@($"Decode speed (up) against first-token delay (right) at {JobWords.Tokens(window)}; each number is a row of the table")">
+                <line class="c-gl" x1="0" y1="1" x2="300" y2="1" /><line class="c-gl" x1="0" y1="75" x2="300" y2="75" /><line class="c-gl" x1="0" y1="149" x2="300" y2="149" />
+                @foreach (var (row, index) in points)
+                {
+                    double x = points.Length == 1 ? 150 : 15 + 270 * (row.Window!.FirstTokenMedian!.Value - minX) / spanX;
+                    double y = points.Length == 1 ? 75 : 135 - 120 * (row.Window!.DecodeMedian!.Value - minY) / spanY;
+                    bool other = row.JobKey != Job.Key;
+                    <a href="@Inspect(row, window)" aria-label="@($"Result {index}, {row.Name}{(other ? ", other job" : "")}: {JobWords.Num(row.Window!.DecodeMedian)} tok/s, {Metric(row.Window!.FirstTokenMedian)} s to first token")">
+                        <circle class="@(other ? "c-a2 c-s2 c-dash" : "c-a1 c-s1")" cx="@Fmt(x)" cy="@Fmt(y)" r="9" />
+                        <text x="@Fmt(x)" y="@Fmt(y + 4)" text-anchor="middle" font-size="10" fill="currentColor">@index</text>
+                    </a>
+                }
+            </svg>
+            <div class="c-xa"><span>@Metric(minX) s</span><span>first token</span><span>@Metric(maxX) s</span></div>
+        </div>
+        <p class="c-small c-muted">Up: decode tok/s, right: first token.@(points.Any(p => p.Row.JobKey != Job.Key) ? " A dashed ring is a result of the compared job." : "")</p>
+    };
+
+    private RenderFragment Outputs((ModelGroup Model, ScenarioGroup Scenario)[] columns, int window, int repetition) => __builder =>
+    {
+        var withRun = columns.FirstOrDefault(c => c.Scenario.Execution is not null);
+        if (columns.Length == 0)
+        {
+            <EmptyState Icon="clock" Title="No output to show" TestId="outputs-empty">
+                <ChildContent>This job has no scenario trials.</ChildContent>
+                <Actions><ActionButton Small="true" Href="@($"{ObjectLinks.Job(Job.Key)}#trials")">Trials</ActionButton></Actions>
+            </EmptyState>
+            return;
+        }
+        @if (withRun.Scenario?.Execution is { } first)
+        {
+            <pre class="c-log c-log--wrap c-eb-pre" tabindex="0" aria-label="@($"Prompt of trial {JobWords.Cell(window, repetition)}")" data-testid="outputs-prompt">@first.Scenario.TrialPrompt(window, repetition)</pre>
+        }
+        bool legacy = false;
+        <div class="c-eb-out" aria-label="Output comparison" role="group">
+            @foreach (var (model, scenario) in columns)
+            {
+                var cell = scenario.Cells.FirstOrDefault(c => c.Window == window && c.Repetition == repetition)
+                    ?? scenario.Cells.FirstOrDefault(c => c.Window == window && c.Repetition == 0);
+                var word = JobWords.Trial(cell?.State ?? TrialCellState.NotRun);
+                var row = new Row(model, scenario, null, Job.Key);
+                <article class="c-stack" data-testid="output-column">
+                    <div class="c-row c-row--wrap">
+                        <b>@row.Name</b><StateBadge Text="@word.Word" Tone="@word.Tone" Icon="@word.Icon" />
+                        @if (cell?.Trial?.Sample is not null)
+                        {
+                            <ActionButton Small="true" Href="@Inspect(row, window, repetition)">Inspect trial and files</ActionButton>
+                        }
+                    </div>
+                    @if (cell?.Trial?.Sample is { } sample && scenario.Execution is { } run)
+                    {
+                        legacy |= sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null;
+                        <KeyValues>
+                            <KeyValue Label="Timing" Numeric="true">@JobWords.Num(sample.DecodeTokensPerSecond) tok/s decode · first token @Metric(sample.FirstTokenSeconds) s@(sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null ? " · Legacy timing through stream close" : "")</KeyValue>
+                            <KeyValue Label="Tokens" Numeric="true">@(sample.InputTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") in · @(sample.CachedTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") cached · @(sample.OutputTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") out</KeyValue>
+                            @if (cell.Trial.Checks is { Count: > 0 } checks)
+                            {
+                                <KeyValue Label="Fields"><StateBadge Text="@($"{checks.Count(c => c.Passed)} of {checks.Count} matched")" Tone="@(checks.All(c => c.Passed) ? Tone.Ready : Tone.Busy)" Icon="@(checks.All(c => c.Passed) ? "state-ready" : "warning")" /></KeyValue>
+                            }
+                            @if (cell.Trial.QualityScore is { } score)
+                            {
+                                <KeyValue Label="Quality">@score</KeyValue>
+                            }
+                            @if (run.Scenario.Rubric is { Count: > 0 })
+                            {
+                                <KeyValue Label="Review"><TrialReviewSummary Run="run" Trial="cell.Trial" @key="(run.Id, window, repetition)" /></KeyValue>
+                            }
+                        </KeyValues>
+                        <pre class="c-log c-log--wrap c-eb-pre" tabindex="0" aria-label="@($"Output of {row.Name}")">@sample.Output</pre>
+                    }
+                    else
+                    {
+                        <p class="c-small" data-testid="output-reason">@(cell?.Reason ?? (cell?.State is TrialCellState.Queued or TrialCellState.Running ? $"{JobWords.Cell(window, repetition)} on {row.Name} has not ended yet." : "No output recorded for this trial."))</p>
+                    }
+                </article>
+            }
+        </div>
+        <p class="c-small c-muted">@(legacy ? "\"Legacy timing through stream close\": the result was recorded before first-token timing existed, so its rate runs to the end of the stream." : "A result recorded before first-token timing existed says \"Legacy timing through stream close\" beside its figures.")</p>
+    };
+
+    private static string Fmt(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+    private static int ReadNumber(string? value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static string Spread(IEnumerable<double?> values, Func<double?, string>? format = null)
+    {
+        format ??= Metric;
         var measured = values.OfType<double>().ToArray();
-        return measured.Length > 1 ? $"n={measured.Length} · {Metric(measured.Min())}–{Metric(measured.Max())}" : $"n={measured.Length}";
+        return measured.Length > 1 ? $"n={measured.Length} · {format(measured.Min())}–{format(measured.Max())}" : $"n={measured.Length}";
     }
     private static string Metric(double? value) => value?.ToString("0.###", CultureInfo.InvariantCulture) ?? "—";
     private static string Contention(TrialCell[] cells)
@@ -215,10 +363,9 @@
         var cells = row.Scenario.Cells.Where(c => c.Window == window);
         var cell = repetition is { } r ? cells.FirstOrDefault(c => c.Repetition == r) : cells.FirstOrDefault(c => c.Trial?.Sample is not null) ?? cells.FirstOrDefault();
         var node = _node == row.Node ? $"&node={Uri.EscapeDataString(row.Node)}" : "";
-        var jobKey = row.Scenario.Execution?.JobId?.ToString("N") ?? Job.Key;
-        var path = $"jobs?job={Uri.EscapeDataString(jobKey)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
+        var path = $"{ObjectLinks.Job(row.JobKey)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
         return cell is null
-            ? path + FormattableString.Invariant($"&window={window}#jobs-inspector")
-            : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trial-detail");
+            ? path + FormattableString.Invariant($"&window={window}#trials")
+            : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trials");
     }
 }

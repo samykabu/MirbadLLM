@@ -1,6 +1,7 @@
 using System.Text;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
+using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Agents;
 
 namespace MirbadLLM.Web.Api;
@@ -102,7 +103,7 @@ public sealed partial class NodeAdminService
         }
         catch (AgentException ex)
         {
-            throw new NodeApiException(ex.Error.Code, $"The agent refused the update: {ex.Error.Message}", StatusCodes.Status502BadGateway);
+            throw new NodeApiException(ex.Error.Code, $"The agent of {nodeId} refused the update. {FailureText.Of(ex)}", StatusCodes.Status502BadGateway);
         }
 
         LogAgentUpdatePushed(_logger, nodeId, live.AgentVersion ?? "unknown", bundle.Version, envelope.OperationId);

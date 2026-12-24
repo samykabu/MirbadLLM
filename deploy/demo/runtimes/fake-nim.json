@@ -1,0 +1,13 @@
+{
+  "id": "fake-nim", "servedName": "meta/llama-3.1-8b-instruct", "almanacFamily": "Llama 3.1 8B",
+  "advertisedContext": 32768, "modelPath": "fake-nim", "maxModelLen": 32768, "maxNumSeqs": 8, "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 24, "runtime": "nim",
+  "container": {
+    "image": "nvcr.io/nim/meta/llama-3.1-8b-instruct:1.8.4", "imageDigest": "sha256:a6fcf7dc0f7cadde3b9ca8b412c21446ffdeb060a5757a42ea21a106adc1fb7e",
+    "extraArgs": [ "--max-model-len", "32768" ],
+    "env": { "NIM_LOG_LEVEL": "INFO", "NIM_MAX_MODEL_LEN": "32768" }, "secretEnv": { "NGC_API_KEY": "ngc" },
+    "registryLogin": { "host": "nvcr.io", "username": "$oauthtoken", "tokenName": "ngc" }
+  },
+  "autoStart": false, "tags": [ "chat", "tool-calling", "demo-runtime" ],
+  "placement": { "nodeId": "demo-dgx" },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 90, "stopToMakeRoom": true
+}

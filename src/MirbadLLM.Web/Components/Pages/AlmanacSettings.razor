@@ -2,28 +2,585 @@
 @rendermode InteractiveServer
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
-<PageTitle>Publisher settings · MirbadLLM</PageTitle>
-<PageHeader Title="Publisher settings" BackHref="benchmark-history" BackLabel="Saved runs" />
-<section class="panel form-section">
-    <p>Portal destination: <strong>@Publisher.Destination</strong></p>
-    @if (_configured) { <p>This installation has a publisher credential. Choose an individual saved result to publish.</p> }
-    else
-    {
-        <label>Single-use invitation <input type="password" autocomplete="off" @bind="_code" /></label>
-        <button disabled="@_busy" @onclick="PairAsync">Pair installation</button>
-    }
-    @if (_message is not null) { <p role="status">@_message</p> }
-</section>
+@inject BenchmarkStore Store
+@inject IServiceProvider Services
+
+<PageTitle>Publishing · MirbadLLM</PageTitle>
+
+@* Evaluate › Publishing (option C, screen "almanac"; changes.md 5.32-5.37, review BT-10): what publishing does, this
+   installation's pairing (Pair, Pair again…, Unpair…) and the records it published, from the local ledger
+   (PublicationLedger). Nothing calls Model Almanac on load: the list's words are the ledger's, and Check status reads
+   one record when pressed. Pair, Pair again, Unpair and Withdraw act only from their button or confirmation. *@
+<CPage TestId="almanac">
+    <PageHeader Title="Publishing">
+        <Stamp>
+            <span class="c-al-stamp" data-testid="almanac-stamp">@StampText</span>
+        </Stamp>
+    </PageHeader>
+
+    <GridRow Fill="true">
+        <GridCol Span="4">
+            <Card Span="0" Title="What publishing does" Class="c-al-what" TestId="almanac-what">
+                <p>Publishing sends a snapshot of one run to Model Almanac, a public catalogue. Anyone can read a published record.</p>
+                <KeyValues>
+                    <KeyValue Label="Never automatic">A run is published only when you press Publish on it and confirm.</KeyValue>
+                    <KeyValue Label="What is sent">The snapshot shown on the run before you publish, up to 256 KiB.</KeyValue>
+                    <KeyValue Label="Published from"><a href="benchmark-history">Saved runs</a> (benchmark and tuning runs), a model's Benchmark page, and a trial of a <a href="@ObjectLinks.AllJobs">job</a> (a scenario answer).</KeyValue>
+                    <KeyValue Label="Taking it back">Withdraw stops the public link and the file downloads.</KeyValue>
+                </KeyValues>
+            </Card>
+
+            <Card Span="0" Title="This installation" Label="Pairing of this installation" Busy="@(_pairing is PairingState.Loading)" TestId="almanac-pairing">
+                <State>
+                    @switch (_pairing)
+                    {
+                        case PairingState.Paired or PairingState.Configured:
+                            <StateBadge Badge="true" Text="Paired" Tone="Tone.Ready" Icon="state-ready" TestId="almanac-paired" />
+                            break;
+                        case PairingState.NotPaired:
+                            <StateBadge Badge="true" Text="Not paired" Tone="Tone.Idle" Icon="state-stopped" TestId="almanac-paired" />
+                            break;
+                        case PairingState.NoPortal:
+                            <StateBadge Badge="true" Text="No portal" Tone="Tone.Failed" Icon="state-failed" TestId="almanac-paired" />
+                            break;
+                    }
+                </State>
+                <ChildContent>
+                    @if (_pairing is PairingState.Loading)
+                    {
+                        <Region Status="RegionStatus.Loading" LoadingLabel="Reading the pairing…" LoadingLines="2" />
+                    }
+                    else
+                    {
+                        <KeyValues>
+                            <KeyValue Label="Portal" TestId="almanac-portal">
+                                @if (Publisher.Destination is { } destination)
+                                {
+                                    @destination
+                                }
+                                else
+                                {
+                                    <span class="c-bad-t">@(Publisher.OriginConfigured ? "not a valid address" : "not set")</span>
+                                }
+                            </KeyValue>
+                            @if (_pairing is PairingState.Paired)
+                            {
+                                <KeyValue Label="Credential" TestId="almanac-credential">saved token "@Publisher.SavedCredentialName" · <a href="access/tokens">Tokens</a></KeyValue>
+                            }
+                            else if (_pairing is PairingState.Configured)
+                            {
+                                <KeyValue Label="Credential" TestId="almanac-credential">publisher token from the master's configuration</KeyValue>
+                            }
+                        </KeyValues>
+                        @switch (_pairing)
+                        {
+                            case PairingState.Paired:
+                                <p class="c-small c-muted">Runs can be published, checked and withdrawn from this installation.</p>
+                                break;
+                            case PairingState.Configured:
+                                <p class="c-small c-muted" data-testid="almanac-configured">The credential is set in the configuration file, so it cannot be replaced or dropped from this screen. Change it in the configuration of the master.</p>
+                                break;
+                            case PairingState.NotPaired:
+                                <p class="c-small">Pairing gives this installation its own credential to publish, check and withdraw. Paste a single-use invitation from Model Almanac.</p>
+                                @Invitation("al-code", _code, v => _code = v, _codeError, "almanac-invitation")
+                                break;
+                            case PairingState.NoPortal:
+                                <Callout Tone="Tone.Busy" Title="@(Publisher.OriginConfigured ? "The portal address is not valid, so publishing is off" : "No portal address is configured, so publishing is off")" TestId="almanac-no-portal">
+                                    The master needs the address of Model Almanac before it can pair: an https address with no path (http only on
+                                    this machine), in the setting <code>MirbadLLM:Almanac:Origin</code> of its configuration. Pairing appears here once it is set.
+                                </Callout>
+                                break;
+                        }
+                    }
+                </ChildContent>
+                <Footer>
+                    <ResultLine Outcome="_pairOutcome" TestId="almanac-pair-result" />
+                </Footer>
+                <FooterActions>
+                    @switch (_pairing)
+                    {
+                        case PairingState.Paired:
+                            <ActionButton Small="true" OnClick="OpenPairAgain" aria-haspopup="dialog" TestId="almanac-pair-again">Pair again…</ActionButton>
+                            <ActionButton Small="true" Kind="ButtonKind.Danger" OnClick="@(() => _unpairOpen = true)" aria-haspopup="dialog" TestId="almanac-unpair">Unpair…</ActionButton>
+                            break;
+                        case PairingState.NotPaired:
+                            <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="PairAsync" TestId="almanac-pair">Pair installation</ActionButton>
+                            break;
+                        case PairingState.NoPortal:
+                            <ActionButton Small="true" Kind="ButtonKind.Primary" DisabledReason="Pair is off: no portal address." TestId="almanac-pair">Pair installation</ActionButton>
+                            break;
+                    }
+                </FooterActions>
+            </Card>
+        </GridCol>
+
+        <Card Span="8" Title="Published from this installation" Busy="@(_records is null && _readError is null)" Class="c-al-ledger" Table="@(LedgerStatus is RegionStatus.Ready)" TestId="almanac-ledger"
+              Tools="@(_records is { Count: > 0 } ? LedgerTools : null)">
+            <State>
+                @if (_records is not null)
+                {
+                    <span class="c-count" data-testid="almanac-ledger-count">@_records.Count</span>
+                }
+            </State>
+            <NoteContent>newest first</NoteContent>
+            <ChildContent>
+                <Region Status="LedgerStatus" LoadingLabel="Reading the published records…" LoadingLines="3" TestId="almanac-ledger-region">
+                    <Error>
+                        <Callout Title="The list of published records was not read" TestId="almanac-ledger-error">
+                            <ChildContent>@_readError</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAsync" TestId="almanac-read-again">Read again</ActionButton></Actions>
+                        </Callout>
+                    </Error>
+                    <Empty>
+                        <EmptyState Title="Nothing published yet" Icon="upload" TestId="almanac-ledger-empty">
+                            <ChildContent>Open a run, read its snapshot, and publish it from there. A record published before this list existed appears after "Check publication status" on its run.</ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Kind="@(_pairing is PairingState.NotPaired ? ButtonKind.Default : ButtonKind.Primary)" Href="benchmark-history">Saved runs</ActionButton>
+                                <ActionButton Small="true" Href="@ObjectLinks.AllJobs">All jobs</ActionButton>
+                            </Actions>
+                        </EmptyState>
+                    </Empty>
+                    <NoMatch>
+                        <EmptyState NoMatch="true" Title="No record in this state">
+                            <Actions><ActionButton Small="true" OnClick="@(() => _filter = "all")">Show all records</ActionButton></Actions>
+                        </EmptyState>
+                    </NoMatch>
+                    <ChildContent>
+                        <table class="c-tbl c-tbl--nw" aria-label="Records published from this installation">
+                            <thead><tr><th>Run<small>kind · what was published</small></th><th>Publication</th><th class="c-min" aria-label="Actions"></th></tr></thead>
+                            <tbody>
+                                @foreach (var row in Pager.Slice(Filtered, _page, _size, PageSize))
+                                {
+                                    var state = StateOf(row);
+                                    var word = PublicationWords.Of(state);
+                                    <tr @key="row.Record.Source" data-testid="@($"almanac-record-{row.Record.PublicationId:N}")">
+                                        <td class="c-wrap">
+                                            @if (row.Href is not null)
+                                            {
+                                                <a class="c-name" href="@row.Href">@row.Name</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="c-name">@row.Name</span>
+                                            }
+                                            <span class="c-sub">@row.Sub</span>
+                                        </td>
+                                        <td>
+                                            <StateBadge Text="@word.Word" Tone="@word.Tone" Icon="@word.Icon" TestId="@($"almanac-state-{row.Record.PublicationId:N}")" />
+                                            <span class="c-sub">@StateLine(row, state)</span>
+                                        </td>
+                                        <td class="c-act">
+                                            <div class="c-btns">
+                                                @if (!row.Record.Active)
+                                                {
+                                                    <span class="c-muted c-small">public link stopped</span>
+                                                }
+                                                else
+                                                {
+                                                    @if (Publisher.PublicationLink(row.Record.PublicationId) is { } link)
+                                                    {
+                                                        <a href="@link" target="_blank" rel="noopener noreferrer" data-testid="@($"almanac-open-{row.Record.PublicationId:N}")">Open publication</a>
+                                                    }
+                                                    @if (ActOff is not null)
+                                                    {
+                                                        <button type="button" class="c-btn c-btn--sm" disabled aria-describedby="almanac-act-why">Check status</button>
+                                                        <button type="button" class="c-btn c-btn--sm" disabled aria-describedby="almanac-act-why">Withdraw…</button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <ActionButton Small="true" OnClick="@(() => CheckAsync(row))" Label="@($"Check the status of {row.Name}")" TestId="@($"almanac-check-{row.Record.PublicationId:N}")">Check status</ActionButton>
+                                                        <ActionButton Small="true" Kind="ButtonKind.Danger" OnClick="@(() => _withdrawing = row)" aria-haspopup="dialog" Label="@($"Withdraw {row.Name}")" TestId="@($"almanac-withdraw-{row.Record.PublicationId:N}")">Withdraw…</ActionButton>
+                                                    }
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </ChildContent>
+                </Region>
+            </ChildContent>
+            <Footer>
+                <span>A record published before this list existed appears here after "Check publication status" on its run. A withdrawn record stays listed.</span>
+                @if (_records is { Count: > PageSize })
+                {
+                    <Pager Total="Filtered.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSize" Noun="records" ResetKey="@_filter" TestId="almanac-pager" />
+                }
+            </Footer>
+        </Card>
+    </GridRow>
+
+    <ConfirmDialog @bind-Open="_unpairOpen" Destructive="true" Title="@($"Unpair this installation from {Publisher.Destination}?")" ConfirmLabel="Unpair"
+                   CancelLabel="Stay paired" Action="UnpairAsync" TestId="almanac-unpair-dialog">
+        <p>The saved token "@Publisher.SavedCredentialName" is deleted from this installation.</p>
+        <KeyValues>
+            <KeyValue Label="Stays public">@PublishedPhrase stay on Model Almanac, and this list keeps every record.</KeyValue>
+            <KeyValue Label="Stops here">Publishing, status checks and withdrawals stop until this installation is paired again with a new invitation. Withdraw first what should not stay public.</KeyValue>
+        </KeyValues>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_againOpen" Title="@($"Pair again with {Publisher.Destination}?")" ConfirmLabel="Pair again"
+                   Action="PairAgainAsync" TestId="almanac-pair-again-dialog">
+        <p>
+            Use this when the credential stopped working, for example when Model Almanac answers that it rejected the publisher
+            credential. The saved token "@Publisher.SavedCredentialName" is replaced only after Model Almanac accepts the new
+            invitation; if it refuses, the present credential stays.
+        </p>
+        <KeyValues>
+            <KeyValue Label="Stays public">@PublishedPhrase stay on Model Almanac, and this list keeps every record.</KeyValue>
+        </KeyValues>
+        @Invitation("al-code-again", _againCode, v => _againCode = v, null, "almanac-invitation-again")
+    </ConfirmDialog>
+
+    <ConfirmDialog Open="@(_withdrawing is not null)" OpenChanged="@(open => { if (!open) _withdrawing = null; })" Destructive="true"
+                   Title="@($"Withdraw the public record of {_withdrawing?.Name}?")" ConfirmLabel="Withdraw publication" CancelLabel="Keep it public"
+                   Action="WithdrawAsync" TestId="almanac-withdraw-dialog">
+        <p>
+            The record leaves Model Almanac. @(_withdrawing?.Record.ScenarioTrial is not null ? "Its public link, every earlier revision's link" : "Its public link")
+            and the file downloads stop working for everyone.
+        </p>
+        <KeyValues>
+            <KeyValue Label="Kept">What is saved on this installation stays. The record stays in this list as Withdrawn.</KeyValue>
+            <KeyValue Label="Not reversible here">Model Almanac can refuse to publish a withdrawn run again; its answer then reads "This snapshot was withdrawn."</KeyValue>
+        </KeyValues>
+    </ConfirmDialog>
+</CPage>
+
 @code {
-    private bool _configured, _busy;
-    private string _code = "";
-    private string? _message;
-    protected override async Task OnInitializedAsync() => _configured = await Publisher.IsConfiguredAsync();
+    private const int MinInvitation = 32, MaxInvitation = 256, PageSize = 10;
+    private const string LengthRule = "Paste the invitation first. It is 32 to 256 characters long.";
+
+    private enum PairingState { Loading, NoPortal, NotPaired, Paired, Configured }
+
+    /// <summary>One ledger record with the run it names, as this installation can still find it.</summary>
+    private sealed record Row(PublicationRecord Record, string Name, string Sub, string? Href);
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private PairingState _pairing = PairingState.Loading;
+    private List<Row>? _records;
+    private string? _readError;
+    private string _filter = "all";
+    private int _page = 1;
+    private int? _size;
+    private readonly Dictionary<string, PublicationState> _checks = new(StringComparer.Ordinal);
+
+    private string _code = "", _againCode = "";
+    private string? _codeError;
+    private Outcome? _pairOutcome;
+    private bool _unpairOpen, _againOpen;
+    private Row? _withdrawing;
+
+    private string StampText
+    {
+        get
+        {
+            string portal = Publisher.Destination is { } d ? $"Model Almanac at {d}" : "No portal address";
+            if (_records is null) return portal;
+            int published = _records.Count(r => r.Record.Active);
+            return $"{portal} · {published} published · {_records.Count - published} withdrawn";
+        }
+    }
+
+    private string PublishedPhrase => _records?.Count(r => r.Record.Active) switch
+    {
+        null => "The published records",
+        0 => "Records published earlier",
+        1 => "The 1 published record",
+        int n => $"The {n} published records",
+    };
+
+    private RegionStatus LedgerStatus =>
+        _readError is not null ? RegionStatus.Error
+        : _records is null ? RegionStatus.Loading
+        : _records.Count == 0 ? RegionStatus.Empty
+        : Filtered.Count == 0 ? RegionStatus.NoMatch
+        : RegionStatus.Ready;
+
+    private IReadOnlyList<(string Key, string Label, int Count)> Filters => _records is null ? [] :
+    [
+        ("all", "All", _records.Count),
+        ("published", "Published", _records.Count(r => r.Record.Active)),
+        ("withdrawn", "Withdrawn", _records.Count(r => !r.Record.Active)),
+    ];
+
+    private List<Row> Filtered => _records is null ? [] : _filter switch
+    {
+        "published" => [.. _records.Where(r => r.Record.Active)],
+        "withdrawn" => [.. _records.Where(r => !r.Record.Active)],
+        _ => _records,
+    };
+
+    /// <summary>Why Check and Withdraw are off; null when a credential is in place (XC-06, changes.md 5.37).</summary>
+    private string? ActOff => _pairing switch
+    {
+        PairingState.Paired or PairingState.Configured => null,
+        PairingState.NoPortal => "Check and Withdraw are off: no portal address.",
+        _ => "Check and Withdraw are off: no publisher credential.",
+    };
+
+    private PublicationState StateOf(Row row) =>
+        _checks.TryGetValue(row.Record.Source, out var state) ? state
+        : row.Record.Active ? PublicationState.Published : PublicationState.Withdrawn;
+
+    private static string? StateLine(Row row, PublicationState state) => state switch
+    {
+        PublicationState.Published => $"since {When(row.Record.RecordedAt)}",
+        PublicationState.Withdrawn => $"on {When(row.Record.WithdrawnAt ?? row.Record.RecordedAt)}",
+        _ => PublicationWords.Reason(state),
+    };
+
+    /// <summary>One date format for the library (XC-09).</summary>
+    private static string When(DateTimeOffset at) => UiFormat.ShortDate(at);
+
+    /// <summary>The ledger's filter bar: the state filter and, when they are off, why Check and Withdraw are off.</summary>
+    private RenderFragment LedgerTools => @<text>
+                    <div class="c-seg" role="group" aria-label="Publication state" data-testid="almanac-filter">
+                        @foreach (var (key, label, n) in Filters)
+                        {
+                            <button type="button" aria-pressed="@(_filter == key ? "true" : "false")" data-testid="@($"almanac-filter-{key}")"
+                                    @onclick="@(() => { _filter = key; _page = 1; })">@label · @n</button>
+                        }
+                    </div>
+                    @if (ActOff is { } off)
+                    {
+                        <span class="c-why-off" id="almanac-act-why" data-testid="almanac-act-why">@off</span>
+                    }
+    </text>;
+
+    private RenderFragment Invitation(string id, string value, Action<string> set, string? error, string testId) =>
+        @<div class="c-field">
+            <label for="@id">Single-use invitation <small>32 to 256 characters · works once</small></label>
+            <input class="@(error is null ? "c-input c-mono" : "c-input c-mono c-is-invalid")" id="@id" type="password" autocomplete="off"
+                   placeholder="Paste the invitation" value="@value" @oninput="@(e => set(e.Value?.ToString() ?? ""))"
+                   aria-invalid="@(error is null ? null : "true")" aria-describedby="@($"{id}-err")" data-testid="@testId" />
+            <span class="c-err" id="@($"{id}-err")" role="alert" hidden="@(error is null)" data-testid="@($"{testId}-error")"><Icon Name="state-failed" /><span>@error</span></span>
+        </div>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReadPairingAsync();
+        await ReadAsync();
+    }
+
+    private async Task ReadPairingAsync()
+    {
+        if (Publisher.Destination is null)
+        {
+            _pairing = PairingState.NoPortal;
+            return;
+        }
+
+        bool configured;
+        try
+        {
+            configured = await Publisher.IsConfiguredAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            configured = false; // a token store that cannot be read holds no usable credential
+        }
+
+        _pairing = !configured ? PairingState.NotPaired
+            : Publisher.CredentialInConfiguration ? PairingState.Configured
+            : PairingState.Paired;
+    }
+
+    private async Task ReadAsync()
+    {
+        _readError = null;
+        try
+        {
+            var records = await Store.PublicationsAsync();
+            _records = await RowsAsync(records.OrderByDescending(r => r.WithdrawnAt ?? r.RecordedAt).ToList());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _records = null;
+            _readError = "The ledger in this installation's data folder could not be read. Read again; if it stays, check the data folder's permissions.";
+        }
+    }
+
+    /// <summary>Names each record's run from its source: "benchmark\n{model}\n{run}", "tuning/{model}/{run}" or "scenario/{execution}/{window}/{repetition}[/…]".</summary>
+    private async Task<List<Row>> RowsAsync(IReadOnlyList<PublicationRecord> records)
+    {
+        var benchmarks = new Dictionary<string, IReadOnlyList<BenchmarkRun>>(StringComparer.Ordinal);
+        var tuning = new Dictionary<string, IReadOnlyList<TuningRun>>(StringComparer.Ordinal);
+        Dictionary<Guid, ScenarioExecution>? executions = null;
+        HashSet<Guid>? jobs = null;
+        var rows = new List<Row>(records.Count);
+        foreach (var record in records)
+        {
+            string[] benchmark = record.Source.Split('\n');
+            string[] tuned = record.Source.Split('/');
+            if (benchmark is ["benchmark", var model, var runId])
+            {
+                if (!benchmarks.TryGetValue(model, out var runs)) benchmarks[model] = runs = await Store.ListBenchmarksAsync(model);
+                rows.Add(RunRow(record, model, runId, "Benchmark", runs.FirstOrDefault(r => r.Id == runId)?.StartedAt));
+            }
+            else if (tuned is ["tuning", var tunedModel, var tunedId])
+            {
+                if (!tuning.TryGetValue(tunedModel, out var runs)) tuning[tunedModel] = runs = await Store.ListTuningAsync(tunedModel);
+                rows.Add(RunRow(record, tunedModel, tunedId, "Tuning run", runs.FirstOrDefault(r => r.Id == tunedId)?.StartedAt));
+            }
+            else if (record.ScenarioTrial is (var executionId, var window, var repetition))
+            {
+                executions ??= (await Store.ScenarioExecutionsAsync()).GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
+                jobs ??= (await Store.ScenarioJobsAsync()).Select(j => j.Id).ToHashSet();
+                string cell = JobWords.Cell(window, repetition);
+                if (executions.TryGetValue(executionId, out var run))
+                {
+                    string key = run.JobId is { } job && jobs.Contains(job) ? job.ToString("N") : BenchmarkJobResults.StandaloneKey;
+                    rows.Add(new(record, $"{run.Scenario.Title} · {cell}", $"Scenario answer · {run.Model.ServedName} · run of {When(run.StartedAt)}", ObjectLinks.Job(key) + "#trials"));
+                }
+                else
+                {
+                    rows.Add(new(record, $"Scenario answer · {cell}", "Its scenario run is no longer saved on this installation", null));
+                }
+            }
+            else
+            {
+                rows.Add(new(record, "Other publication", "Its source is not one this version lists", null));
+            }
+        }
+
+        return rows;
+    }
+
+    private static Row RunRow(PublicationRecord record, string model, string runId, string kind, DateTimeOffset? startedAt) =>
+        startedAt is { } at
+            ? new(record, $"{model} · {When(at)}", kind, ObjectLinks.Run(model, runId))
+            : new(record, $"{model} · run {runId}", $"{kind} · no longer saved on this installation", null);
+
     private async Task PairAsync()
     {
-        _busy = true;
-        try { await Publisher.PairAsync(_code.Trim()); _configured = true; _message = "Paired."; }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _code = ""; _busy = false; }
+        _pairOutcome = null;
+        _codeError = LengthError(_code);
+        if (_codeError is not null) return;
+        try
+        {
+            await Publisher.PairAsync(_code.Trim());
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or ArgumentException or IOException)
+        {
+            _codeError = PairFailure(ex); // the invitation stays in the field, to correct it
+            return;
+        }
+
+        _code = "";
+        await ReadPairingAsync();
+        _pairOutcome = Outcome.Ok("Paired.");
+        Services.GetService<Toasts>()?.Ok($"Paired with {Publisher.Destination}. Runs can be published now.");
     }
+
+    private void OpenPairAgain()
+    {
+        _againCode = "";
+        _againOpen = true;
+    }
+
+    private async Task<Outcome?> PairAgainAsync()
+    {
+        if (LengthError(_againCode) is { } rule) return Outcome.Fail(rule);
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await Publisher.PairAgainAsync(_againCode.Trim(), caller.Actor);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or ArgumentException or IOException)
+        {
+            return Outcome.Fail(PairFailure(ex));
+        }
+
+        _againCode = "";
+        await ReadPairingAsync();
+        _pairOutcome = Outcome.Ok("Paired again.");
+        Services.GetService<Toasts>()?.Ok($"Paired again with {Publisher.Destination}. The old credential was replaced.");
+        return null;
+    }
+
+    private async Task<Outcome?> UnpairAsync()
+    {
+        string phrase = PublishedPhrase;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await Publisher.UnpairAsync(caller.Actor);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Outcome.Fail(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            return Outcome.Fail("The saved token could not be deleted. Try again; the installation is still paired.");
+        }
+
+        await ReadPairingAsync();
+        _checks.Clear();
+        _pairOutcome = Outcome.Ok("Unpaired.");
+        Services.GetService<Toasts>()?.Ok($"Unpaired from {Publisher.Destination}. {phrase} stay public.");
+        return null;
+    }
+
+    /// <summary>Reads one record's status from Model Almanac and brings the ledger in step with the answer.</summary>
+    private async Task CheckAsync(Row row)
+    {
+        string source = row.Record.Source;
+        _checks[source] = PublicationState.Checking;
+        StateHasChanged();
+        try
+        {
+            // Anything recorded locally from this moment on is newer than the portal's answer and must not be overwritten.
+            var since = TimeProvider.System.GetUtcNow();
+            var active = await Publisher.FindPublicationAsync(source);
+            var applied = await PublicationLedgerUi.ReconcileAsync(Services, source, active, since);
+            _checks.Remove(source);
+            await ReadAsync();
+            var toasts = Services.GetService<Toasts>();
+            if (applied == PublicationReconcile.Superseded) toasts?.Warn($"{row.Name} changed while checking. The newer local record was kept; check again to confirm.");
+            else if (active is null) toasts?.Ok($"Checked: {row.Name} is not public. The record reads Withdrawn.");
+            else toasts?.Ok($"Checked: {row.Name} is still public.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            _checks[source] = PublicationState.NotChecked;
+            Services.GetService<Toasts>()?.Fail($"{row.Name} was not checked. {AlmanacSubmit.Plain(ex, "Check")}");
+        }
+    }
+
+    private async Task<Outcome?> WithdrawAsync()
+    {
+        if (_withdrawing is not { } row) return null;
+        try
+        {
+            // A scenario answer is published with revisions (ScenarioShare), so its withdrawal takes every revision down.
+            await Publisher.WithdrawAsync(row.Record.PublicationId, row.Record.ScenarioTrial is not null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            return Outcome.Fail(AlmanacSubmit.Plain(ex, "Withdraw"));
+        }
+
+        await PublicationLedgerUi.WithdrawnAsync(Services, row.Record.Source, row.Record.PublicationId);
+        _checks.Remove(row.Record.Source);
+        await ReadAsync();
+        Services.GetService<Toasts>()?.Ok($"Withdrawn: {row.Name}. Its public link no longer works.");
+        return null;
+    }
+
+    private static string? LengthError(string code) =>
+        code.Trim().Length is < MinInvitation or > MaxInvitation ? LengthRule : null;
+
+    /// <summary>A refused or failed pairing in plain words, never the exception's own text.</summary>
+    private static string PairFailure(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: not null } =>
+            "Pairing failed: Model Almanac did not accept this invitation. It may be mistyped, already used or expired. Correct it, or create a new invitation and paste that.",
+        HttpRequestException or OperationCanceledException =>
+            "Pairing failed: Model Almanac could not be reached. Check the master's connection to it, then try again.",
+        InvalidOperationException => ex.Message,
+        _ => "Pairing failed: the credential could not be saved on this installation. Try again.",
+    };
 }

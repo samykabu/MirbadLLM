@@ -72,6 +72,22 @@ public static class UiFormat
             : string.Create(Culture, $"{elapsed.Seconds}s");
     }
 
+    /// <summary>
+    /// Option C's running clock (KIT rule 11) for a state that is in progress: "0:07", "1:42", from an hour "1:02:05".
+    /// </summary>
+    public static string ElapsedClock(DateTimeOffset since, DateTimeOffset now)
+    {
+        var elapsed = now - since;
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed = TimeSpan.Zero;
+        }
+
+        return elapsed.TotalHours >= 1
+            ? string.Create(Culture, $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")
+            : string.Create(Culture, $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}");
+    }
+
     /// <summary>A measured duration: "42s", "4m 12s", "1h 05m".</summary>
     public static string Duration(TimeSpan duration) => Elapsed(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch + duration);
 
@@ -106,7 +122,31 @@ public static class UiFormat
     public static string Seconds(double? value) =>
         !HasValue(value) ? Missing : value!.Value < 10 ? $"{value.Value.ToString("0.00", Culture)} s" : $"{value.Value.ToString("0.0", Culture)} s";
 
-    /// <summary>When a run happened, in the controller's local time: "2026-09-29 14:05" (" UTC" when that is UTC).</summary>
+    /// <summary>
+    /// The one date of option C (KIT rule 11, review XC-09, the owner's answer 3 on phase 4): "9 Dec 21:40" in the
+    /// controller's local time, with the year when it is not the year of <paramref name="now"/> (this year by default).
+    /// Every rebuilt page prints a date with it; where a page showed more (the year, the zone), the element keeps that in
+    /// its tooltip with <see cref="RunTime"/>. A time alone, a duration or a running clock is not a date.
+    /// </summary>
+    public static string ShortDate(DateTimeOffset at, DateTimeOffset? now = null)
+    {
+        var local = at.ToLocalTime();
+        return local.ToString(local.Year == (now ?? DateTimeOffset.Now).ToLocalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", Culture);
+    }
+
+    /// <summary>
+    /// <see cref="ShortDate"/> in UTC, for a column whose head says "UTC" (API keys, Tokens; changes.md 7.33, 7.42).
+    /// </summary>
+    public static string ShortDateUtc(DateTimeOffset at, DateTimeOffset? now = null)
+    {
+        var utc = at.ToUniversalTime();
+        return utc.ToString(utc.Year == (now ?? DateTimeOffset.UtcNow).ToUniversalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", Culture);
+    }
+
+    /// <summary>
+    /// The full time, in the controller's local time: "2026-09-29 14:05" (" UTC" when that is UTC). The tooltip of a
+    /// <see cref="ShortDate"/>, and the date of the pages later phases rebuild (Backup, Releases).
+    /// </summary>
     public static string RunTime(DateTimeOffset at)
     {
         var local = at.ToLocalTime();

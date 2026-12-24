@@ -200,7 +200,7 @@ public sealed class RemoteJobTests
             PayloadDigest = "sha256:x", IssuedAt = now, ExpiresAt = now.AddMinutes(10),
         }, Ct);
         Assert.False(await env.Targets.IsReconciledAsync(Ct));
-        await env.References.CloseAsync("op-3", AgentOperationOutcome.Succeeded, null, Ct);
+        await env.References.CloseAsync("op-3", AgentOperationOutcome.Succeeded, null, ct: Ct);
         Assert.True(await env.Targets.IsReconciledAsync(Ct));
 
         // Offline node.
@@ -247,7 +247,9 @@ public sealed class RemoteJobTests
         await env.Jobs.WhenIdleAsync();
 
         Assert.Equal("Failed", env.Jobs.LastOutcome?.Status);
-        Assert.Contains(ErrorCodes.ModelNotRunning, env.Jobs.LastOutcome?.Error, StringComparison.Ordinal);
+        // The agent's own sentence, without the raw JSON body and its error code (review XC-05, owner decision 3 on phase 3).
+        Assert.StartsWith("The model returned HTTP 503: Model 'qwen' is not running on node", env.Jobs.LastOutcome?.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(ErrorCodes.ModelNotRunning, env.Jobs.LastOutcome?.Error, StringComparison.Ordinal);
         Assert.Equal(0, env.DirectCalls);
     }
 

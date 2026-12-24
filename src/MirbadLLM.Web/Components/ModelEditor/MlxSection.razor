@@ -8,214 +8,33 @@
    pinned one, RuntimeCapability.Versions) and the extra args with the flags a save refuses (MlxFlags). Laid out like
    LlamaCppSection, with the same design-system classes. *@
 
-<section class="panel form-section" aria-labelledby="sec-mlx" data-testid="mlx-section">
-    <div class="form-section-intro">
-        <h2 id="sec-mlx">MLX settings</h2>
-        <p>Each setting is an mlx_lm.server argument: a running model picks changes up when it restarts.</p>
-    </div>
-    <div class="field-grid">
-        <div class="field">
-            <FieldHelp Label="Context size" For="mlx-context" Help="@MlxFieldHelp.ContextSize" />
-            <input type="number" class="form-control num" id="mlx-context" data-testid="mlx-context" min="1"
-                   aria-describedby="mlx-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
-                   @onchange="e => SetIntAsync(e, v => Form.ContextSize = v)" />
-            <div class="field-hint" id="mlx-context-hint">
-                Tokens per request the budget covers@(Inspection?.MaxPositionEmbeddings is { } trained ? $" (the checkpoint's maximum is {trained.ToString("N0", CultureInfo.InvariantCulture)})" : ""). mlx_lm.server does not enforce it: a longer request is still served.
-            </div>
-        </div>
-        <div class="field">
-            <FieldHelp Label="Parallel requests" For="mlx-parallel" Help="@MlxFieldHelp.Parallel" />
-            <input type="number" class="form-control num" id="mlx-parallel" data-testid="mlx-parallel" min="1" max="@MlxArgsBuilder.MaxParallel"
-                   value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
-        </div>
-        <div class="field">
-            <FieldHelp Label="Prompt cache (GiB)" For="mlx-prompt-cache" Help="@MlxFieldHelp.PromptCache" />
-            <input type="number" class="form-control num" id="mlx-prompt-cache" data-testid="mlx-prompt-cache" min="0" step="0.1"
-                   value="@Form.PromptCacheGiB.ToString("0.##", CultureInfo.InvariantCulture)" @onchange="SetPromptCacheAsync" />
-        </div>
-        <div class="field">
-            <FieldHelp Label="Default answer length" For="mlx-max-tokens" Help="@MlxFieldHelp.MaxTokens" />
-            <input type="number" class="form-control num" id="mlx-max-tokens" data-testid="mlx-max-tokens" min="1" placeholder="Default (512)"
-                   value="@(Form.MaxTokens?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.MaxTokens = v)" />
-        </div>
-        <div class="field">
-            <FieldHelp Label="KV cache bits" For="mlx-kv-bits" Help="@MlxFieldHelp.KvBits" />
-            <select class="form-select num" id="mlx-kv-bits" data-testid="mlx-kv-bits" @bind="Form.KvBits" @bind:after="ChangedAsync"
-                    aria-describedby="mlx-kv-bits-hint">
-                <option value="">Full precision</option>
-                <option value="8">8-bit</option>
-                <option value="4">4-bit</option>
-            </select>
-            <div class="field-hint" id="mlx-kv-bits-hint" data-testid="mlx-kv-bits-hint">
-                @(Form.KvBits.Length > 0 ? "A quantized cache serves one request at a time: Parallel requests no longer apply." : "4 or 8 bits shrink the cache, but serve one request at a time.")
-            </div>
-        </div>
-        <div class="field field--wide">
-            <FieldHelp Label="Chat template arguments (JSON object)" For="mlx-chat-template-args" Help="@MlxFieldHelp.ChatTemplateArgs" />
-            <input class="form-control num" id="mlx-chat-template-args" data-testid="mlx-chat-template-args" placeholder="{&quot;enable_thinking&quot;: false}"
-                   autocomplete="off" spellcheck="false" aria-invalid="@(TemplateArgsProblem is null ? null : "true")"
-                   aria-describedby="@(TemplateArgsProblem is null ? null : "mlx-chat-template-args-error")"
-                   @bind="Form.ChatTemplateArgs" @bind:event="oninput" @bind:after="ChangedAsync" />
-            @if (TemplateArgsProblem is { } problem)
-            {
-                <div class="validation-message" id="mlx-chat-template-args-error" data-testid="mlx-chat-template-args-error">@problem</div>
-            }
-        </div>
-        <div class="field field--wide">
-            <FieldHelp Label="Trust remote code" For="mlx-trust-remote-code" ShowLabel="false" Help="@MlxFieldHelp.TrustRemoteCode">
-                <Leading>
-                    <div class="form-check form-switch switch-row">
-                        <input type="checkbox" class="form-check-input" role="switch" id="mlx-trust-remote-code" data-testid="mlx-trust-remote-code"
-                               aria-describedby="mlx-trust-remote-code-hint" checked="@Form.TrustRemoteCode" @onchange="e => SetTrustAsync(e.Value is true)" />
-                        <label class="form-check-label" for="mlx-trust-remote-code">Trust remote code (<code>--trust-remote-code</code>)</label>
-                    </div>
-                </Leading>
-            </FieldHelp>
-            @if (Form.TrustRemoteCode)
-            {
-                <div class="callout callout--busy" id="mlx-trust-remote-code-hint" data-testid="mlx-trust-remote-code-warning">
-                    <Icon Name="warning" />
-                    <div class="callout-body">The tokenizer runs Python code from the checkpoint folder as the agent's account on the node. Turn it on only for a checkpoint you trust.</div>
-                </div>
-            }
-            else
-            {
-                <div class="field-hint" id="mlx-trust-remote-code-hint">Off: Python code shipped in the checkpoint folder never runs.</div>
-            }
-        </div>
-        <div class="field">
-            <FieldHelp Label="Draft model folder" For="mlx-draft-model" Help="@MlxFieldHelp.DraftModel" />
-            <input class="form-control num" id="mlx-draft-model" data-testid="mlx-draft-model" placeholder="None" autocomplete="off" spellcheck="false"
-                   @bind="Form.DraftModelFolder" @bind:after="ChangedAsync" />
-        </div>
-        <div class="field">
-            <FieldHelp Label="Draft tokens" For="mlx-draft-tokens" Help="@MlxFieldHelp.DraftModel" />
-            <input type="number" class="form-control num" id="mlx-draft-tokens" data-testid="mlx-draft-tokens" min="1" placeholder="Default (3)"
-                   disabled="@string.IsNullOrWhiteSpace(Form.DraftModelFolder)"
-                   value="@(Form.NumDraftTokens?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.NumDraftTokens = v)" />
-        </div>
-        <div class="field field--wide">
-            <FieldHelp Label="Adapter folder" For="mlx-adapter" Help="@MlxFieldHelp.Adapter" />
-            <input class="form-control num" id="mlx-adapter" data-testid="mlx-adapter" placeholder="None" autocomplete="off" spellcheck="false"
-                   @bind="Form.AdapterFolder" @bind:after="ChangedAsync" />
-        </div>
-    </div>
-</section>
-
-<section class="panel form-section" aria-labelledby="sec-mlx-memory" data-testid="mlx-memory">
-    <div class="form-section-intro">
-        <h2 id="sec-mlx-memory">Memory</h2>
-        <p>The budget is checked against the node's free unified memory before the model starts. The estimate from the checkpoint folder updates with every field.</p>
-    </div>
-    <div class="field-grid">
-        <div class="field">
-            <FieldHelp Label="Memory budget (GiB)" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" />
-            <input type="number" class="form-control num" id="field-memory-budget" data-testid="field-memory-budget" min="0.1" step="0.1"
-                   aria-describedby="memory-budget-hint" value="@MemoryBudgetGiB.ToString("0.##", CultureInfo.InvariantCulture)"
-                   @onchange="SetBudgetAsync" />
-            <div class="field-hint" id="memory-budget-hint" data-testid="memory-budget-hint">
-                @if (Estimate is { } est && Math.Abs(est.BudgetGiB - MemoryBudgetGiB) > 0.005)
-                {
-                    <div class="budget-check @(MemoryBudgetGiB < est.BudgetGiB ? "budget-check--over" : null)" data-testid="memory-budget-vs-estimate">
-                        <Icon Name="@(MemoryBudgetGiB < est.BudgetGiB ? "warning" : "info")" />
-                        <span>@(MemoryBudgetGiB < est.BudgetGiB ? "Below" : "Above") the estimate of <span class="num">@UiFormat.GiB(est.BudgetGiB)</span>.</span>
-                        <button type="button" class="btn btn-sm btn-ghost" data-testid="mlx-use-estimate" @onclick="UseEstimateAsync">Use estimate</button>
-                    </div>
-                }
-                @if (Fit is { } fit)
-                {
-                    <div class="budget-check @(fit.Fits == false ? "budget-check--over" : fit.Fits == true ? "budget-check--ok" : null)" data-testid="memory-budget-fit">
-                        <Icon Name="@(fit.Fits == true ? "check" : "warning")" />
-                        <span>@fit.Message</span>
-                    </div>
-                }
-            </div>
-        </div>
-        <div class="field field--wide" aria-live="polite">
-            <span class="field-label" id="mlx-estimate-label">Estimate</span>
-            @if (Estimate is { } e)
-            {
-                <dl class="kv" aria-labelledby="mlx-estimate-label" data-testid="mlx-estimate">
-                    <dt>Weights</dt><dd data-testid="mlx-estimate-weights">@UiFormat.GiB(e.WeightsGiB)</dd>
-                    <dt>KV cache (<span class="num">@KvRequests.ToString(CultureInfo.InvariantCulture)</span> × <span class="num">@Form.ContextSize.ToString("N0", CultureInfo.InvariantCulture)</span> tokens)</dt><dd data-testid="mlx-estimate-kv">@UiFormat.GiB(e.KvGiB)</dd>
-                    <dt>Prompt cache</dt><dd data-testid="mlx-estimate-prompt-cache">@UiFormat.GiB(e.PromptCacheGiB)</dd>
-                    <dt>Overhead (Python, mlx-lm, Metal)</dt><dd data-testid="mlx-estimate-overhead">@UiFormat.GiB(e.OverheadGiB)</dd>
-                    <dt><strong>Budget</strong></dt><dd data-testid="mlx-estimate-budget"><strong>@UiFormat.GiB(e.BudgetGiB)</strong></dd>
-                </dl>
-                <div class="field-hint num" data-testid="mlx-estimate-formula">@MlxEditing.Formula(e)</div>
-                @if (Inspection is { KvBytesPerToken: <= 0 })
-                {
-                    <div class="field-hint" data-testid="mlx-estimate-no-kv">The checkpoint's config.json does not say its attention shape, so the KV cache is not counted: add room for it.</div>
-                }
-            }
-            else
-            {
-                <div class="field-hint" data-testid="mlx-estimate-none">Pick the checkpoint folder (or download it) to see the estimate.</div>
-            }
-        </div>
-    </div>
-</section>
-
-<section class="panel form-section" aria-labelledby="sec-mlx-server" data-testid="mlx-server">
-    <div class="form-section-intro">
-        <h2 id="sec-mlx-server">mlx_lm.server</h2>
-        <p>The mlx-lm release the model runs with, raw extra arguments, and whether it starts with the controller.</p>
-    </div>
-    <div class="field-grid">
-        <div class="field field--wide">
-            <FieldHelp Label="mlx-lm version" For="mlx-version" Help="@MlxFieldHelp.Version" />
-            <select class="form-select num" id="mlx-version" data-testid="mlx-version" @bind="Form.ExecutableVersion" @bind:after="ChangedAsync"
-                    aria-describedby="@(VersionHint is null ? null : "mlx-version-hint")">
-                <option value="">@LlamaCppEditing.DefaultVersionLabel(Versions)</option>
-                @foreach (var version in Versions ?? [])
-                {
-                    <option value="@version.Version" disabled="@(!version.Verified && version.Version != Form.ExecutableVersion)">@LlamaCppEditing.VersionLabel(version)</option>
-                }
-                @if (Form.ExecutableVersion.Length > 0 && !(Versions ?? []).Any(v => v.Version == Form.ExecutableVersion))
-                {
-                    <option value="@Form.ExecutableVersion">@Form.ExecutableVersion · not on the node</option>
-                }
-            </select>
-            @if (VersionHint is not null)
-            {
-                <div class="field-hint" id="mlx-version-hint" data-testid="mlx-version-hint">@VersionHint</div>
-            }
-        </div>
-        <div class="field field--wide">
-            <FieldHelp Label="Extra args (one flag per line)" For="mlx-extra-args" Help="@MlxFieldHelp.ExtraArgs" />
-            <textarea class="form-control num" id="mlx-extra-args" data-testid="mlx-extra-args" rows="3" spellcheck="false"
-                      aria-describedby="@(Refused.Count > 0 ? "mlx-extra-args-hint mlx-extra-args-error" : "mlx-extra-args-hint")"
-                      aria-invalid="@(Refused.Count > 0 ? "true" : null)" @bind="Form.ExtraArgsText" @bind:event="oninput" @bind:after="ChangedAsync"></textarea>
-            @if (Refused.Count > 0)
-            {
-                <div class="callout callout--failed" role="alert" id="mlx-extra-args-error" data-testid="mlx-extra-args-refused">
-                    <Icon Name="state-failed" />
-                    <div class="callout-body">
-                        <span>A save refuses <span class="num">@string.Join(" ", Refused)</span>: use its field above, or leave it to MirbadLLM.</span>
-                    </div>
-                </div>
-            }
-            <div class="field-hint" id="mlx-extra-args-hint" data-testid="mlx-extra-args-hint">
-                <span>Appended last, each line split at spaces. Only these flags are allowed, spelled out in full:</span>
-                <ul class="plain-list">
-                    <li><code>@string.Join(", ", MlxFlags.AllowedInExtraArgs)</code></li>
-                </ul>
-                <span>Every other flag is refused: the fields above, the flags MirbadLLM sets itself (<code>--host</code>, <code>--port</code>, <code>--model</code>), abbreviations and paths.</span>
-            </div>
-        </div>
-        <div class="field">
-            <FieldHelp Label="Auto-start on boot" For="autoStartMlx" ShowLabel="false" Help="@ModelFieldHelp.AutoStart">
-                <Leading>
-                    <div class="form-check form-switch switch-row">
-                        <input type="checkbox" class="form-check-input" role="switch" id="autoStartMlx" data-testid="mlx-autostart"
-                               checked="@AutoStart" @onchange="e => AutoStartChanged.InvokeAsync(e.Value is true)" />
-                        <label class="form-check-label" for="autoStartMlx">Start when the controller boots</label>
-                    </div>
-                </Leading>
-            </FieldHelp>
-        </div>
-    </div>
-</section>
+@* Option C (model-settings "How it runs" and "Server and lifecycle" for MLX): the same fields as cards the page places by
+   Part, the shared settings under their one name with mlx_lm.server's flag as the hint (changes.md B 20), switches for
+   on/off (new 6), a field that does not apply off with the reason (new 7), help on every field. *@
+@switch (Part)
+{
+    case EditorCard.Memory:
+        @MemoryCard()
+        break;
+    case EditorCard.Tuning:
+        @TuningCard()
+        break;
+    case EditorCard.Estimate:
+        @EstimateCard()
+        break;
+    case EditorCard.Server:
+        @ServerCard(false)
+        break;
+    case EditorCard.AutoStart:
+        @AutoStartField()
+        break;
+    default:
+        @MemoryCard()
+        @TuningCard()
+        @EstimateCard()
+        @ServerCard(true)
+        break;
+}
 
 @code {
     /// <summary>The settings being edited (changed in place; <see cref="OnChanged"/> follows every change).</summary>
@@ -253,6 +72,248 @@
 
     [Parameter]
     public EventCallback<bool> AutoStartChanged { get; set; }
+
+    /// <summary>Option C: which card to draw (the default draws all of them).</summary>
+    [Parameter]
+    public EditorCard Part { get; set; }
+
+    /// <summary>Option C: the grid span of the card drawn; null keeps the design's (4, Server and image 6).</summary>
+    [Parameter]
+    public int? Span { get; set; }
+
+    /// <summary>Option C: the model's node, named in the fit check next to the budget.</summary>
+    [Parameter]
+    public string? NodeId { get; set; }
+
+
+    private static string Flag(string setting) => SettingNames.Flag(RuntimeKind.Mlx, setting) ?? "";
+
+    private RenderFragment MemoryCard() => __builder =>
+    {
+        <Card Title="Memory and context" Span="@(Span ?? 4)" TestId="mlx-memory">
+            <div class="c-fields" style="--n: 2">
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.MemoryBudget" Unit="GiB" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" />
+                    <input type="number" class="c-input c-input--num" id="field-memory-budget" data-testid="field-memory-budget" min="0.1" step="0.1" inputmode="decimal"
+                           aria-describedby="memory-budget-hint" value="@MemoryBudgetGiB.ToString("0.##", CultureInfo.InvariantCulture)"
+                           @onchange="SetBudgetAsync" />
+                    <span class="c-hint" id="memory-budget-hint" data-testid="memory-budget-hint">
+                        @if (Estimate is { } est && Math.Abs(est.BudgetGiB - MemoryBudgetGiB) > 0.005)
+                        {
+                            <span data-testid="memory-budget-vs-estimate">@(MemoryBudgetGiB < est.BudgetGiB ? "Below" : "Above") the estimate of <span class="c-num">@UiFormat.GiB(est.BudgetGiB)</span>.
+                                <ActionButton Kind="ButtonKind.Ghost" Small="true" OnClick="UseEstimateAsync" TestId="mlx-use-estimate">Use the estimate</ActionButton></span>
+                        }
+                        else if (Estimate is not null)
+                        {
+                            <span>The same as the estimate.</span>
+                        }
+                        else
+                        {
+                            <span>Checked against the node's free unified memory before the model starts.</span>
+                        }
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.ContextPerRequest" Unit="tokens" For="mlx-context" Help="@MlxFieldHelp.ContextSize" />
+                    <input type="number" class="c-input c-input--num" id="mlx-context" data-testid="mlx-context" min="1" inputmode="numeric"
+                           aria-describedby="mlx-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
+                           @onchange="e => SetIntAsync(e, v => Form.ContextSize = v)" />
+                    <span class="c-hint" id="mlx-context-hint">What the budget covers; mlx_lm.server has no flag for it and does not enforce it.@(Inspection?.MaxPositionEmbeddings is { } trained ? $" Checkpoint maximum {trained.ToString("N0", CultureInfo.InvariantCulture)}." : "") <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-context" /></span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.ConcurrentRequests" For="mlx-parallel" Help="@MlxFieldHelp.Parallel" />
+                    <input type="number" class="c-input c-input--num" id="mlx-parallel" data-testid="mlx-parallel" min="1" max="@MlxArgsBuilder.MaxParallel" inputmode="numeric"
+                           aria-describedby="mlx-parallel-hint" disabled="@(Form.KvBits.Length > 0)" value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
+                    @if (Form.KvBits.Length > 0)
+                    {
+                        <span class="c-why-off" id="mlx-parallel-hint">Does not apply with a quantized KV cache: it serves one request at a time.</span>
+                    }
+                    else
+                    {
+                        <span class="c-hint" id="mlx-parallel-hint"><code>@Flag(SettingNames.ConcurrentRequests)</code>, 1 to @MlxArgsBuilder.MaxParallel. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-parallel" /></span>
+                    }
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.KvCacheType" For="mlx-kv-bits" Help="@MlxFieldHelp.KvBits" />
+                    <select class="c-input" id="mlx-kv-bits" data-testid="mlx-kv-bits" @bind="Form.KvBits" @bind:after="ChangedAsync" aria-describedby="mlx-kv-bits-hint">
+                        <option value="">Full precision</option>
+                        <option value="8">8-bit</option>
+                        <option value="4">4-bit</option>
+                    </select>
+                    <span class="c-hint" id="mlx-kv-bits-hint" data-testid="mlx-kv-bits-hint">
+                        <code>@Flag(SettingNames.KvCacheType)</code>. @(Form.KvBits.Length > 0 ? "A quantized cache serves one request at a time." : "4 or 8 bits shrink the cache, but serve one request at a time.") <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-kv-bits" />
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Prompt cache" Unit="GiB" For="mlx-prompt-cache" Help="@MlxFieldHelp.PromptCache" />
+                    <input type="number" class="c-input c-input--num" id="mlx-prompt-cache" data-testid="mlx-prompt-cache" min="0" step="0.1" inputmode="decimal"
+                           value="@Form.PromptCacheGiB.ToString("0.##", CultureInfo.InvariantCulture)" @onchange="SetPromptCacheAsync" />
+                    <span class="c-hint">Memory kept for repeated prompt starts. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-prompt-cache" /></span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Default answer length" Unit="tokens" For="mlx-max-tokens" Help="@MlxFieldHelp.MaxTokens" />
+                    <input type="number" class="c-input c-input--num" id="mlx-max-tokens" data-testid="mlx-max-tokens" min="1" inputmode="numeric" placeholder="Default (512)"
+                           value="@(Form.MaxTokens?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.MaxTokens = v)" />
+                    <span class="c-hint">Used when a request sets no limit. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-max-tokens" /></span>
+                </div>
+                @if (Fit is not null)
+                {
+                    <div class="c-field c-wide">
+                        <FitCheck NodeId="@NodeId" Fit="Fit" TestId="memory-budget-fit" />
+                    </div>
+                }
+            </div>
+        </Card>
+    };
+
+    private RenderFragment TuningCard() => __builder =>
+    {
+        <Card Title="MLX tuning" Span="@(Span ?? 4)" TestId="mlx-section">
+            <div class="c-fields" style="--n: 2">
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Chat template arguments" Unit="JSON" For="mlx-chat-template-args" Help="@MlxFieldHelp.ChatTemplateArgs" />
+                    <input class="c-input c-mono" id="mlx-chat-template-args" data-testid="mlx-chat-template-args" placeholder="{&quot;enable_thinking&quot;: false}"
+                           autocomplete="off" spellcheck="false" aria-invalid="@(TemplateArgsProblem is null ? null : "true")"
+                           aria-describedby="@(TemplateArgsProblem is null ? "mlx-chat-template-args-hint" : "mlx-chat-template-args-error")"
+                           @bind="Form.ChatTemplateArgs" @bind:event="oninput" @bind:after="ChangedAsync" />
+                    @if (TemplateArgsProblem is { } problem)
+                    {
+                        <span class="c-err" role="alert" id="mlx-chat-template-args-error" data-testid="mlx-chat-template-args-error"><Icon Name="state-failed" />@problem</span>
+                    }
+                    else
+                    {
+                        <span class="c-hint" id="mlx-chat-template-args-hint">A JSON object. A value that is not one is refused here.</span>
+                    }
+                </div>
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Remote code" For="mlx-trust-remote-code" ShowLabel="false" Help="@MlxFieldHelp.TrustRemoteCode" />
+                    <EditorSwitch Id="mlx-trust-remote-code" TestId="mlx-trust-remote-code" Checked="Form.TrustRemoteCode" CheckedChanged="SetTrustAsync"
+                                  DescribedBy="mlx-trust-remote-code-hint">Trust remote code, <code>--trust-remote-code</code></EditorSwitch>
+                    @if (Form.TrustRemoteCode)
+                    {
+                        <span class="c-hint c-warn-t" id="mlx-trust-remote-code-hint" data-testid="mlx-trust-remote-code-warning">On: the tokenizer runs Python code from the checkpoint folder as the agent's account@(NodeId is null ? "" : $" on {NodeId}"). Turn it on only for a checkpoint you trust.</span>
+                    }
+                    else
+                    {
+                        <span class="c-hint" id="mlx-trust-remote-code-hint">Off: Python code shipped in the checkpoint folder never runs.</span>
+                    }
+                </div>
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Adapter folder" For="mlx-adapter" Help="@MlxFieldHelp.Adapter" />
+                    <input class="c-input c-mono" id="mlx-adapter" data-testid="mlx-adapter" placeholder="None" autocomplete="off" spellcheck="false"
+                           @bind="Form.AdapterFolder" @bind:after="ChangedAsync" />
+                    <span class="c-hint">A LoRA adapter folder under the models root.</span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.SpeculativeDecoding" For="mlx-draft-model" Help="@MlxFieldHelp.DraftModel" />
+                    <input class="c-input c-mono" id="mlx-draft-model" data-testid="mlx-draft-model" placeholder="None" autocomplete="off" spellcheck="false"
+                           aria-describedby="mlx-draft-model-hint" @bind="Form.DraftModelFolder" @bind:after="ChangedAsync" />
+                    <span class="c-hint" id="mlx-draft-model-hint">A draft folder (<code>@Flag(SettingNames.SpeculativeDecoding)</code>). Empty: off.</span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Draft tokens" For="mlx-draft-tokens" Help="@MlxFieldHelp.DraftModel" />
+                    <input type="number" class="c-input c-input--num" id="mlx-draft-tokens" data-testid="mlx-draft-tokens" min="1" inputmode="numeric" placeholder="Default (3)"
+                           disabled="@string.IsNullOrWhiteSpace(Form.DraftModelFolder)" aria-describedby="mlx-draft-tokens-hint"
+                           value="@(Form.NumDraftTokens?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.NumDraftTokens = v)" />
+                    @if (string.IsNullOrWhiteSpace(Form.DraftModelFolder))
+                    {
+                        <span class="c-why-off" id="mlx-draft-tokens-hint">Off until a draft folder is set.</span>
+                    }
+                    else
+                    {
+                        <span class="c-hint" id="mlx-draft-tokens-hint"><code>--num-draft-tokens</code>. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-draft-tokens" /></span>
+                    }
+                </div>
+            </div>
+        </Card>
+    };
+
+    private RenderFragment EstimateCard() => __builder =>
+    {
+        <Card Title="Estimate" Span="@(Span ?? 4)" Flush="@(Estimate is not null)" TestId="mlx-estimate-card"
+              Footer="@(Estimate is null ? null : EstimateNote())">
+            @if (Estimate is { } e)
+            {
+                <table class="c-tbl" aria-label="Memory estimate" data-testid="mlx-estimate" aria-live="polite">
+                    <thead><tr><th scope="col">Part</th><th scope="col" class="c-r">Memory <small>GiB</small></th></tr></thead>
+                    <tbody>
+                        <tr><td>Weights</td><td class="c-r c-num" data-testid="mlx-estimate-weights">@UiFormat.Decimal1(e.WeightsGiB)</td></tr>
+                        <tr><td>KV cache <span class="c-sub">@KvRequests.ToString(CultureInfo.InvariantCulture) × @Form.ContextSize.ToString("N0", CultureInfo.InvariantCulture) tokens</span></td><td class="c-r c-num" data-testid="mlx-estimate-kv">@UiFormat.Decimal1(e.KvGiB)</td></tr>
+                        <tr><td>Prompt cache</td><td class="c-r c-num" data-testid="mlx-estimate-prompt-cache">@UiFormat.Decimal1(e.PromptCacheGiB)</td></tr>
+                        <tr><td>Overhead <span class="c-sub">Python, mlx-lm, Metal</span></td><td class="c-r c-num" data-testid="mlx-estimate-overhead">@UiFormat.Decimal1(e.OverheadGiB)</td></tr>
+                        <tr><td><b>Budget</b> <span class="c-sub">the sum</span></td><td class="c-r c-num" data-testid="mlx-estimate-budget"><b>@UiFormat.Decimal1(e.BudgetGiB)</b></td></tr>
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <EmptyState Icon="info" Title="No estimate yet" TestId="mlx-estimate-none">Pick the checkpoint folder, or download it, to see the estimate.</EmptyState>
+            }
+        </Card>
+    };
+
+    private RenderFragment EstimateNote() => __builder =>
+    {
+        <span class="c-num" data-testid="mlx-estimate-formula">@MlxEditing.Formula(Estimate!)</span>
+        @if (Inspection is { KvBytesPerToken: <= 0 })
+        {
+            <span data-testid="mlx-estimate-no-kv"> The checkpoint's config.json does not say its attention shape, so the KV cache is not counted: add room for it.</span>
+        }
+    };
+
+    private RenderFragment ServerCard(bool withAutoStart) => __builder =>
+    {
+        <Card Title="Server and image" Span="@(Span ?? 6)" TestId="mlx-server">
+            <div class="c-fields" style="--n: 2">
+                <div class="c-field c-wide">
+                    <FieldHelp Label="mlx-lm version" For="mlx-version" Help="@MlxFieldHelp.Version" />
+                    <select class="c-input c-mono" id="mlx-version" data-testid="mlx-version" @bind="Form.ExecutableVersion" @bind:after="ChangedAsync"
+                            aria-describedby="mlx-version-hint">
+                        <option value="">@LlamaCppEditing.DefaultVersionLabel(Versions)</option>
+                        @foreach (var version in Versions ?? [])
+                        {
+                            <option value="@version.Version" disabled="@(!version.Verified && version.Version != Form.ExecutableVersion)">@LlamaCppEditing.VersionLabel(version)</option>
+                        }
+                        @if (Form.ExecutableVersion.Length > 0 && !(Versions ?? []).Any(v => v.Version == Form.ExecutableVersion))
+                        {
+                            <option value="@Form.ExecutableVersion">@Form.ExecutableVersion · not on the node</option>
+                        }
+                    </select>
+                    <span class="c-hint" id="mlx-version-hint" data-testid="@(VersionHint is null ? null : "mlx-version-hint")">
+                        @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.") <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-version" />
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Extra args" For="mlx-extra-args" Help="@MlxFieldHelp.ExtraArgs" />
+                    <textarea class="c-input c-mono" id="mlx-extra-args" data-testid="mlx-extra-args" rows="4" spellcheck="false"
+                              aria-describedby="@(Refused.Count > 0 ? "mlx-extra-args-hint mlx-extra-args-error" : "mlx-extra-args-hint")"
+                              aria-invalid="@(Refused.Count > 0 ? "true" : null)" @bind="Form.ExtraArgsText" @bind:event="oninput" @bind:after="ChangedAsync"></textarea>
+                    @if (Refused.Count > 0)
+                    {
+                        <span class="c-err" role="alert" id="mlx-extra-args-error" data-testid="mlx-extra-args-refused"><Icon Name="state-failed" />A save refuses @string.Join(" ", Refused): use its field, or leave it to MirbadLLM.</span>
+                    }
+                    <span class="c-hint" id="mlx-extra-args-hint">One flag per line, appended last, each line split at spaces.</span>
+                </div>
+                <div class="c-field" data-testid="mlx-extra-args-hint">
+                    <span class="c-lbl">Only these flags are allowed, spelled out in full</span>
+                    <span class="c-hint c-mono">@string.Join(", ", MlxFlags.AllowedInExtraArgs)</span>
+                    <span class="c-hint">Every other flag is refused: the fields of this page, the flags MirbadLLM sets itself (<code>--host</code>, <code>--port</code>, <code>--model</code>), abbreviations and paths.</span>
+                </div>
+                @if (withAutoStart)
+                {
+                    @AutoStartField()
+                }
+            </div>
+        </Card>
+    };
+
+    private RenderFragment AutoStartField() => __builder =>
+    {
+        <div class="c-field">
+            <FieldHelp Label="With MirbadLLM" For="autoStartMlx" ShowLabel="false" Help="@ModelFieldHelp.AutoStart" />
+            <EditorSwitch Id="autoStartMlx" TestId="mlx-autostart" Checked="AutoStart" CheckedChanged="AutoStartChanged">Start when MirbadLLM starts</EditorSwitch>
+        </div>
+    };
 
     private IReadOnlyList<string> Refused => MlxEditing.RefusedExtraArgs(Form.ExtraArgsText);
 

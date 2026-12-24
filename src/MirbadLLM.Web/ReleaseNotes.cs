@@ -71,7 +71,9 @@ public sealed class ReleaseNotes
             }
 
             var file = JsonSerializer.Deserialize<FileDto>(File.ReadAllText(path), Json);
-            var entries = (file?.Entries ?? []).Where(e => e.Number > 0 && e.Commit.Length >= 7).ToList();
+            // A release with a short or missing commit id stays listed (changes.md 7.22): it is printed safely and never
+            // matches a build's revision (IndexOf compares at least 7 characters).
+            var entries = (file?.Entries ?? []).Where(e => e is { Number: > 0 }).Select(e => e.Commit is null ? e with { Commit = "" } : e).ToList();
             return new ReleaseNotes(entries, available: file?.Error is null && entries.Count > 0);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -107,12 +109,12 @@ public sealed class ReleaseNotes
 
     private int IndexOf(string? revision)
     {
-        if (string.IsNullOrWhiteSpace(revision) || revision.Length < 7)
+        string clean = revision?.Split('-')[0] ?? "";
+        if (clean.Length < 7)
         {
             return -1;
         }
 
-        string clean = revision.Split('-')[0];
         for (int i = Entries.Count - 1; i >= 0; i--)
         {
             if (Entries[i].Commit.StartsWith(clean, StringComparison.OrdinalIgnoreCase))

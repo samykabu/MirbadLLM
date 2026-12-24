@@ -1,0 +1,21 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* A key-value list (the design's "kv"): KeyValue children, a label column and a value column. TwoPairs puts two
+   pairs on a row; AlignRight puts the values on the right edge. *@
+<dl class="@CClass.Join("c-kv", TwoPairs ? "c-kv--2" : null, AlignRight ? "c-kv--r" : null, Class)" data-testid="@TestId">@ChildContent</dl>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public bool TwoPairs { get; set; }
+
+    [Parameter]
+    public bool AlignRight { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "fake-mlx", "servedName": "demo/qwen3-8b-mlx", "almanacFamily": "Qwen3 8B", "defaultReasoningEffort": "high",
+  "advertisedContext": 16384, "modelPath": "demo-qwen3-8b-mlx-4bit", "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 9, "runtime": "mlx",
+  "mlx": {
+    "modelFolder": "demo-qwen3-8b-mlx-4bit", "contextSize": 16384, "parallel": 2, "promptCacheGiB": 1.5, "maxTokens": 2048,
+    "kvBits": 8, "chatTemplateArgs": "{\"enable_thinking\":true}", "trustRemoteCode": true,
+    "draftModelFolder": "demo-qwen3-0.6b-mlx-4bit", "numDraftTokens": 4, "adapterFolder": "demo-qwen3-8b-lora",
+    "executableVersion": "0.30.1", "extraArgs": [ "--log-level", "INFO" ]
+  },
+  "autoStart": false, "tags": [ "chat", "reasoning", "speculative", "demo-runtime" ],
+  "sources": [
+    { "repoId": "mlx-community/Qwen3-8B-4bit", "folder": "demo-qwen3-8b-mlx-4bit", "revision": "main" },
+    { "repoId": "mlx-community/Qwen3-0.6B-4bit", "folder": "demo-qwen3-0.6b-mlx-4bit", "allowPatterns": [ "*.json", "*.safetensors" ] }
+  ],
+  "placement": { "nodeId": "demo-mac" },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 20, "stopToMakeRoom": true
+}

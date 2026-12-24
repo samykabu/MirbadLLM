@@ -1,0 +1,23 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* One row of the 12-column grid (KIT rule 2). Its children are Card or GridCol and their spans add up to 12; the
+   grid gives the cards of a row the same top and the same height, so no card sets its height. Fill: the one row of
+   the page that takes the height left in the window. *@
+<div class="@CClass.Join("c-g", Fill ? "c-g--fill" : null, Class)" data-testid="@TestId" @attributes="Attributes">@ChildContent</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The row takes the height left in the window (one row per page).</summary>
+    [Parameter]
+    public bool Fill { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

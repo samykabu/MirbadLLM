@@ -26,11 +26,17 @@ public sealed record NodeGroupView
     /// <summary>Last event or successful call.</summary>
     public DateTimeOffset? LastContact { get; init; }
 
-    /// <summary>Models in the group (all of them, not only the current page).</summary>
-    public int ModelCount { get; init; }
+    /// <summary>
+    /// The group's models by state (all of them, not only the current page), counted the one way
+    /// (<see cref="ModelCounts"/>): a Failed model is Failed, never Stopped.
+    /// </summary>
+    public ModelCounts Counts { get; init; }
+
+    /// <summary>Models in the group.</summary>
+    public int ModelCount => Counts.Total;
 
     /// <summary>Models in the group that read Ready.</summary>
-    public int ReadyCount { get; init; }
+    public int ReadyCount => Counts.Ready;
 
     /// <summary>Memory model of the node; null when unknown.</summary>
     public MemoryModel? MemoryModel { get; init; }

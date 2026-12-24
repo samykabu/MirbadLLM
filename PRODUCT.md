@@ -48,9 +48,11 @@ service.
 
 - Pages: Overview (the live "Command Deck"; it took over Monitoring), Models, Add/Edit model, Model logs, Benchmark, Tune, Chat, Nodes, Node
   detail, Services, Connect, API keys, Backup & restore, Login.
-- Blazor Web App (ASP.NET Core, .NET 10), interactive server rendering, Bootstrap 5 as the base
-  component library. No JavaScript frameworks or chart libraries; charts are inline SVG, except the Overview's Signal
-  chart, a small plain-WebGL module (`wwwroot/js/overview.js`) with a Canvas2D fallback and a text table.
+- Blazor Web App (ASP.NET Core, .NET 10), interactive server rendering, and the console's own stylesheets: `c.css`
+  for the parts every page is built from, `app.css` for the tokens and the element base (Bootstrap 5.3.3's reboot
+  rules, kept under their MIT licence; Bootstrap itself is not loaded). No JavaScript frameworks or chart libraries;
+  charts are inline SVG, except the Overview's Signal chart, a small plain-WebGL module (`wwwroot/js/overview.js`)
+  with a Canvas2D fallback and a text table.
 - Data comes from each node's agent (Docker or the process host, `/proc/meminfo`, Windows or macOS memory APIs,
   `nvidia-smi` or IOKit for an Apple GPU, and vLLM's or llama.cpp's Prometheus metrics), sampled every 5 s and kept for one hour in
   memory.

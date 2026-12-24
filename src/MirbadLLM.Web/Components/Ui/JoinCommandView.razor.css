@@ -6,37 +6,31 @@
     min-width: 0;
 }
 
-.join-command .segmented {
-    flex-wrap: wrap;
-    max-width: 100%;
-    justify-self: start;
-}
-
-.join-block {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--ss-sp-2);
-    align-items: start;
-    min-width: 0;
-}
-
-.join-code {
-    border-radius: var(--ss-radius-sm);
-    padding: var(--ss-sp-2) var(--ss-sp-3);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    overflow-x: hidden;
-    font-family: var(--ss-font-mono);
-    font-size: var(--ss-fs-100);
-}
-
-.join-token-row {
-    display: grid;
-    gap: var(--ss-sp-1);
-    min-width: 0;
-}
-
 .join-facts code,
 .join-hash {
     overflow-wrap: anywhere;
+}
+
+/* Option C: the Copy button sits in the command box's corner, so the text keeps clear of it; the token wraps. */
+.join-cmd {
+    padding-right: 76px;
+}
+
+.join-secret {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Option C: the bundles' SHA-256 open under their one line; the summary is a large enough target. */
+.join-bundles summary {
+    cursor: pointer;
+    min-height: 24px;
+}
+
+/* Option C: the system and token choices keep their own width inside the column. */
+.join-command ::deep .c-seg {
+    align-self: flex-start;
+    flex-wrap: wrap;
+    max-width: 100%;
 }

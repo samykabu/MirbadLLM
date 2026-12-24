@@ -3,7 +3,7 @@
 @* Picks a saved token (Access > Tokens) by name. Binds the token's id, never its value: the caller looks the value up
    on the server only when it sends the request. The list reloads on focus, so a token added in another tab shows up.
    The store is optional (GetService), so hosts and tests without one still render: the list is just empty. *@
-<select id="@Id" class="form-select" data-testid="@TestId" aria-describedby="@DescribedBy" disabled="@Disabled"
+<select id="@Id" class="c-input" data-testid="@TestId" aria-describedby="@DescribedBy" disabled="@Disabled"
         value="@(Value ?? "")" @onchange="OnChangeAsync" @onfocus="LoadAsync">
     <option value="">No token</option>
     @foreach (var token in _tokens)
@@ -11,9 +11,8 @@
         <option value="@token.Id">@token.Name@(token.Hint.Length > 0 ? $" (…{token.Hint})" : "")</option>
     }
 </select>
-<a class="token-picker-manage" href="access/tokens" target="_blank" rel="noopener" data-testid="@($"{TestId}-manage")">
-    @(_tokens.Count == 0 ? "Add a token" : "Manage tokens") <span class="visually-hidden">(opens in a new tab)</span>
-</a>
+@* Same tab (changes.md 7.19): Tokens is one click away and Back returns here; the list reloads on focus. *@
+<a class="c-hint" href="access/tokens" data-testid="@($"{TestId}-manage")">@(_tokens.Count == 0 ? "Add a token" : "Manage tokens")</a>
 
 @code {
     /// <summary>The selected token's id; null or empty for none.</summary>

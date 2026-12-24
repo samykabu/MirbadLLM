@@ -271,18 +271,31 @@ public static class LlamaCppEditing
     public static IReadOnlyList<string> CacheTypes { get; } = ["f16", "bf16", "f32", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl"];
 
     /// <summary>
-    /// The node's llama.cpp runtime from its capabilities: the native process one when it reports it (Windows), else a
-    /// container one; null when the node runs no llama.cpp (the runtime option is then not offered).
+    /// The node's available llama.cpp runtime from its capabilities: the native process one when it reports it (Windows),
+    /// else a container one; null when the node runs no llama.cpp, or reports it as not available (the runtime option is
+    /// then not offered).
     /// </summary>
-    public static RuntimeCapability? Runtime(NodeCapabilities? capabilities)
+    public static RuntimeCapability? Runtime(NodeCapabilities? capabilities) => Pick(capabilities, onlyAvailable: true);
+
+    /// <summary>
+    /// The node's llama.cpp runtime as main's lookup reads it, available or not: the native process one when it reports it,
+    /// else a container one; null when the node runs no llama.cpp. The MCP tools use this one, so their behaviour stays.
+    /// </summary>
+    public static RuntimeCapability? ReportedRuntime(NodeCapabilities? capabilities) => Pick(capabilities, onlyAvailable: false);
+
+    private static RuntimeCapability? Pick(NodeCapabilities? capabilities, bool onlyAvailable)
     {
-        var all = (capabilities?.Runtimes ?? []).Where(r => r.Kind == RuntimeKind.LlamaCpp).ToList();
+        var all = (capabilities?.Runtimes ?? []).Where(r => r.Kind == RuntimeKind.LlamaCpp && (r.Available || !onlyAvailable)).ToList();
         return all.FirstOrDefault(r => r.Delivery == LaunchDelivery.Process) ?? all.FirstOrDefault();
     }
 
     /// <summary>The llama.cpp runtime of an editor node (<see cref="Runtime(NodeCapabilities?)"/>).</summary>
     public static RuntimeCapability? Runtime(PlacementNode? node) =>
         node is null ? null : Runtime(node.Record.LastCapabilities ?? node.Live?.Capabilities);
+
+    /// <summary>The llama.cpp runtime of an editor node, available or not (<see cref="ReportedRuntime(NodeCapabilities?)"/>).</summary>
+    public static RuntimeCapability? ReportedRuntime(PlacementNode? node) =>
+        node is null ? null : ReportedRuntime(node.Record.LastCapabilities ?? node.Live?.Capabilities);
 
     /// <summary>"b11476 · CUDA 13.4 · node default", "b11400 · not verified".</summary>
     public static string VersionLabel(RuntimeVersion version)
@@ -401,16 +414,16 @@ public static class LlamaCppEditing
     /// </summary>
     public static IReadOnlyList<(string Flags, string Reason)> RefusedHint { get; } =
     [
-        ("-c, --ctx-size", "Context per request × Parallel slots"),
-        ("-np, --parallel", "Parallel slots"),
+        ("-c, --ctx-size", SettingNames.ContextPerRequest + " × " + SettingNames.ConcurrentRequests),
+        ("-np, --parallel", SettingNames.ConcurrentRequests),
         ("-ngl, --gpu-layers, --n-gpu-layers", "GPU layers"),
         ("-b, --batch-size · -ub, --ubatch-size", "Batch / Micro-batch"),
-        ("-ctk, --cache-type-k · -ctv, --cache-type-v", "K / V cache type"),
+        ("-ctk, --cache-type-k · -ctv, --cache-type-v", SettingNames.KvCacheType + " · keys / values"),
         ("-fa, --flash-attn", "Flash attention"),
-        ("--embedding, --embeddings, --pooling", "Embedding mode and Pooling"),
+        ("--embedding, --embeddings, --pooling", "Model kind and Pooling"),
         ("-ts, --tensor-split, -mg, --main-gpu", "Per-GPU budgets (the tensor split) and the GPUs under Placement"),
         ("--host, --port, --api-key, --alias, -m, --model, --fit, --log-file, --device", "set by MirbadLLM for every model"),
-        ("-md, --model-draft, --spec-draft-model", "Draft model"),
+        ("-md, --model-draft, --spec-draft-model", SettingNames.SpeculativeDecoding),
         ("--ui, --no-ui, --webui, --no-webui, --cache-ram, -cram", "fixed off by MirbadLLM (no web UI, no host-RAM prompt cache)"),
         ("-hf, --hf-token, --lora, --mmproj, --chat-template-file, …", "any flag that takes a path, a URL or a download source"),
     ];
@@ -552,23 +565,23 @@ public static class LlamaCppEditing
         var b = after.LlamaCpp ?? new LlamaCppSettings { ModelFile = "" };
         Add("GGUF file", Or(a.ModelFile, "none"), Or(b.ModelFile, "none"));
         Add("Projector", a.ProjectorFile ?? "none", b.ProjectorFile ?? "none");
-        Add("Draft model", a.DraftModelFile ?? "none", b.DraftModelFile ?? "none");
-        Add("Context per request", Tokens(a.ContextSize), Tokens(b.ContextSize));
-        Add("Parallel slots", a.Parallel.ToString(Culture), b.Parallel.ToString(Culture));
+        Add(SettingNames.SpeculativeDecoding, Draft(a.DraftModelFile), Draft(b.DraftModelFile));
+        Add(SettingNames.ContextPerRequest, Tokens(a.ContextSize), Tokens(b.ContextSize));
+        Add(SettingNames.ConcurrentRequests, a.Parallel.ToString(Culture), b.Parallel.ToString(Culture));
         Add("GPU layers", Layers(a.GpuLayers), Layers(b.GpuLayers));
         Add("Flash attention", Auto(a.FlashAttention), Auto(b.FlashAttention));
-        Add("K cache type", a.CacheTypeK ?? "default", b.CacheTypeK ?? "default");
-        Add("V cache type", a.CacheTypeV ?? "default", b.CacheTypeV ?? "default");
+        Add(SettingNames.KvCacheType + " · keys", a.CacheTypeK ?? "default", b.CacheTypeK ?? "default");
+        Add(SettingNames.KvCacheType + " · values", a.CacheTypeV ?? "default", b.CacheTypeV ?? "default");
         Add("Batch", Number(a.BatchSize), Number(b.BatchSize));
         Add("Micro-batch", Number(a.MicroBatchSize), Number(b.MicroBatchSize));
-        Add("Embedding mode", a.Embedding ? "on" : "off", b.Embedding ? "on" : "off");
+        Add("Model kind", a.Embedding ? "embedding" : "chat", b.Embedding ? "embedding" : "chat");
         Add("Pooling", a.Pooling ?? "from the GGUF", b.Pooling ?? "from the GGUF");
         Add("Chat template", a.ChatTemplate ?? "from the GGUF", b.ChatTemplate ?? "from the GGUF");
         Add("Reasoning", Auto(a.Reasoning), Auto(b.Reasoning));
         Add("Threads", a.Threads?.ToString(Culture) ?? "default", b.Threads?.ToString(Culture) ?? "default");
         Add("Per-GPU budgets", Budgets(a.GpuBudgetsGiB), Budgets(b.GpuBudgetsGiB));
         Add("llama.cpp version", a.ExecutableVersion ?? "node default", b.ExecutableVersion ?? "node default");
-        Add("llama.cpp extra args", Args(a.ExtraArgs), Args(b.ExtraArgs));
+        Add("Extra args", Args(a.ExtraArgs), Args(b.ExtraArgs));
         return changes;
     }
 
@@ -611,6 +624,8 @@ public static class LlamaCppEditing
 
     private static string Or(string? value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;
 
+    private static string Draft(string? file) => string.IsNullOrEmpty(file) ? "off" : "draft " + file;
+
     private static string Tokens(int value) => value.ToString("N0", Culture) + " tokens";
 
     private static string Layers(int value) => value >= 999 ? "all" : value.ToString(Culture);
@@ -633,7 +648,7 @@ public static class LlamaCppFieldHelp
         Why: "The settings below belong to the runtime. llama.cpp serves one GGUF file and runs as a native process on Windows " +
              "nodes; the option is shown only for a node whose capabilities list a llama.cpp runtime. The runtime is chosen " +
              "when the model is added.",
-        Example: "vLLM on the DGX; llama.cpp for Qwen3-Embedding-4B Q8_0 on the office PC's RTX 5060 Ti.");
+        Example: "vLLM for a safetensors checkpoint on a Linux node; llama.cpp for a GGUF file on a node that reports it.");
 
     public static readonly FieldHelpText GgufFile = new(
         What: "The GGUF file llama-server loads (the first part of a split model; llama.cpp finds the other parts itself).",
@@ -665,7 +680,7 @@ public static class LlamaCppFieldHelp
     public static readonly FieldHelpText FlashAttention = new(
         What: "llama-server's -fa: on, off or auto (llama.cpp decides per GPU).",
         Why: "Flash attention saves memory and time on recent GPUs; a quantized V cache needs it.",
-        Example: "Auto on an RTX 5060 Ti.");
+        Example: "Auto.");
 
     public static readonly FieldHelpText CacheType = new(
         What: "The K and V cache element types (-ctk / -ctv). Default f16.",
@@ -729,7 +744,7 @@ public static class LlamaCppFieldHelp
         What: "The memory budget of each ticked GPU, in GiB. They must add up to the memory budget.",
         Why: "llama.cpp splits the layers by --tensor-split = each budget ÷ their sum, so unequal cards can work together, and " +
              "admission checks each GPU against its own budget. Empty: the split follows each card's memory minus its reserve.",
-        Example: "6 + 9 GiB on an RTX 5070 12 GB and an RTX 5060 Ti 16 GB for a 15 GiB model.");
+        Example: "6 + 9 GiB on a 12 GB card and a 16 GB card for a 15 GiB model.");
 
     public static readonly FieldHelpText EmulateDimensions = new(
         What: "The router answers OpenAI's dimensions field for this embedding model (truncate, then L2-renormalise).",

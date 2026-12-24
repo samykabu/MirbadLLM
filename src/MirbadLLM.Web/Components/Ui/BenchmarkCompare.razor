@@ -3,59 +3,70 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @* Two benchmark runs side by side (A = the earlier one): the headline metrics, what changed in the settings,
    and the change in percent. "Better" is spelled out in words with an arrow, never colour alone, and it knows
-   which metrics are better lower (latencies). *@
-<div class="panel compare" data-testid="benchmark-compare">
-    <div class="compare-head">
-        <h3>Compare runs</h3>
-        <span class="muted">A = @UiFormat.RunTime(A.StartedAt) · B = @UiFormat.RunTime(B.StartedAt)</span>
-    </div>
-    @if (Changes.Count > 0)
+   which metrics are better lower (latencies).
+   What changed and whether the runs can be compared is a sentence above the table, and the verdict as a state word in its own column. *@
+<div class="c-stack" data-testid="benchmark-compare">
+    <p>
+        @if (Changes.Count > 0)
+        {
+            <b>Settings changed:</b> <span class="c-mono c-small" data-testid="compare-settings">@string.Join("; ", Changes.Select(c => c.ToString()))</span><text>. </text>
+        }
+        else
+        {
+            <span>Same settings in both runs. </span>
+        }
+        @if (HardwareLabel is null)
+        {
+            <span>Same hardware (@Where(B))@(Noisy ? "." : ", both runs Quiet.")</span>
+        }
+    </p>
+    @if (HardwareLabel is { } label)
     {
-        <p class="compare-settings" data-testid="compare-settings">
-            Settings changed: @string.Join("; ", Changes.Select(c => c.ToString()))
-        </p>
+        <Callout Tone="Tone.Busy" Icon="warning" Title="@($"The runs were measured on {label} ({Where(A)} against {Where(B)}): the numbers are not comparable.")" TestId="compare-hardware" />
     }
-    else
+    @if (Noisy)
     {
-        <p class="compare-settings muted">Same settings in both runs.</p>
+        <Callout Tone="Tone.Busy" Icon="warning" Title="At least one run is marked Noisy: small differences may be noise." TestId="compare-noisy" />
     }
-    @if (BenchmarkComparisons.Label(A.Provenance, B.Provenance, BootstrapNodeId) is { } label)
-    {
-        <p class="compare-noisy" data-testid="compare-hardware"><Icon Name="warning" /> The runs were measured on @label (@Where(A) vs @Where(B)); the numbers are not comparable.</p>
-    }
-    @if (A.Result?.Noise.Noisy == true || B.Result?.Noise.Noisy == true)
-    {
-        <p class="compare-noisy" data-testid="compare-noisy"><Icon Name="warning" /> At least one run is marked noisy; small differences may be noise.</p>
-    }
-    <div class="panel--scroll-x">
-        <table class="data-table data-table--stack" data-testid="compare-table">
-            <caption class="visually-hidden">Benchmark run A compared with run B</caption>
-            <thead>
+    <div class="c-tbl-wrap">
+    <table class="c-tbl c-tbl--nw" aria-label="Run A compared with run B" data-testid="compare-table">
+        <thead>
+            <tr>
+                <th>Metric</th>
+                <th class="c-r">A<small title="@UiFormat.RunTime(A.StartedAt)">@UiFormat.ShortDate(A.StartedAt)</small></th>
+                <th class="c-r">B<small title="@UiFormat.RunTime(B.StartedAt)">@UiFormat.ShortDate(B.StartedAt)</small></th>
+                <th class="c-r">Change<small>B against A</small></th>
+                <th>Verdict</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Rows)
+            {
+                var delta = Delta(row.A, row.B);
+                var verdict = VerdictOf(row);
                 <tr>
-                    <th scope="col">Metric</th>
-                    <th scope="col">A</th>
-                    <th scope="col">B</th>
-                    <th scope="col">Change</th>
+                    <td>@row.Label</td>
+                    <td class="c-r">@row.Format(row.A)</td>
+                    <td class="c-r">@row.Format(row.B)</td>
+                    <td class="c-r" data-testid="@($"compare-delta-{row.Key}")">@UiFormat.SignedPercent(delta)</td>
+                    <td>
+                        @switch (verdict)
+                        {
+                            case "better":
+                                <StateBadge Text="Better" Tone="Tone.Ready" />
+                                break;
+                            case "worse":
+                                <StateBadge Text="Worse" Tone="Tone.Failed" Icon="state-failed" />
+                                break;
+                            default:
+                                <StateBadge Text="@(verdict == "same" ? "Same" : "Not measured")" Tone="Tone.Idle" Icon="state-stopped" />
+                                break;
+                        }
+                    </td>
                 </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in Rows)
-                {
-                    var delta = Delta(row.A, row.B);
-                    var verdict = Verdict(delta, row.HigherIsBetter);
-                    <tr>
-                        <td class="col-primary">@row.Label</td>
-                        <td data-label="A" class="num">@row.Format(row.A)</td>
-                        <td data-label="B" class="num">@row.Format(row.B)</td>
-                        <td data-label="Change" class="num">
-                            <span class="delta delta--@verdict" data-testid="@($"compare-delta-{row.Key}")">
-                                @UiFormat.SignedPercent(delta)@(verdict switch { "better" => " better", "worse" => " worse", _ => "" })
-                            </span>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+            }
+        </tbody>
+    </table>
     </div>
 </div>
 
@@ -74,6 +85,10 @@
         BenchmarkComparisons.Of(run, BootstrapNodeId) is var p && p.Gpus.Count > 0
             ? $"{p.NodeId}, {string.Join(" + ", p.Gpus.Select(g => g.Name ?? g.Uuid))}"
             : p.NodeId;
+
+    private string? HardwareLabel => BenchmarkComparisons.Label(A.Provenance, B.Provenance, BootstrapNodeId);
+
+    private bool Noisy => A.Result?.Noise.Noisy == true || B.Result?.Noise.Noisy == true;
 
     private IReadOnlyList<SettingChange> Changes => SettingChanges.AllRestartNeeded(A.Settings, B.Settings);
 
@@ -111,29 +126,29 @@
 
             // Classic (v1) levels are all 256 tokens and keep their keys; longer outputs (v2) say so.
             string key = tokens == 256 ? $"n{ns}" : string.Create(CultureInfo.InvariantCulture, $"t{tokens}-n{ns}");
-            string label = tokens == 256 ? $"N = {ns}" : string.Create(CultureInfo.InvariantCulture, $"{tokens:N0} tokens, N = {ns}");
+            string label = string.Create(CultureInfo.InvariantCulture, $"{tokens:N0} tok · N = {ns}");
             if (n == 1)
             {
-                rows.Add(new($"{key}-per-request", $"{label} per-request", a?.Level(n, tokens)?.PerRequestTokS, b?.Level(n, tokens)?.PerRequestTokS, true, TokS));
+                rows.Add(new($"{key}-per-request", $"{label}, per stream", a?.Level(n, tokens)?.PerRequestTokS, b?.Level(n, tokens)?.PerRequestTokS, true, TokS));
             }
 
-            rows.Add(new($"{key}-aggregate", $"{label} aggregate", a?.Level(n, tokens)?.AggregateTokS, b?.Level(n, tokens)?.AggregateTokS, true, TokS));
+            rows.Add(new($"{key}-aggregate", $"{label}, total", a?.Level(n, tokens)?.AggregateTokS, b?.Level(n, tokens)?.AggregateTokS, true, TokS));
         }
 
         foreach (int t in (a?.LongPrompts ?? []).Select(l => l.TargetTokens).Union((b?.LongPrompts ?? []).Select(l => l.TargetTokens)).Order())
         {
-            rows.Add(new(string.Create(CultureInfo.InvariantCulture, $"long-{t}"), string.Create(CultureInfo.InvariantCulture, $"Cold {t / 1024}K prompt TTFT"),
+            rows.Add(new(string.Create(CultureInfo.InvariantCulture, $"long-{t}"), string.Create(CultureInfo.InvariantCulture, $"Cold {t / 1024}K prompt, first token"),
                 a?.LongPrompts?.FirstOrDefault(l => l.TargetTokens == t)?.TtftMedian, b?.LongPrompts?.FirstOrDefault(l => l.TargetTokens == t)?.TtftMedian, false, UiFormat.Seconds));
         }
 
         if (a?.SharedPrefix is not null || b?.SharedPrefix is not null)
         {
-            rows.Add(new("shared-prefix", "Shared-prefix TTFT", a?.SharedPrefix?.TtftMedian, b?.SharedPrefix?.TtftMedian, false, UiFormat.Seconds));
+            rows.Add(new("shared-prefix", "Shared prefix, first token", a?.SharedPrefix?.TtftMedian, b?.SharedPrefix?.TtftMedian, false, UiFormat.Seconds));
         }
 
         if (a?.Mixed is not null || b?.Mixed is not null)
         {
-            rows.Add(new("mixed-short-ttft", "Short TTFT p95 under a long request", a?.Mixed?.ShortTtftP95, b?.Mixed?.ShortTtftP95, false, UiFormat.Seconds));
+            rows.Add(new("mixed-short-ttft", "Short first token p95 under a long request", a?.Mixed?.ShortTtftP95, b?.Mixed?.ShortTtftP95, false, UiFormat.Seconds));
         }
 
         if (a?.Tools is not null || b?.Tools is not null)
@@ -142,13 +157,30 @@
                 v => UiFormat.HasValue(v) ? $"{UiFormat.Whole(v)} %" : UiFormat.Missing));
         }
 
-        rows.Add(new("n1-ttft-p50", "TTFT p50 at N = 1", a?.Level(1)?.TtftP50, b?.Level(1)?.TtftP50, false, UiFormat.LatencyText));
-        rows.Add(new("n16-ttft-p95", "TTFT p95 at N = 16", a?.Level(16)?.TtftP95, b?.Level(16)?.TtftP95, false, UiFormat.LatencyText));
+        rows.Add(new("n1-ttft-p50", "First token p50 at N = 1", a?.Level(1)?.TtftP50, b?.Level(1)?.TtftP50, false, UiFormat.LatencyText));
+        rows.Add(new("n16-ttft-p95", "First token p95 at N = 16", a?.Level(16)?.TtftP95, b?.Level(16)?.TtftP95, false, UiFormat.LatencyText));
         rows.Add(new("prefill-cold", "Long prompt, cold", a?.Prefill?.ColdSeconds, b?.Prefill?.ColdSeconds, false, UiFormat.Seconds));
         rows.Add(new("prefill-cached", "Long prompt, cached", a?.Prefill?.CachedSeconds, b?.Prefill?.CachedSeconds, false, UiFormat.Seconds));
         rows.Add(new("qa", "Objective answers", a?.Guardrails.QaCorrect, b?.Guardrails.QaCorrect, true,
             v => UiFormat.HasValue(v) ? $"{UiFormat.Whole(v)} / {a?.Guardrails.QaTotal ?? b?.Guardrails.QaTotal}" : UiFormat.Missing));
         return rows;
+    }
+
+    /// <summary>
+    /// The verdict of a row, also when the change has no percentage (A is zero): equal values are "same", a move from
+    /// zero is better or worse by its direction, and a missing value is "unmeasured".
+    /// </summary>
+    public static string VerdictOf(CompareRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (Delta(row.A, row.B) is { } delta)
+        {
+            return Verdict(delta, row.HigherIsBetter);
+        }
+
+        return !UiFormat.HasValue(row.A) || !UiFormat.HasValue(row.B) ? "unmeasured"
+            : Math.Abs(row.A!.Value - row.B!.Value) < 1e-9 ? "same"
+            : (row.B > row.A) == row.HigherIsBetter ? "better" : "worse";
     }
 
     /// <summary>(B − A) ÷ A in percent; null when either is missing or A is zero.</summary>

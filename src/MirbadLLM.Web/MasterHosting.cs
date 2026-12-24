@@ -155,10 +155,10 @@ public static partial class MasterHosting
     }
 
     /// <summary>
-    /// The restricted host's request gate (recovery mode): the login, the Backup page (its Restore tab), <c>/healthz</c>,
+    /// The restricted host's request gate (recovery mode): the login, Restore and Backups (<c>/restore</c>, <c>/backup</c>), <c>/healthz</c>,
     /// <c>/v1</c> (503 "restoring" from the router's global window), Blazor's framework paths and static files pass; any
     /// other <c>/api</c>, <c>/metrics</c> or <c>/agent/bundles</c> request answers 503 <c>recovery_mode</c>, and any other
-    /// page redirects to the Backup page.
+    /// page redirects to Restore.
     /// </summary>
     public static void UseRecoveryHostGate(WebApplication app)
     {
@@ -182,13 +182,13 @@ public static partial class MasterHosting
                 {
                     title = "Recovery mode",
                     status = context.Response.StatusCode,
-                    detail = "MirbadLLM runs in recovery mode: only the Restore tab is served until a fleet backup is installed.",
+                    detail = "MirbadLLM runs in recovery mode: only Restore is served until a fleet backup is installed.",
                     code = ErrorCodes.RecoveryMode,
                 }).ConfigureAwait(false);
                 return;
             }
 
-            context.Response.Redirect("/backup");
+            context.Response.Redirect("/restore");
         });
     }
 
@@ -217,7 +217,7 @@ public static partial class MasterHosting
     }
 
     private static readonly string[] RecoveryPaths =
-        ["/backup", "/login", "/logout", "/healthz", "/v1", "/not-found", "/Error", "/_framework", "/_blazor", "/_content"];
+        ["/restore", "/backup", "/login", "/logout", "/healthz", "/v1", "/not-found", "/Error", "/_framework", "/_blazor", "/_content"];
 
     /// <summary>Never static assets: the API, the metrics, the agent bundles and the pages whose last segment is an id (<c>/models/{id}</c>, <c>/nodes/{id}</c>).</summary>
     private static readonly string[] GatedPrefixes = ["/api", "/metrics", "/models", "/nodes", "/agent"];

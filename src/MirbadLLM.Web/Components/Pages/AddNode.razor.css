@@ -1,0 +1,30 @@
+/* Operate > Add node (option C's "add-node"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* Carries the page's scope without becoming a box of the page's flex column. */
+.c-an {
+    display: contents;
+}
+
+/* A step that is not reached yet, or is over: what will appear in it, centred in the card. */
+.c-an-wait {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 24px 16px;
+}
+
+.c-an-wait p {
+    max-width: 48ch;
+    margin: 0;
+}
+
+/* A long join command (one with the agent download) scrolls inside its box, so the three steps stay one window; Copy
+   copies all of it. */
+.c-an ::deep pre.join-cmd {
+    max-height: 10.5em;
+    overflow-y: auto;
+}

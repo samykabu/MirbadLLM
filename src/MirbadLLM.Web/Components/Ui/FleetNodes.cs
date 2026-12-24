@@ -20,6 +20,18 @@ public static class FleetNodes
     public static async Task<Reading> ReadAsync(
         INodeStatusCache? cache, INodeRegistry? registry, IReadOnlyList<ModelDefinition> definitions, CancellationToken ct)
     {
+        var reading = await ReadWithPendingAsync(cache, registry, definitions, ct);
+        reading.Rows.RemoveAll(n => n.State == NodeState.PendingApproval);
+        return reading;
+    }
+
+    /// <summary>
+    /// <see cref="ReadAsync"/> plus the nodes still pending approval (they hold no models; <see cref="FleetStatus"/> lists
+    /// them as needing the operator): every non-revoked node, by name then id.
+    /// </summary>
+    public static async Task<Reading> ReadWithPendingAsync(
+        INodeStatusCache? cache, INodeRegistry? registry, IReadOnlyList<ModelDefinition> definitions, CancellationToken ct)
+    {
         if (cache is null && registry is null)
         {
             return new Reading([], new Dictionary<string, NodeRecord>(StringComparer.Ordinal), null);
@@ -45,7 +57,7 @@ public static class FleetNodes
             .Concat(live.Keys)
             .Distinct(StringComparer.Ordinal)
             .Select(id => Nodes.Merge(byId.GetValueOrDefault(id), live.GetValueOrDefault(id), definitions))
-            .Where(n => n.State is not (NodeState.Revoked or NodeState.PendingApproval))
+            .Where(n => n.State != NodeState.Revoked)
             .OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(n => n.Id, StringComparer.Ordinal)
             .ToList();
@@ -78,8 +90,7 @@ public static class FleetNodes
             Draining = node.Draining,
             Reasons = node.Reasons,
             LastContact = node.LastContact,
-            ModelCount = models.Count,
-            ReadyCount = models.Count(m => m.State == ModelState.Ready),
+            Counts = ModelCounts.Of(models.Select(m => (ModelState?)m.State)),
             MemoryModel = model,
             TotalGiB = memory?.HostTotalGiB,
             AvailableGiB = memory?.HostAvailableGiB,
@@ -139,7 +150,8 @@ public static class FleetNodes
 
     /// <summary>
     /// The GPUs a model's placement names, by their index on its node ("GPU 0", "GPUs 0, 1"); null when the placement
-    /// names none (a unified node, or any GPU of a discrete one). A GPU the node no longer reports keeps its UUID's head.
+    /// names none (a unified node, or any GPU of a discrete one). A GPU the node no longer reports reads "missing": its
+    /// UUID did not fit a table cell at 1366 px, and the node page names the replaced GPU in its reason.
     /// </summary>
     public static string? GpuText(ModelDefinition model, Nodes.NodeRow? node)
     {
@@ -153,7 +165,7 @@ public static class FleetNodes
             .ToDictionary(g => g.Key, g => g.First().Index, StringComparer.Ordinal);
         var parts = uuids.Select(u => indexes.TryGetValue(u, out int i)
             ? i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : (u.Length > 12 ? u[..12] + "…" : u)).ToList();
+            : "missing").ToList();
         return $"{(parts.Count == 1 ? "GPU" : "GPUs")} {string.Join(", ", parts)}";
     }
 }

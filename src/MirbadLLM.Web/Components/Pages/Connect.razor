@@ -4,275 +4,267 @@
 @inject IModelEndpointResolver EndpointResolver
 @inject IOptions<MirbadLLMOptions> Options
 @inject IServiceProvider ServiceProvider
-@inject IJSRuntime JS
 @inject NavigationManager Nav
 
 <PageTitle>Connect · Access · MirbadLLM</PageTitle>
 
-<AccessHeader Current="AccessPage.Connect" KeyCount="_activeKeyCount" />
+@* Access › Connect (option C, screen "access"; changes.md 7.25-7.30, AC-06, AC-07, AC-08, D-04): where a client points,
+   which served names it can send, and what to paste into it. The endpoint and one models table on the left, the client
+   settings on the right; a long VS Code entry scrolls inside its card. An embedding model or a reranker is called at
+   its own path (PoolingDetection), so the chat clients say they need a chat model and the VS Code entry leaves it out.
+   Nothing here acts: Copy writes to the clipboard only. *@
+<CPage TestId="connect-page">
+<div class="c-cn">
+    <PageHeader Title="Connect">
+        <Stamp>one OpenAI-compatible endpoint for every model</Stamp>
+    </PageHeader>
 
-<div class="access-layout"><div>
-
-<section class="panel panel-body connect-endpoints" aria-labelledby="endpoint-title">
-    <h2 id="endpoint-title" class="panel-label">Endpoint</h2>
-    <dl class="kv kv--wide">
-        <dt>Base URL</dt>
-        <dd class="copy-row" data-tour="access-base-url">
-            <code data-testid="base-url">@foreach (var part in WordBreakParts(_baseUrl)) { @part.Text if (part.BreakAfter) { <wbr /> } }</code>
-            <button type="button" class="btn btn-sm btn-ghost" aria-label="Copy base URL" @onclick="() => CopyAsync(_baseUrl, CopyTarget.BaseUrl)">
-                <Icon Name="@(_copied == CopyTarget.BaseUrl ? "check" : "copy")" /> @(_copied == CopyTarget.BaseUrl ? "Copied" : "Copy")
-            </button>
-        </dd>
-        <dt>Prometheus metrics</dt>
-        <dd class="copy-row">
-            <code data-testid="metrics-url">@foreach (var part in WordBreakParts(_metricsUrl)) { @part.Text if (part.BreakAfter) { <wbr /> } }</code>
-            <button type="button" class="btn btn-sm btn-ghost" aria-label="Copy metrics URL" @onclick="() => CopyAsync(_metricsUrl, CopyTarget.MetricsUrl)">
-                <Icon Name="@(_copied == CopyTarget.MetricsUrl ? "check" : "copy")" /> @(_copied == CopyTarget.MetricsUrl ? "Copied" : "Copy")
-            </button>
-        </dd>
-        <dt>API key</dt>
-        <dd>
-            @if (_apiKeyConfigured)
-            {
-                <span data-testid="api-key-required">Required. Send <code>Authorization: Bearer &lt;key&gt;</code>. <a href="access/keys">Manage API keys</a></span>
-            }
-            else
-            {
-                <span>Not required yet: anyone who can reach this address can call it. <a href="access/keys">Create a key</a> to require one.</span>
-            }
-        </dd>
-    </dl>
-</section>
-
-<section class="section" aria-labelledby="served-title">
-    <div class="section-head">
-        <h2 id="served-title">Served models</h2>
-        <span class="section-note">Clients send the served name as <code>model</code></span>
-    </div>
-    @if (_ready.Count == 0)
-    {
-        <p class="muted connect-prose" data-testid="ready-models-empty">
-            No model is Ready yet, so clients have nothing to call. <a href="models">Start one on Models</a>; loading takes a few minutes.
-        </p>
-    }
-    else
-    {
-        <ul class="panel served-list" data-testid="ready-models">
-            @foreach (var model in _ready)
-            {
-                <li class="served-row" data-testid="@($"ready-model-{model.ModelId}")">
-                    <code class="served-name"><span class="served-swatch" style="@($"background:{_colors.GetValueOrDefault(model.ModelId)}")" aria-hidden="true"></span>@model.ServedName</code>
-                    <span class="served-where" data-testid="@($"ready-model-where-{model.ModelId}")">
-                        <Icon Name="server" /> <span>@model.NodeName</span>
-                        @if (model.RuntimeName is { } runtime)
-                        {
-                            <span class="served-runtime">@runtime</span>
-                        }
-                    </span>
-                    <span class="state state--ready served-state"><Icon Name="state-ready" /> Ready</span>
-                    <button type="button" class="btn btn-sm btn-ghost" aria-label="@($"Copy served name {model.ServedName}")" data-testid="@($"copy-served-{model.ModelId}")" @onclick="() => CopyAsync(model.ServedName, CopyTarget.ServedName)"><Icon Name="copy" /><span class="visually-hidden">Copy</span></button>
-                </li>
-            }
-        </ul>
-        @if (_ready.Any(m => m.Thinks))
-        {
-            <p class="field-hint connect-prose" data-testid="nothink-hint">
-                A model tagged Reasoning also answers as <code>@NoThinking.NameFor(_ready.First(m => m.Thinks).ServedName)</code>: the same model with
-                thinking switched off. Use it in clients that can't send <code>chat_template_kwargs</code>.
-            </p>
-        }
-    }
-    @if (_stable.Count > 0)
-    {
-        <div class="served-others">
-            <div class="section-head">
-                <h3>Stable names · @_stable.Count</h3>
-                <a href="models">Manage on Models <Icon Name="chevron-right" /></a>
-            </div>
-            <ul class="panel served-list" data-testid="stable-names">
-            @foreach (var model in _stable)
-            {
-                <li class="served-row" data-testid="@($"stable-name-{model.ServedName}")">
-                    <code class="served-name">@model.ServedName</code>
-                    <span class="served-where">@(model.IsReady ? $"now answered by {model.AnswersAs}" : model.StartsOnRequest ? $"a request starts {model.AnswersAs}" : $"nothing Ready behind it; first in line is {model.AnswersAs}")</span>
-                    <button type="button" class="btn btn-sm btn-ghost" aria-label="@($"Copy stable name {model.ServedName}")" data-testid="@($"copy-stable-{model.ServedName}")" @onclick="() => CopyAsync(model.ServedName, CopyTarget.ServedName)"><Icon Name="copy" /><span class="visually-hidden">Copy</span></button>
-                </li>
-            }
-            </ul>
-            <p class="field-hint connect-prose">
-                Set a client up with a stable name once. Which model answers it is chosen on Models and can change without touching the client.
-            </p>
-        </div>
-    }
-    @if (_onRequest.Count > 0)
-    {
-        <div class="served-others">
-            <div class="section-head">
-                <h3>Start when a request names them · @_onRequest.Count</h3>
-                <a href="models">Manage on Models <Icon Name="chevron-right" /></a>
-            </div>
-            <ul class="panel served-list" data-testid="on-request-models">
-            @foreach (var model in _onRequest)
-            {
-                <li class="served-row" data-testid="@($"on-request-model-{model.ModelId}")">
-                    <div class="served-identity">
-                        <a class="served-name" href="@($"models/{Uri.EscapeDataString(model.ModelId)}/overview")">@model.ServedName</a>
-                        <span class="served-where">@model.Where</span>
-                    </div>
-                    <StateBadge State="model.State" TestId="@($"on-request-state-{model.ModelId}")" />
-                </li>
-            }
-            </ul>
-        </div>
-    }
-    @if (_notReady.Count > 0)
-    {
-        <div class="served-others">
-            <div class="section-head">
-                <h3>Not callable right now · @_notReady.Count</h3>
-                <a href="models">Manage on Models <Icon Name="chevron-right" /></a>
-            </div>
-            <ul class="panel served-list" data-testid="not-ready-models">
-            @foreach (var model in _notReady)
-            {
-                <li class="served-row served-row--unavailable" data-testid="@($"not-ready-model-{model.ModelId}")">
-                    <div class="served-identity">
-                        <a class="served-name" href="@($"models/{Uri.EscapeDataString(model.ModelId)}/overview")">@model.ServedName</a>
-                        <span class="served-where">@model.Where</span>
-                    </div>
-                    <StateBadge State="model.State" TestId="@($"not-ready-state-{model.ModelId}")" />
-                </li>
-            }
-            </ul>
-        </div>
-    }
-</section>
-
-</div><div class="access-client">
-<section class="section" aria-labelledby="snippets-title">
-    <div class="section-head">
-        <h2 id="snippets-title">Client settings</h2>
-    </div>
-    <div class="snippet-model" data-testid="snippet-model">
-        @if (_callable.Count > 0)
-        {
-            <label class="field-label" for="snippet-model-select">Model in the snippets</label>
-            <select id="snippet-model-select" class="form-select" data-testid="snippet-model-select" aria-describedby="snippet-model-hint"
-                    value="@_snippetModel" @onchange="OnSnippetModelChanged">
-                @foreach (var model in _callable)
-                {
-                    <option value="@model.ServedName" selected="@(model.ServedName == _snippetModel)">@model.ServedName — @(model.AnswersAs is { } real ? $"stable name, now {real}" : model.Where)@(model.IsReady ? "" : " · starts on request")</option>
-                }
-            </select>
-            <span class="field-hint" id="snippet-model-hint">
-                Cline, Continue, Ollama and curl are filled in with <code>@ModelName</code>@(SnippetPlace is { } place ? $", served on {place.Where}" : "").
-                The VS Code entry lists every model in this list: the Ready ones and the ones that start when a request names them.
-            </span>
-        }
-        else
-        {
-            <p class="field-hint connect-prose" data-testid="snippet-model-placeholder">
-                No model is Ready or starts on request, so the snippets use the placeholder <code>&lt;served-name&gt;</code>. Replace it with a served name once a model can be called.
-            </p>
-        }
-    </div>
-    @* One tab per client (?client=vscode|cline|continue|ollama|curl), so the page stays one screen tall; a long snippet
-       scrolls inside its own code block instead of the page. *@
-    @if (_client != "vscode")
-    {
-        <ol class="snippet-steps"><li>@(_client == "curl" ? "Open a terminal on the client machine." : _client == "ollama" ? "Choose the Ollama provider in your client." : "Choose the OpenAI Compatible provider in your client.")</li><li>Copy the settings below and use the served name you selected.</li><li>@(_apiKeyConfigured ? "Use your API key from Access / API keys." : "No API key is required yet.")</li></ol>
-    }
-    <div class="connect-clients">
-    <Tabs Items="ClientTabs" SelectedId="@_client" SelectedIdChanged="id => _client = id" QueryKey="client"
-          AriaLabel="Client settings" TestId="client-tabs">
-        <ChildContent Context="client">
-            @switch (client)
-            {
-                case "cline":
-                    <div class="panel snippet">
-                        <div class="snippet-head">
-                            <h3>Cline / Roo Code <span class="muted">(OpenAI Compatible provider)</span></h3>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Copy Cline and Roo Code settings" @onclick="CopyClineAsync">
-                                <Icon Name="@(_copied == CopyTarget.Cline ? "check" : "copy")" /> @(_copied == CopyTarget.Cline ? "Copied" : "Copy")
-                            </button>
-                        </div>
-                        <pre tabindex="0" aria-label="Cline and Roo Code settings" data-testid="cline-snippet">@foreach (var part in WordBreakParts(ClineText())) { @part.Text if (part.BreakAfter) { <wbr /> } }</pre>
-                    </div>
-                    break;
-                case "continue":
-                    <div class="panel snippet">
-                        <div class="snippet-head">
-                            <h3>Continue <span class="muted">(config.yaml)</span></h3>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Copy Continue configuration" @onclick="CopyContinueAsync">
-                                <Icon Name="@(_copied == CopyTarget.Continue ? "check" : "copy")" /> @(_copied == CopyTarget.Continue ? "Copied" : "Copy")
-                            </button>
-                        </div>
-                        <pre tabindex="0" aria-label="Continue configuration" data-testid="continue-snippet">@foreach (var part in WordBreakParts(ContinueText())) { @part.Text if (part.BreakAfter) { <wbr /> } }</pre>
-                    </div>
-                    break;
-                case "ollama":
-                    <div class="panel snippet">
-                        <div class="snippet-head">
-                            <h3>Ollama <span class="muted">(clients that only speak the Ollama API)</span></h3>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Copy Ollama settings" @onclick="CopyOllamaAsync">
-                                <Icon Name="@(_copied == CopyTarget.Ollama ? "check" : "copy")" /> @(_copied == CopyTarget.Ollama ? "Copied" : "Copy")
-                            </button>
-                        </div>
-                        <pre tabindex="0" aria-label="Ollama settings" data-testid="ollama-snippet">@foreach (var part in WordBreakParts(OllamaText())) { @part.Text if (part.BreakAfter) { <wbr /> } }</pre>
-                        <p class="field-hint connect-prose" data-testid="ollama-hint">
-                            The address is this server without <code>/v1</code>, and the model names are the served names; <code>@(ModelName):latest</code> is accepted too.
+    <GridRow Fill="true">
+        <GridCol Span="5" Class="c-col">
+            <Card Title="Endpoint" TestId="connect-endpoint" Footer="@CopyFooter(_endpointCopy, "endpoint-copy-result")">
+                <State>
+                    @if (_apiKeyConfigured)
+                    {
+                        <StateBadge Text="Key required" Tone="Tone.Ready" Icon="lock" Badge="true" TestId="endpoint-key-state" />
+                    }
+                    else
+                    {
+                        <StateBadge Text="Open: no key required" Tone="Tone.Busy" Icon="warning" Badge="true" TestId="endpoint-key-state" />
+                    }
+                </State>
+                <Actions>
+                    <a class="c-btn c-btn--sm" href="access/keys" data-testid="endpoint-keys"><Icon Name="key" />@(_apiKeyConfigured ? "API keys" : "Create a key")</a>
+                </Actions>
+                <ChildContent>
+                    <dl class="c-kv">
+                        <dt>Base URL</dt>
+                        <dd class="c-cn-url" data-tour="access-base-url">
+                            <code data-testid="base-url">@Breakable(_baseUrl)</code>
+                            <span class="c-row"><CopyButton Text="@_baseUrl" AriaLabel="Copy base URL" What="the address" OutcomeChanged="o => _endpointCopy = o" TestId="copy-base-url" /></span>
+                        </dd>
+                        <dt>Metrics</dt>
+                        <dd class="c-cn-url">
+                            <code data-testid="metrics-url">@Breakable(_metricsUrl)</code>
+                            <span class="c-row"><CopyButton Text="@_metricsUrl" AriaLabel="Copy metrics URL" What="the address" OutcomeChanged="o => _endpointCopy = o" TestId="copy-metrics-url" /></span>
+                        </dd>
+                        <dt>API key</dt>
+                        <dd>
                             @if (_apiKeyConfigured)
                             {
-                                <span data-testid="ollama-key-required">A client that cannot send the <code>Authorization</code> header is refused while a key is required. The <code>ollama</code> command line is one of them.</span>
+                                <span data-testid="api-key-required">Required. Send <code>Authorization: Bearer &lt;key&gt;</code>.</span>
                             }
                             else
                             {
-                                <span data-testid="ollama-key-open">No key is required yet, so clients that cannot send one work, the <code>ollama</code> command line among them. They are refused once a key is required.</span>
+                                <span data-testid="api-key-open">Not required yet: anyone who can reach this address can call it.</span>
                             }
-                            Models are not pulled, created or deleted through these routes; manage them on <a href="models">Models</a>.
-                        </p>
-                    </div>
-                    break;
-                case "curl":
-                    <div class="panel snippet">
-                        <div class="snippet-head">
-                            <h3>curl</h3>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Copy curl command" @onclick="CopyCurlAsync">
-                                <Icon Name="@(_copied == CopyTarget.Curl ? "check" : "copy")" /> @(_copied == CopyTarget.Curl ? "Copied" : "Copy")
-                            </button>
-                        </div>
-                        <pre tabindex="0" aria-label="curl command" data-testid="curl-snippet">@foreach (var part in WordBreakParts(CurlText())) { @part.Text if (part.BreakAfter) { <wbr /> } }</pre>
-                    </div>
-                    break;
-                default:
-                    <div class="panel snippet">
-                        <div class="snippet-head">
-                            <h3>VS Code <span class="muted">(GitHub Copilot Chat, Custom Endpoint)</span></h3>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Copy VS Code models configuration" @onclick="CopyVsCodeAsync">
-                                <Icon Name="@(_copied == CopyTarget.VsCode ? "check" : "copy")" /> @(_copied == CopyTarget.VsCode ? "Copied" : "Copy")
-                            </button>
-                        </div>
-                        <ol class="snippet-steps connect-prose">
-                            <li>In VS Code, run <strong>Chat: Manage Language Models</strong>, choose <strong>Add Models</strong>, then <strong>Custom Endpoint</strong>.</li>
-                            <li>VS Code opens <code>chatLanguageModels.json</code>. Replace its new entry with the one below and save. It lists every Ready model and every model that starts on request, each named with the node and runtime that serve it.</li>
+                        </dd>
+                    </dl>
+                </ChildContent>
+            </Card>
+
+            <Card Title="Models" Label="Models clients can call" Note="@ModelsNote" Table="true" Scroll="true" Class="c-cn-models" TestId="connect-models"
+                  Footer="@CopyFooter(_modelsCopy, "models-copy-result")">
+                <Actions>
+                    <a class="c-btn c-btn--sm" href="models">Manage on Models</a>
+                </Actions>
+                <ChildContent>
+                    @if (_ready.Count == 0 && _onRequest.Count > 0)
+                    {
+                        <Callout Tone="Tone.Busy" Title="@NoneReadyTitle" TestId="ready-models-none-ready">
+                            A client can call @string.Join(", ", _onRequest.Select(p => p.ServedName)) now; the first answer waits for the model to load, a few minutes.
+                            @(_notReady.Count > 0 ? "The others cannot be called until they are started." : "")
+                        </Callout>
+                    }
+                    else if (_ready.Count == 0)
+                    {
+                        <Callout Tone="Tone.Failed" Title="Clients have nothing to call: no model is Ready and none starts on request" TestId="ready-models-empty">
+                            <ChildContent>Start a model on Models; loading takes a few minutes. The settings on the right use the placeholder <code>&lt;served-name&gt;</code> until then.</ChildContent>
+                            <Actions><ActionButton Small="true" Href="models" TestId="ready-models-start">Start one on Models</ActionButton></Actions>
+                        </Callout>
+                    }
+                    <table class="c-tbl c-cn-tbl" data-testid="served-models">
+                        <caption class="c-sr">Served models, in three groups: Ready, start when a request names them, not callable right now</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Served name <small>sent as model · called at</small></th>
+                                <th scope="col" class="c-p2">Where</th>
+                                <th scope="col">State</th>
+                                <th scope="col"><span class="c-sr">Copy</span></th>
+                            </tr>
+                        </thead>
+                        <tbody data-testid="ready-models">
+                            <tr class="c-group"><td colspan="4">Ready · @_ready.Count</td></tr>
+                            @foreach (var model in _ready)
+                            {
+                                @Row(model, "ready-model")
+                            }
+                        </tbody>
+                        <tbody data-testid="on-request-models">
+                            <tr class="c-group"><td colspan="4">Start when a request names them · @_onRequest.Count</td></tr>
+                            @foreach (var model in _onRequest)
+                            {
+                                @Row(model, "on-request-model")
+                            }
+                        </tbody>
+                        <tbody data-testid="not-ready-models">
+                            <tr class="c-group"><td colspan="4">Not callable right now · @_notReady.Count</td></tr>
+                            @foreach (var model in _notReady)
+                            {
+                                @Row(model, "not-ready-model")
+                            }
+                        </tbody>
+                        @if (_stable.Count > 0)
+                        {
+                            <tbody data-testid="stable-names">
+                                <tr class="c-group"><td colspan="4">Stable names · @_stable.Count</td></tr>
+                                @foreach (var model in _stable)
+                                {
+                                    <tr data-testid="@($"stable-name-{model.ServedName}")">
+                                        <td>
+                                            <a class="c-name c-mono" href="models?view=names">@model.ServedName</a>
+                                            <span class="c-sub">@(model.IsReady ? $"now answered by {model.AnswersAs}" : model.StartsOnRequest ? $"a request starts {model.AnswersAs}" : $"nothing Ready behind it; first in line is {model.AnswersAs}")</span>
+                                        </td>
+                                        <td class="c-p2 c-small"><a href="@ObjectLinks.Node(model.NodeId)">@model.NodeName</a>@(model.RuntimeName is { } runtime ? $" · {runtime}" : "")</td>
+                                        <td><StateBadge State="model.State" /></td>
+                                        <td class="c-act"><CopyButton Text="@model.ServedName" AriaLabel="@($"Copy stable name {model.ServedName}")" What="the name" OutcomeChanged="o => _modelsCopy = o" TestId="@($"copy-stable-{model.ServedName}")" /></td>
+                                    </tr>
+                                }
+                                <tr><td colspan="4" class="c-small c-muted">Set a client up with a stable name once. Which model answers it is chosen on Models and can change without touching the client.</td></tr>
+                            </tbody>
+                        }
+                    </table>
+                </ChildContent>
+            </Card>
+        </GridCol>
+
+        <Card Span="7" Title="Client settings" Note="what to paste into a client" Scroll="true" BodyClass="c-cn-pick" TestId="connect-clients">
+            <div class="c-field" data-testid="snippet-model">
+                @if (_callable.Count > 0)
+                {
+                    <label for="snippet-model-select">Model in the snippets</label>
+                    <select id="snippet-model-select" class="c-input" data-testid="snippet-model-select" aria-describedby="snippet-model-hint"
+                            value="@_snippetModel" @onchange="OnSnippetModelChanged">
+                        @foreach (var model in _callable)
+                        {
+                            <option value="@model.ServedName" selected="@(model.ServedName == _snippetModel)">@OptionText(model)</option>
+                        }
+                    </select>
+                    <span class="c-hint" id="snippet-model-hint">
+                        Cline, Continue, Ollama and curl are filled in with <code>@ModelName</code>@(SnippetPlace is { } place ? $", served on {place.Where}" : "").
+                        The VS Code entry lists every chat model that is Ready or starts on request.
+                        @if (_callable.FirstOrDefault(m => m.Thinks) is { } thinker)
+                        {
+                            <span data-testid="nothink-hint">A model tagged Reasoning also answers as <code class="c-nowrap">@NoThinking.NameFor(thinker.ServedName)</code>: the same model with thinking switched off, for clients that can't send <code>chat_template_kwargs</code>.</span>
+                        }
+                    </span>
+                }
+                else
+                {
+                    <span class="c-lbl">Model in the snippets</span>
+                    <span class="c-hint" data-testid="snippet-model-placeholder">No model is Ready or starts on request, so the snippets use the placeholder <code>&lt;served-name&gt;</code>. Replace it with a served name once a model can be called.</span>
+                }
+            </div>
+            @* One tab per client (?client=vscode|cline|continue|ollama|curl); a long snippet scrolls with the card body. *@
+            <Tabs Items="ClientTabs" SelectedId="@_client" SelectedIdChanged="id => _client = id" QueryKey="client"
+                  AriaLabel="Client settings" TestId="client-tabs">
+                <ChildContent Context="client">
+                    @if (client == "vscode")
+                    {
+                        <ol class="c-cn-steps c-small">
+                            <li>In VS Code, run <b>Chat: Manage Language Models</b>, choose <b>Add Models</b>, then <b>Custom Endpoint</b>.</li>
+                            <li>VS Code opens <code>chatLanguageModels.json</code>. Replace its new entry with the one below and save. It lists every chat model that is Ready or starts on request, each named with the node and runtime that serve it.</li>
                             @if (_apiKeyConfigured)
                             {
                                 <li>When VS Code asks for <code>mirbadApiKey</code>, paste a key with the Inference scope from <a href="access/keys">API keys</a>. The file keeps only the reference, not the key.</li>
                             }
                             <li>Pick a model in the chat model picker. If none appears, restart VS Code.</li>
                         </ol>
-                        <pre tabindex="0" aria-label="VS Code models configuration" data-testid="vscode-snippet">@foreach (var part in WordBreakParts(VsCodeText())) { @part.Text if (part.BreakAfter) { <wbr /> } }</pre>
-                        <p class="field-hint connect-prose">Token limits come from each model's context length: output is capped at 16,384 tokens (or a quarter of a short context) and input gets the rest, so the two always fit. Lower <code>maxInputTokens</code> to keep chats shorter. <code>vision</code> follows the model's Vision tag, and a "no thinking" entry is the same model with thinking switched off.</p>
-                    </div>
-                    break;
-            }
-        </ChildContent>
-    </Tabs>
-    </div>
-    <p class="visually-hidden" role="status">@(_copied is null ? "" : "Copied to the clipboard")</p>
-</section>
-
-</div></div>
+                        @Snippet("GitHub Copilot Chat, Custom Endpoint", "VS Code models configuration", "vscode-snippet", VsCodeText())
+                        <p class="c-hint" data-testid="vscode-limits">
+                            Token limits come from each model's context length: output is capped at 16,384 tokens (or a quarter of a short context) and input gets the rest, so the two always fit. Lower <code>maxInputTokens</code> to keep chats shorter. <code>vision</code> follows the model's Vision tag, and a "no thinking" entry is the same model with thinking switched off.
+                            @if (LeftOut.Count > 0)
+                            {
+                                <span data-testid="vscode-left-out">@LeftOutText</span>
+                            }
+                        </p>
+                    }
+                    else
+                    {
+                        <ol class="c-cn-steps c-small">
+                            <li>@(client == "curl" ? "Open a terminal on the client machine." : client == "ollama" ? "Choose the Ollama provider in your client." : "Choose the OpenAI Compatible provider in your client.")</li>
+                            <li>Copy the @(client == "curl" ? "command" : "settings") below and use the served name you selected.</li>
+                            <li>
+                                @if (_apiKeyConfigured)
+                                {
+                                    <span>Use your API key from <a href="access/keys">API keys</a>.</span>
+                                }
+                                else
+                                {
+                                    <span>No API key is required yet.</span>
+                                }
+                            </li>
+                        </ol>
+                        @switch (client)
+                        {
+                            case "cline":
+                                @if (SnippetPooling != PoolingMode.None)
+                                {
+                                    @ChatOnly("Cline")
+                                }
+                                else
+                                {
+                                    @Snippet("OpenAI Compatible provider", "Cline and Roo Code settings", "cline-snippet", ClineText())
+                                }
+                                break;
+                            case "continue":
+                                @if (SnippetPooling != PoolingMode.None)
+                                {
+                                    @ChatOnly("Continue")
+                                }
+                                else
+                                {
+                                    @Snippet("config.yaml", "Continue configuration", "continue-snippet", ContinueText())
+                                }
+                                break;
+                            case "ollama":
+                                @if (SnippetPooling == PoolingMode.Embedding)
+                                {
+                                    <Callout Tone="Tone.Idle" Title="@($"{ModelName} is an embedding model: an Ollama chat client needs a chat model")" TestId="ollama-embedding">
+                                        An Ollama client can send it to <code>/api/embed</code> with these settings. For chat, choose a chat model above.
+                                    </Callout>
+                                }
+                                @if (SnippetPooling == PoolingMode.Reranker)
+                                {
+                                    @ChatOnly("an Ollama client")
+                                }
+                                else
+                                {
+                                    @Snippet("Clients that only speak the Ollama API", "Ollama settings", "ollama-snippet", OllamaText())
+                                }
+                                <p class="c-hint" data-testid="ollama-hint">
+                                    The address is this server without <code>/v1</code>, and the model names are the served names; <code>@(ModelName):latest</code> is accepted too.
+                                    @if (_apiKeyConfigured)
+                                    {
+                                        <span data-testid="ollama-key-required">A client that cannot send the <code>Authorization</code> header is refused while a key is required. The <code>ollama</code> command line is one of them.</span>
+                                    }
+                                    else
+                                    {
+                                        <span data-testid="ollama-key-open">No key is required yet, so clients that cannot send one work, the <code>ollama</code> command line among them. They are refused once a key is required.</span>
+                                    }
+                                    Models are not pulled, created or deleted through these routes; manage them on <a href="models">Models</a>.
+                                </p>
+                                break;
+                            default:
+                                @Snippet(CurlTitle, CurlLabel, "curl-snippet", CurlText())
+                                break;
+                        }
+                    }
+                </ChildContent>
+            </Tabs>
+        </Card>
+    </GridRow>
+</div>
+</CPage>
 
 @code {
     [CascadingParameter]
@@ -282,17 +274,16 @@
     private string _ollamaUrl = "";
     private string _metricsUrl = "/metrics";
     private bool _apiKeyConfigured;
-    private int? _activeKeyCount;
-    private IReadOnlyDictionary<string, string> _colors = new Dictionary<string, string>();
     private List<ModelPlace> _ready = [];
     private List<ModelPlace> _notReady = [];
     private List<ModelPlace> _onRequest = [];
     private List<ModelPlace> _stable = [];
+    private Outcome? _endpointCopy;
+    private Outcome? _modelsCopy;
 
     /// <summary>What a client can name: the Ready models, then the stopped ones a request starts. The client settings offer these.</summary>
     private List<ModelPlace> _callable = [];
     private string? _snippetModel;
-    private IJSObjectReference? _module;
 
     protected override async Task OnInitializedAsync()
     {
@@ -312,24 +303,25 @@
         if (ServiceProvider.GetService<IApiKeyStore>() is { } apiKeyStore)
         {
             everHadInferenceKey = await apiKeyStore.HasAnyKeyAsync(ApiKeyScope.Inference);
-            _activeKeyCount = (await apiKeyStore.ListAsync()).Count(k => k.IsActive);
         }
 
         _apiKeyConfigured = legacyConfigured || requireApiKey || everHadInferenceKey;
 
         var places = await ModelPlaces.LoadAsync(ServiceProvider, EndpointResolver);
         _ready = places.Where(p => p.IsReady).ToList();
-        // A stopped model that a request starts is callable: clients see it in /v1/models.
+        // A stopped or failed model that a request starts is callable: clients see it in /v1/models, and the router starts
+        // it (ProxyHandler.StartAndWaitAsync starts a Stopped or a Failed model).
         _onRequest = places.Where(p => p.StartsOnRequest && p.State is ModelState.Stopped or ModelState.Failed).ToList();
         _notReady = places.Where(p => !p.IsReady && !_onRequest.Contains(p)).ToList();
         _stable = await ModelPlaces.StableAsync(ServiceProvider, EndpointResolver, places);
         _callable = [.. _ready, .. _onRequest, .. _stable.Where(p => p.IsReady || p.StartsOnRequest)];
-        _colors = ModelColors.Assign(places.Select(p => p.ModelId));
 
-        // ?model= keeps the snippet model across a reload or a shared link; otherwise the first callable model, a Ready one first.
+        // ?model= keeps the snippet model across a reload or a shared link; otherwise the first callable model, a Ready chat
+        // model first, since four of the five clients need one.
         string? requested = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query)
             .GetValueOrDefault("model").FirstOrDefault();
         _snippetModel = _callable.FirstOrDefault(p => string.Equals(p.ServedName, requested, StringComparison.OrdinalIgnoreCase))?.ServedName
+            ?? _callable.FirstOrDefault(p => p.Pooling == PoolingMode.None)?.ServedName
             ?? _callable.FirstOrDefault()?.ServedName;
     }
 
@@ -344,13 +336,78 @@
 
     private string _client = "vscode";
 
-    private enum CopyTarget { BaseUrl, MetricsUrl, VsCode, Cline, Continue, Ollama, Curl, ServedName }
-
-    private CopyTarget? _copied;
-
     private string ModelName => _snippetModel ?? "<served-name>";
 
     private ModelPlace? SnippetPlace => _callable.FirstOrDefault(p => p.ServedName == _snippetModel);
+
+    private PoolingMode SnippetPooling => SnippetPlace?.Pooling ?? PoolingMode.None;
+
+    private string ModelsNote =>
+        $"{_ready.Count} ready · {_onRequest.Count} {(_onRequest.Count == 1 ? "starts" : "start")} on request · {_notReady.Count} not callable";
+
+    private string NoneReadyTitle =>
+        $"No model is Ready. {_onRequest.Count} {(_onRequest.Count == 1 ? "model starts" : "models start")} when a request names {(_onRequest.Count == 1 ? "it" : "them")}";
+
+    /// <summary>"chat", "embeddings" or "reranker": what a model answers, as the row and the snippet select say it.</summary>
+    public static string KindWord(PoolingMode pooling) => pooling switch
+    {
+        PoolingMode.Embedding => "embeddings",
+        PoolingMode.Reranker => "reranker",
+        _ => "chat",
+    };
+
+    /// <summary>The path a client calls for the model: a reranker answers /v1/rerank (also /v1/score), the request the
+    /// product's own capability check sends (DeploymentQualificationService).</summary>
+    public static string PathOf(PoolingMode pooling) => pooling switch
+    {
+        PoolingMode.Embedding => "/v1/embeddings",
+        PoolingMode.Reranker => "/v1/rerank",
+        _ => "/v1/chat/completions",
+    };
+
+    private static string OptionText(ModelPlace model) =>
+        $"{model.ServedName} · {KindWord(model.Pooling)} · "
+        + (model.AnswersAs is { } real ? $"stable name, now {real}" : model.Where)
+        + (model.IsReady ? "" : " · starts on request");
+
+    private RenderFragment Row(ModelPlace model, string prefix) =>
+        @<tr data-testid="@($"{prefix}-{model.ModelId}")">
+            <td>
+                <a class="c-name c-mono" href="@ObjectLinks.Model(model.ModelId)">@model.ServedName</a>
+                <span class="c-sub" data-testid="@($"{prefix}-kind-{model.ModelId}")">@KindWord(model.Pooling)@(model.Thinks ? " · reasoning" : "")@(model.AcceptsImages ? " · vision" : "") · <span class="c-mono">@PathOf(model.Pooling)</span></span>
+            </td>
+            <td class="c-p2 c-small" data-testid="@($"{prefix}-where-{model.ModelId}")"><a href="@ObjectLinks.Node(model.NodeId)">@model.NodeName</a>@(model.RuntimeName is { } runtime ? $" · {runtime}" : "")</td>
+            <td>
+                <StateBadge State="model.State" TestId="@($"{prefix.Replace("-model", "")}-state-{model.ModelId}")" />
+                @if (prefix == "on-request-model")
+                {
+                    <span class="c-sub">starts on request</span>
+                }
+            </td>
+            <td class="c-act"><CopyButton Text="@model.ServedName" AriaLabel="@($"Copy served name {model.ServedName}")" What="the name" OutcomeChanged="o => _modelsCopy = o" TestId="@($"copy-served-{model.ModelId}")" /></td>
+        </tr>;
+
+    /// <summary>A refused copy of an address or a served name, in the card's footer; no footer while there is none.</summary>
+    private static RenderFragment? CopyFooter(Outcome? refusal, string testId) =>
+        refusal is null ? null : @<ResultLine Outcome="refusal" TestId="@testId" />;
+
+    private RenderFragment Snippet(string title, string label, string testId, string text) =>
+        @<div class="c-stack c-cn-snippet">
+            <div class="c-row"><b class="c-small">@title</b><span class="c-push c-row"><CopyButton Text="@text" AriaLabel="@($"Copy {label}")" TestId="@($"copy-{testId}")" /></span></div>
+            <pre class="c-log c-log--wrap" tabindex="0" aria-label="@label" data-testid="@testId">@Breakable(text)</pre>
+        </div>;
+
+    private RenderFragment ChatOnly(string client) =>
+        @<Callout Tone="Tone.Idle" Title="@($"{ModelName} is {(SnippetPooling == PoolingMode.Embedding ? "an embedding model" : "a reranker")}: {client} needs a chat model")" TestId="chat-only">
+            Choose a chat model above for these settings. To call this model, use <code>@PathOf(SnippetPooling)</code>: the curl tab shows the request.
+        </Callout>;
+
+    /// <summary>The callable models the VS Code entry leaves out (an embedding model or a reranker).</summary>
+    private List<ModelPlace> LeftOut => _callable.Where(p => p.Pooling != PoolingMode.None).ToList();
+
+    private string LeftOutText => LeftOut.Count == 1
+        ? $"{LeftOut[0].ServedName} is left out: it is {(LeftOut[0].Pooling == PoolingMode.Embedding ? "an embedding model" : "a reranker")} and this file lists chat models."
+        : $"{string.Join(", ", LeftOut.Select(p => p.ServedName))} are left out: this file lists chat models.";
 
     private void OnSnippetModelChanged(ChangeEventArgs e)
     {
@@ -384,13 +441,45 @@
 
     private string VsCodeText() => VsCodeSnippet.Build(_baseUrl, _callable, _apiKeyConfigured);
 
-    private Task CopyVsCodeAsync() => CopyAsync(VsCodeText(), CopyTarget.VsCode);
+    private string CurlTitle => SnippetPooling switch
+    {
+        PoolingMode.Embedding => "Embedding model: POST /v1/embeddings",
+        PoolingMode.Reranker => "Reranker: POST /v1/rerank",
+        _ => "Chat model: POST /v1/chat/completions",
+    };
 
+    private string CurlLabel => SnippetPooling switch
+    {
+        PoolingMode.Embedding => "curl command for an embedding model",
+        PoolingMode.Reranker => "curl command for a reranker",
+        _ => "curl command",
+    };
+
+    /// <summary>A chat model is sent messages, an embedding model input, a reranker a query and documents (D-04).</summary>
     private string CurlText()
     {
         var authLine = _apiKeyConfigured ? " \\\n  -H \"Authorization: Bearer <your key>\"" : "";
-        return $"curl {_baseUrl}/chat/completions \\\n  -H \"Content-Type: application/json\"{authLine} \\\n  -d '{{\"model\":\"{ModelName}\",\"messages\":[{{\"role\":\"user\",\"content\":\"hello\"}}]}}'";
+        string body = SnippetPooling switch
+        {
+            PoolingMode.Embedding => $"{{\"model\":\"{ModelName}\",\"input\":\"hello\"}}",
+            PoolingMode.Reranker => $"{{\"model\":\"{ModelName}\",\"query\":\"hello\",\"documents\":[\"hello\",\"world\"]}}",
+            _ => $"{{\"model\":\"{ModelName}\",\"messages\":[{{\"role\":\"user\",\"content\":\"hello\"}}]}}",
+        };
+        return $"curl {_baseUrl}{PathOf(SnippetPooling)[3..]} \\\n  -H \"Content-Type: application/json\"{authLine} \\\n  -d '{body}'";
     }
+
+    private static RenderFragment Breakable(string text) => builder =>
+    {
+        int seq = 0;
+        foreach (var part in WordBreakParts(text))
+        {
+            builder.AddContent(seq++, part.Text);
+            if (part.BreakAfter)
+            {
+                builder.AddMarkupContent(seq++, "<wbr>");
+            }
+        }
+    };
 
     /// <summary>One piece of a snippet's text for rendering, in order; <see cref="BreakAfter"/> says whether
     /// a <c>&lt;wbr&gt;</c> word-break opportunity follows it. Concatenating every <see cref="Text"/> in order
@@ -421,30 +510,4 @@
 
         return parts;
     }
-
-    private async Task<IJSObjectReference> ModuleAsync()
-        => _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
-
-    private async Task CopyAsync(string text, CopyTarget target)
-    {
-        var ok = await (await ModuleAsync()).InvokeAsync<bool>("copyText", text);
-        _copied = ok ? target : null;
-        if (ok)
-        {
-            StateHasChanged();
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            if (_copied == target)
-            {
-                _copied = null;
-            }
-        }
-    }
-
-    private Task CopyClineAsync() => CopyAsync(ClineText(), CopyTarget.Cline);
-
-    private Task CopyContinueAsync() => CopyAsync(ContinueText(), CopyTarget.Continue);
-
-    private Task CopyOllamaAsync() => CopyAsync(OllamaText(), CopyTarget.Ollama);
-
-    private Task CopyCurlAsync() => CopyAsync(CurlText(), CopyTarget.Curl);
 }

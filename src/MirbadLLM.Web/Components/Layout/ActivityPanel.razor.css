@@ -1,0 +1,3 @@
+/* The Activity panel: layout only. The look is c.css's (.c-drawer, .c-activity, .c-act-sec, .c-act-item). */
+.c-act-none { margin: 0; padding: 6px 0; }
+.c-act-item .c-what { overflow-wrap: anywhere; }

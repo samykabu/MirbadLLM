@@ -135,6 +135,9 @@ public static class AuditActions
     /// <summary>A stable name saved or deleted (the name is the target).</summary>
     public const string StableNames = "stable-names.settings";
 
+    /// <summary>The Model Almanac publisher credential of this installation dropped (Unpair) or replaced (Pair again).</summary>
+    public const string AlmanacUnpair = "almanac.unpair";
+
     /// <summary>Agent certificate rotated.</summary>
     public const string NodeRotateCert = "node.rotate-cert";
 
@@ -150,6 +153,9 @@ public static class AuditActions
     /// <summary>Benchmark or tuning job started or cancelled.</summary>
     public const string Job = "job";
 
+    /// <summary>A saved benchmark or tuning run deleted (the run id is the target, the kind the detail).</summary>
+    public const string RunDelete = "run.delete";
+
     /// <summary>Download started or cancelled.</summary>
     public const string Download = "download";
 
@@ -161,6 +167,12 @@ public static class AuditActions
 
     /// <summary>Backup restored (either mode).</summary>
     public const string Restore = "restore";
+
+    /// <summary>A backup file deleted from the backup directory on the Backups page (the file name is the target).</summary>
+    public const string BackupDelete = "backup.delete";
+
+    /// <summary>The backup schedule saved on the Backups page, or its saved file removed (never a passphrase, only whether it changed).</summary>
+    public const string BackupSchedule = "backup.schedule";
 
     /// <summary>API key created, revoked or deleted.</summary>
     public const string ApiKey = "api-key";

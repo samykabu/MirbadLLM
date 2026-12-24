@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MirbadLLM.Core;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
+using MirbadLLM.Web.Components.Ui;
 
 namespace MirbadLLM.UnitTests.Web;
 
@@ -35,6 +36,12 @@ public sealed class ServicesPageTests
         public string Password { get; set; } = "s3cret";
 
         public int DiscoverCalls { get; private set; }
+
+        /// <summary>Thrown by RunAsync for the named service (a refusal of the agent, or a fault of the master).</summary>
+        public Dictionary<string, Exception> RunFailures { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Thrown by ListAsync while set (a failed reading).</summary>
+        public Exception? ListFailure { get; set; }
 
         public Task<HostServicesDiscovery> DiscoverAsync(CancellationToken ct = default)
         {
@@ -79,12 +86,32 @@ public sealed class ServicesPageTests
             return Task.FromResult(Services[i]);
         }
 
-        public Task<HostServicesSnapshot> ListAsync(CancellationToken ct = default) =>
-            Task.FromResult(new HostServicesSnapshot(Services.ToList(), AgentAvailable, AgentAvailable ? null : "The host agent is not installed (no socket)."));
+        /// <summary>While set, ListAsync waits on it (a reading that has not answered yet).</summary>
+        public TaskCompletionSource? ListGate { get; set; }
+
+        public async Task<HostServicesSnapshot> ListAsync(CancellationToken ct = default)
+        {
+            if (ListGate is { } gate)
+            {
+                await gate.Task;
+            }
+
+            return await ListNowAsync();
+        }
+
+        private Task<HostServicesSnapshot> ListNowAsync() =>
+            ListFailure is not null
+                ? Task.FromException<HostServicesSnapshot>(ListFailure)
+                : Task.FromResult(new HostServicesSnapshot(Services.ToList(), AgentAvailable, AgentAvailable ? null : "The host agent is not installed (no socket)."));
 
         public Task<HostServiceStatus> RunAsync(string name, HostServiceAction action, string? confirm = null, CancellationToken ct = default)
         {
             var s = Services.Single(x => x.Name == name);
+            if (RunFailures.TryGetValue(name, out var failure))
+            {
+                return Task.FromException<HostServiceStatus>(failure);
+            }
+
             if (s.Protected && action != HostServiceAction.Start && confirm != name)
             {
                 throw new HostServiceConfirmationRequiredException("needs name");
@@ -174,17 +201,19 @@ public sealed class ServicesPageTests
         Assert.Contains("Failed", cut.Find("[data-testid=state-dgx-dashboard]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Stopped", cut.Find("[data-testid=state-ss-vllm]").TextContent, StringComparison.Ordinal);
 
-        string comfyMem = cut.Find("[data-testid=memory-comfyui]").TextContent;
-        Assert.Contains("1.6 GiB", comfyMem, StringComparison.Ordinal);
-        Assert.Contains("38.4 GiB", comfyMem, StringComparison.Ordinal);
-        Assert.Contains("136 MiB", cut.Find("[data-testid=memory-lmstudio-server]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("—", cut.Find("[data-testid=memory-ss-vllm]").TextContent, StringComparison.Ordinal);
+        // RAM and GPU are two columns with the unit in the header (GiB); a dash is "not measured".
+        Assert.Equal("1.6", cut.Find("[data-testid=ram-comfyui]").TextContent);
+        Assert.Equal("38.4", cut.Find("[data-testid=gpu-comfyui]").TextContent);
+        Assert.Equal("0.1", cut.Find("[data-testid=ram-lmstudio-server]").TextContent);
+        Assert.Equal("< 0.1", cut.Find("[data-testid=ram-sharp_wing]").TextContent);
+        Assert.Equal("—", cut.Find("[data-testid=ram-ss-vllm]").TextContent);
+        Assert.Equal("—", cut.Find("[data-testid=gpu-ss-vllm]").TextContent);
         Assert.Equal("2d 03h", cut.Find("[data-testid=uptime-comfyui]").TextContent);
         Assert.Equal("—", cut.Find("[data-testid=uptime-ss-vllm]").TextContent);
 
         Assert.NotNull(cut.Find("[data-testid=protected-sharp_wing]"));
         Assert.NotNull(cut.Find("[data-testid=start-ss-vllm]"));
-        Assert.NotNull(cut.Find("[data-testid=memory-bar]"));
+        Assert.Empty(cut.FindAll("[data-testid=memory-bar]")); // the five figures replace the headroom bar (changes.md 6.32)
         Assert.Equal("true", cut.Find("[data-testid=autostart-comfyui]").GetAttribute("aria-checked"));
         Assert.Equal("false", cut.Find("[data-testid=autostart-ss-vllm]").GetAttribute("aria-checked"));
         Assert.Equal("Start ComfyUI at boot", cut.Find("[data-testid=autostart-comfyui]").GetAttribute("aria-label"));
@@ -287,9 +316,10 @@ public sealed class ServicesPageTests
         manager.Services.Add(Svc("telemetry", "Telemetry", HostServiceKind.System, HostServiceState.Running, MiB, 0, autostart: null));
         var cut = ctx.Render<Services>();
 
+        // Fixed: words, not a switch that cannot be pressed.
         var sw = cut.Find("[data-testid=autostart-telemetry]");
-        Assert.True(sw.HasAttribute("disabled"));
-        Assert.Contains("static", sw.TextContent, StringComparison.Ordinal);
+        Assert.Equal("SPAN", sw.TagName);
+        Assert.Equal("Fixed · static", sw.TextContent);
     }
 
     [Fact]
@@ -309,6 +339,49 @@ public sealed class ServicesPageTests
     }
 
     [Fact]
+    public void TheProductsOwnText_NamesNoThirdPartyProgramAsAnExample()
+    {
+        // missed 2: the host agent's callout and the unsupported reasons say "system services", not Ollama or ComfyUI.
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.AgentAvailable = false;
+        manager.Services.Clear();
+
+        var cut = ctx.Render<Services>();
+
+        string text = cut.Find("[data-testid=host-agent-missing]").TextContent;
+        var linux = new NodeCapabilities { Protocol = new ProtocolRange(1, 1), AgentVersion = "1", Os = new NodeOsInfo("linux", "Ubuntu"), Arch = "amd64", Memory = new NodeMemoryInfo(MemoryModel.Unified, 32) };
+        foreach (var caps in new NodeCapabilities?[] { null, linux, linux with { Os = new NodeOsInfo("macos", "macOS") }, linux with { Os = new NodeOsInfo("windows", "Windows 11") } })
+        {
+            text += NodeServices.UnsupportedReason(caps, "node-b");
+        }
+
+        foreach (string program in new[] { "Ollama", "LM Studio", "ComfyUI" })
+        {
+            Assert.DoesNotContain(program, text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Loading_ShowsTheManagedCardReading_ThenTheTable()
+    {
+        // cov 44: until the first reading answers, the Managed card says it is reading (no empty state, no table).
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.ListGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var cut = ctx.Render<Services>();
+
+        Assert.NotNull(cut.Find("[data-testid=services-loading]"));
+        Assert.Empty(cut.FindAll("[data-testid=services-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=services-table]"));
+
+        manager.ListGate.SetResult();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=services-table]")), TimeSpan.FromSeconds(10));
+        Assert.Empty(cut.FindAll("[data-testid=services-loading]"));
+    }
+
+    [Fact]
     public void Empty_ExplainsWhereServicesComeFrom()
     {
         var (ctx, manager) = Setup();
@@ -323,42 +396,46 @@ public sealed class ServicesPageTests
     // ---- Managed / Discovered tabs, one level; the kind is a filter inside Discovered ----
 
     [Fact]
-    public void Renders_ManagedTabByDefault_DiscoveredLoadsLazilyOnTheDiscoveredTab()
+    public void Renders_ManagedByDefault_ListsDiscoveredOnceForTheFigure_AndShowsItOnTheSwitch()
     {
         var (ctx, manager) = Setup();
         using var _ = ctx;
 
         var cut = ctx.Render<Services>();
 
-        Assert.Equal("Managed", cut.Find("#services-title").TextContent);
         Assert.Equal("true", cut.Find("[data-testid=services-tabs-tab-managed]").GetAttribute("aria-selected"));
+        Assert.Contains("Services MirbadLLM may start and stop", cut.Find("[data-testid=services-intro]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid^=discovered-row-]"));
-        Assert.Equal(0, manager.DiscoverCalls); // nothing is listed until the Discovered tab is selected
+        // Listed once on arrival, for "Found, not managed" (a read; nothing changes); the switch reuses that list.
+        Assert.Equal(1, manager.DiscoverCalls);
 
         cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
 
         Assert.Equal(1, manager.DiscoverCalls);
+        Assert.Contains("Every service and container found", cut.Find("[data-testid=services-intro]").TextContent, StringComparison.Ordinal);
         // Every kind is listed by default (one table with a Kind column); the kind filter narrows it.
-        Assert.True(cut.Find("[data-testid=discovered-kind-all]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=discovered-kind-all]").GetAttribute("aria-pressed"));
         Assert.NotNull(cut.Find("[data-testid=discovered-group-all]"));
         Assert.Contains("Kind", cut.Find("[data-testid=discovered-group-all] thead").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=managed-system-comfyui]"));
-        Assert.Contains("4.0 GiB", cut.Find("[data-testid=discovered-memory-system-ollama-embed]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("4.0", cut.Find("[data-testid=discovered-ram-system-ollama-embed]").TextContent);
+        Assert.Equal("—", cut.Find("[data-testid=discovered-gpu-containers-grafana]").TextContent); // a container has no GPU figure
         Assert.Equal("Container", cut.Find("[data-testid=discovered-kind-of-containers-grafana]").TextContent);
         Assert.NotNull(cut.Find("[data-testid=discovered-row-user-pipewire]"));
 
-        cut.Find("[data-testid=discovered-kind-user]").Change(true);
+        cut.Find("[data-testid=discovered-kind-user]").Click();
         Assert.NotNull(cut.Find("[data-testid=discovered-row-user-pipewire]"));
         Assert.Empty(cut.FindAll("[data-testid=discovered-row-containers-grafana]"));
         Assert.DoesNotContain("Kind", cut.Find("[data-testid=discovered-group-user] thead").TextContent, StringComparison.Ordinal);
 
-        cut.Find("[data-testid=discovered-kind-containers]").Change(true);
+        cut.Find("[data-testid=discovered-kind-containers]").Click();
         Assert.NotNull(cut.Find("[data-testid=discovered-row-containers-grafana]"));
         Assert.Contains("kind=containers", ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri, StringComparison.Ordinal);
 
-        // No tabs nested inside Discovered: the kind is a radio group.
+        // No tabs nested inside Discovered: the kind is a group of pressed buttons.
         Assert.Single(cut.FindAll("[role=tablist]"));
-        Assert.Equal("radiogroup", cut.Find("[data-testid=discovered-kind]").GetAttribute("role"));
+        Assert.Equal("group", cut.Find("[data-testid=discovered-kind]").GetAttribute("role"));
+        Assert.Equal("true", cut.Find("[data-testid=discovered-kind-containers]").GetAttribute("aria-pressed"));
     }
 
     [Fact]
@@ -379,27 +456,28 @@ public sealed class ServicesPageTests
     }
 
     [Fact]
-    public void Discovered_KeepsTheManagersMemoryOrder_AndFiltersWithinTheChosenKind()
+    public void Discovered_PutsWhatCanBeAddedFirst_ThenManaged_ThenSystem_EachInTheManagersMemoryOrder_AndFiltersWithinTheChosenKind()
     {
         var (ctx, _) = Setup();
         using var _ = ctx;
 
         var cut = ctx.Render<Services>();
         cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
-        cut.Find("[data-testid=discovered-kind-system]").Change(true);
+        cut.Find("[data-testid=discovered-kind-system]").Click();
 
         var systemRows = cut.FindAll("[data-testid=discovered-group-system] tbody tr").Select(r => r.GetAttribute("data-testid")).ToList();
-        Assert.Equal(["discovered-row-system-comfyui", "discovered-row-system-ollama-embed", "discovered-row-system-ssh", "discovered-row-system-smartmontools"], systemRows);
+        Assert.Equal(["discovered-row-system-ollama-embed", "discovered-row-system-smartmontools", "discovered-row-system-comfyui", "discovered-row-system-ssh"], systemRows);
 
         cut.Find("[data-testid=discovered-filter]").Input("smart");
         Assert.Single(cut.FindAll("[data-testid=discovered-group-system] tbody tr"));
         Assert.NotNull(cut.Find("[data-testid=discovered-row-system-smartmontools]"));
 
-        // The filter also narrows the other kinds.
-        cut.Find("[data-testid=discovered-kind-containers]").Change(true);
+        // The filter also narrows the other kinds; the no-match state clears the filter.
+        cut.Find("[data-testid=discovered-kind-containers]").Click();
         Assert.Contains("Nothing matches", cut.Find("[data-testid=discovered-empty-containers]").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=discovered-clear]"));
 
-        cut.Find("[data-testid=discovered-kind-system]").Change(true);
+        cut.Find("[data-testid=discovered-kind-system]").Click();
         cut.Find("[data-testid=discovered-filter]").Input("SHELL");
         Assert.NotNull(cut.Find("[data-testid=discovered-row-system-ssh]")); // matches the description, case-insensitive
     }
@@ -414,10 +492,9 @@ public sealed class ServicesPageTests
 
         var row = cut.Find("[data-testid=discovered-row-system-ssh]");
         Assert.Equal("true", row.GetAttribute("data-denied"));
-        Assert.Contains("is-denied", row.ClassName, StringComparison.Ordinal);
         Assert.Empty(row.QuerySelectorAll("button"));
         string reason = cut.Find("[data-testid=denied-system-ssh]").TextContent;
-        Assert.Contains("System — not manageable", reason, StringComparison.Ordinal);
+        Assert.Contains("System: cannot be managed", reason, StringComparison.Ordinal);
         Assert.Contains("ssh*", reason, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=denied-system-ssh] svg")); // icon + text
         Assert.NotNull(cut.Find("[data-testid=add-system-smartmontools]"));
@@ -468,7 +545,7 @@ public sealed class ServicesPageTests
         using var _ = ctx;
         var cut = ctx.Render<Services>();
         cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
-        cut.Find("[data-testid=discovered-kind-containers]").Change(true);
+        cut.Find("[data-testid=discovered-kind-containers]").Click();
         cut.Find("[data-testid=add-containers-grafana]").Click();
 
         cut.Find("[data-testid=whitelist-confirm]").Input("grafana");
@@ -476,7 +553,8 @@ public sealed class ServicesPageTests
 
         Assert.Empty(manager.Adds);
         Assert.Equal("true", cut.Find("[data-testid=whitelist-dialog]").GetAttribute("data-open"));
-        Assert.Contains("Sign in to the portal", cut.Find("[data-testid=whitelist-dialog-error]").TextContent, StringComparison.Ordinal);
+        // The refusal stays in the dialog, beside what was asked.
+        Assert.Contains("Sign in to the portal", cut.Find("[data-testid=whitelist-dialog-refusal]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=whitelist-password]"));
         Assert.False(cut.Find("[data-testid=whitelist-dialog-confirm]").HasAttribute("disabled"));
     }
@@ -531,7 +609,7 @@ public sealed class ServicesPageTests
 
         Assert.Equal(1, manager.DiscoverCalls);
         Assert.Equal("true", cut.Find("[data-testid=services-tabs-tab-discovered]").GetAttribute("aria-selected"));
-        Assert.True(cut.Find("[data-testid=discovered-kind-containers]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=discovered-kind-containers]").GetAttribute("aria-pressed"));
         Assert.NotNull(cut.Find("[data-testid=discovered-row-containers-grafana]"));
         Assert.Empty(cut.FindAll("[data-testid=discovered-row-system-comfyui]"));
     }
@@ -545,9 +623,10 @@ public sealed class ServicesPageTests
 
         Assert.True(cut.Find("[data-testid=select-sharp_wing]").HasAttribute("disabled"));
         Assert.True(cut.Find("[data-testid=select-dgx-dashboard]").HasAttribute("disabled"));
-        Assert.Equal("bulk-protected-note", cut.Find("[data-testid=select-sharp_wing]").GetAttribute("aria-describedby"));
-        Assert.Contains("Protected services are left out of bulk actions", cut.Find("[data-testid=bulk-protected-note]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("Select ComfyUI", cut.Find("[data-testid=select-comfyui]").GetAttribute("aria-label"));
+        string why = cut.Find("[data-testid=select-sharp_wing]").GetAttribute("aria-describedby")!;
+        Assert.Equal(why, cut.Find("[data-testid=bulk-protected-note]").Id);
+        Assert.Contains("Protected services are left out of group actions", cut.Find("[data-testid=bulk-protected-note]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Tick ComfyUI", cut.Find("[data-testid=select-comfyui]").GetAttribute("aria-label"));
 
         // "Select all" takes every unprotected row and nothing else.
         cut.Find("[data-testid=select-all]").Change(true);
@@ -564,14 +643,16 @@ public sealed class ServicesPageTests
         using var _ = ctx;
         var cut = ctx.Render<Services>();
 
-        Assert.True(cut.Find("[data-testid=bulk-stop]").HasAttribute("disabled"));
+        // Nothing ticked: the group buttons are not drawn, the bar says how to use them.
+        Assert.Empty(cut.FindAll("[data-testid=bulk-stop]"));
+        Assert.Contains("Tick services", cut.Find("[data-testid=bulk-count]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=select-comfyui]").Change(true);
         cut.Find("[data-testid=select-lmstudio-server]").Change(true);
         cut.Find("[data-testid=select-ss-vllm]").Change(true);
         cut.Find("[data-testid=bulk-stop]").Click();
 
         Assert.Equal("true", cut.Find("[data-testid=bulk-dialog]").GetAttribute("data-open"));
-        Assert.Equal("Stop 2 services?", cut.Find("[data-testid=bulk-dialog] h2").TextContent);
+        Assert.Equal("Stop 2 services on dgx?", cut.Find("[data-testid=bulk-dialog] h2").TextContent);
         string list = cut.Find("[data-testid=bulk-dialog-list]").TextContent;
         Assert.Contains("ComfyUI", list, StringComparison.Ordinal);
         Assert.Contains("LM Studio server", list, StringComparison.Ordinal);
@@ -616,11 +697,14 @@ public sealed class ServicesPageTests
         var cut = ctx.Render<Services>();
 
         cut.Find("[data-testid=select-comfyui]").Change(true);
+        // Off, with its reason beside it (XC-06).
         Assert.True(cut.Find("[data-testid=bulk-start]").HasAttribute("disabled"));
+        Assert.Equal("Start: every ticked one runs", cut.Find("[data-testid=bulk-start-why]").TextContent);
         cut.Find("[data-testid=select-ss-vllm]").Change(true);
+        Assert.Equal("Start 1…", cut.Find("[data-testid=bulk-start]").TextContent.Trim());
         cut.Find("[data-testid=bulk-start]").Click();
 
-        Assert.Equal("Start 1 service?", cut.Find("[data-testid=bulk-dialog] h2").TextContent);
+        Assert.Equal("Start 1 service on dgx?", cut.Find("[data-testid=bulk-dialog] h2").TextContent);
         Assert.Contains("50.0 GiB", cut.Find("[data-testid=bulk-dialog-effect]").TextContent, StringComparison.Ordinal);
     }
 
@@ -631,13 +715,13 @@ public sealed class ServicesPageTests
         using var _ = ctx;
         var cut = ctx.Render<Services>();
 
-        Assert.Equal("", cut.Find("[data-testid=managed-filter-count]").TextContent);
+        Assert.Equal("5 of 5", cut.Find("[data-testid=managed-filter-count]").TextContent);
         Assert.Equal("status", cut.Find("[data-testid=managed-filter-count]").GetAttribute("role"));
         Assert.True(cut.Find("[data-testid=managed-filter]").HasAttribute("data-shortcut-filter"));
 
         cut.Find("[data-testid=managed-filter]").Input("comfy");
 
-        Assert.Equal("1 of 5 match", cut.Find("[data-testid=managed-filter-count]").TextContent);
+        Assert.Equal("1 of 5", cut.Find("[data-testid=managed-filter-count]").TextContent);
         Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]"));
         Assert.Empty(cut.FindAll("[data-testid=service-row-sharp_wing]"));
     }
@@ -652,31 +736,33 @@ public sealed class ServicesPageTests
 
         cut.Find("[data-testid=discovered-filter]").Input("ollama");
 
-        Assert.Equal("1 of 6 match", cut.Find("[data-testid=discovered-filter-count]").TextContent);
+        Assert.Equal("1 of 6", cut.Find("[data-testid=discovered-filter-count]").TextContent);
         Assert.Equal("1", cut.Find("[data-testid=discovered-kind-all-count]").TextContent);
         Assert.Equal("1", cut.Find("[data-testid=discovered-kind-system-count]").TextContent);
         Assert.Equal("0", cut.Find("[data-testid=discovered-kind-containers-count]").TextContent);
     }
 
     [Fact]
-    public void Tabs_ReadAsLabelAndCount_TheKindIsASegmentedFilter_TablesScrollAndStackByContainer()
+    public void Switch_ReadsAsLabelAndCount_TheKindIsASegmentedFilter_TablesAreOptionCTablesInTheirCards()
     {
         var (ctx, _) = Setup();
         using var _ = ctx;
         var cut = ctx.Render<Services>();
 
+        Assert.NotNull(cut.Find("[data-testid=services-page].c-ui"));
         Assert.Equal("Managed, 5 services", System.Text.RegularExpressions.Regex.Replace(cut.Find("[data-testid=services-tabs-tab-managed]").TextContent, @"\s+", " ").Trim());
-        Assert.Contains("tabs--line", cut.Find("[data-testid=services-tabs]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("c-seg", cut.Find("[data-testid=services-tabs-list]").ClassName, StringComparison.Ordinal);
 
         var table = cut.Find("[data-testid=services-table]");
-        Assert.Contains("data-table--stack-wide", table.ClassName, StringComparison.Ordinal);
-        Assert.Contains("panel--scroll-x", table.ParentElement!.ClassName, StringComparison.Ordinal);
+        Assert.Contains("c-tbl", table.ClassName, StringComparison.Ordinal);
+        Assert.Contains("c-tbl-wrap", table.ParentElement!.ClassName, StringComparison.Ordinal);
+        Assert.Equal(["", "Service", "Kind · unit", "State", "RAM GiB", "GPU GiB", "Uptime", "Start at boot", "Actions"],
+            table.QuerySelectorAll("thead th").Select(th => System.Text.RegularExpressions.Regex.Replace(th.TextContent, @"\s+", " ").Trim()).ToArray());
 
         cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
-        Assert.Contains("segmented", cut.Find("[data-testid=discovered-kind]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("c-seg", cut.Find("[data-testid=discovered-kind]").ClassName, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=discovered-tabs]"));
-        var discovered = cut.Find(".discovered-table");
-        Assert.Contains("panel--scroll-x", discovered.ParentElement!.ClassName, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=discovered-section] .c-tbl-wrap table.c-tbl"));
     }
 
     [Fact]
@@ -710,7 +796,7 @@ public sealed class ServicesPageTests
         cut.Find("[data-testid=managed-pager-next]").Click();
         Assert.Equal(10, cut.FindAll("[data-testid=services-table] tbody tr").Count);
         Assert.Contains("managed-page=2", nav.Uri, StringComparison.Ordinal);
-        Assert.Equal("page", cut.Find("[data-testid=managed-pager-page-2]").GetAttribute("aria-current"));
+        Assert.Equal("26–35 of 35 services", cut.Find("[data-testid=managed-pager-range]").TextContent);
 
         // "Select all" covers the rows on this page only.
         cut.Find("[data-testid=select-all]").Change(true);
@@ -718,9 +804,10 @@ public sealed class ServicesPageTests
 
         cut.Find("[data-testid=managed-filter]").Input("extra-0");
         Assert.Equal(10, cut.FindAll("[data-testid=services-table] tbody tr").Count); // extra-00..09, back on page 1
-        Assert.Equal("10 of 35 match", cut.Find("[data-testid=managed-filter-count]").TextContent);
+        Assert.Equal("10 of 35", cut.Find("[data-testid=managed-filter-count]").TextContent);
         Assert.DoesNotContain("managed-page=", nav.Uri, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=managed-pager]")); // one page: no pager
+        Assert.Equal("1–10 of 10 services", cut.Find("[data-testid=managed-pager-range]").TextContent); // one page: the range, no Next
+        Assert.Empty(cut.FindAll("[data-testid=managed-pager-next]"));
     }
 
     [Fact]
@@ -735,22 +822,266 @@ public sealed class ServicesPageTests
 
         var cut = ctx.Render<Services>();
         cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
-        cut.Find("[data-testid=discovered-kind-system]").Change(true);
+        cut.Find("[data-testid=discovered-kind-system]").Click();
 
         Assert.Equal(25, cut.FindAll("[data-testid=discovered-group-system] tbody tr").Count);
         Assert.Empty(cut.FindAll("[data-testid^=discovered-more-]"));
         Assert.Equal("1–25 of 44 services", cut.Find("[data-testid=discovered-pager-range]").TextContent);
 
-        cut.Find("[data-testid=discovered-pager-last]").Click();
+        cut.Find("[data-testid=discovered-pager-next]").Click();
         Assert.Equal(19, cut.FindAll("[data-testid=discovered-group-system] tbody tr").Count);
 
-        cut.Find("[data-testid=discovered-kind-user]").Change(true);
-        cut.Find("[data-testid=discovered-kind-system]").Change(true);
+        cut.Find("[data-testid=discovered-kind-user]").Click();
+        cut.Find("[data-testid=discovered-kind-system]").Click();
         Assert.Equal(25, cut.FindAll("[data-testid=discovered-group-system] tbody tr").Count);
         Assert.Equal("1–25 of 44 services", cut.Find("[data-testid=discovered-pager-range]").TextContent);
 
         cut.Find("[data-testid=discovered-filter]").Input("unit-1");
         Assert.Equal(10, cut.FindAll("[data-testid=discovered-group-system] tbody tr").Count);
-        Assert.Equal("10 of 46 match", cut.Find("[data-testid=discovered-filter-count]").TextContent);
+        Assert.Equal("10 of 46", cut.Find("[data-testid=discovered-filter-count]").TextContent);
+    }
+
+    // ---- Option C: the page's figures, one action area per row, outcomes in their tone, the age of the reading ----
+
+    [Fact]
+    public void Figures_LeadThePage_ManagedNeedYouRamGpuAndFoundNotManaged()
+    {
+        var (ctx, _) = Setup();
+        using var _ = ctx;
+
+        var cut = ctx.Render<Services>();
+
+        string Figure(string id) => string.Join(" ", cut.FindAll($"[data-testid=services-figure-{id}] :is(.c-k, [data-testid$=-value], [data-testid$=-unit], .c-d)").Select(e => e.TextContent.Trim()));
+        Assert.Equal(5, cut.FindAll("[data-testid=services-figures] .c-kpi").Count);
+        Assert.Contains("Managed 5 3 running · 1 failed · 2 protected", Figure("managed"), StringComparison.Ordinal);
+        Assert.Contains("Need you 1 DGX Dashboard failed", Figure("need"), StringComparison.Ordinal);
+        // 1.6 GiB + 136 MiB + 40 MiB of RAM; the host's own memory (121 GiB, 50 free) and the reserve beside it.
+        Assert.Contains("RAM they hold 1.8 GiB of 121.0 · 50.0 free · 8.0 reserve", Figure("ram"), StringComparison.Ordinal);
+        Assert.Contains("GPU memory they hold 38.4 GiB most in ComfyUI", Figure("gpu"), StringComparison.Ordinal);
+        // Found and not managed: not managed yet and not a system service (ssh is denied, comfyui is managed).
+        Assert.Contains("Found, not managed 4 ollama-embed holds 4.0 GiB", Figure("found"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rows_HaveOneActionArea_TheSpokenLabelIsTheVisibleLabelAndTheName_AndStopManagingIsTheWordForEveryone()
+    {
+        var (ctx, _) = Setup();
+        using var _ = ctx;
+
+        var cut = ctx.Render<Services>();
+
+        // Nothing to act on in the name cell any more (FL-18): every control of the row is in its last cell.
+        var row = cut.Find("[data-testid=service-row-comfyui]");
+        var cells = row.QuerySelectorAll("td");
+        Assert.All(cells.Take(cells.Length - 1).Skip(1), cell => Assert.Empty(cell.QuerySelectorAll("button:not([role=switch]), a")));
+        var stop = cut.Find("[data-testid=stop-comfyui]");
+        Assert.Equal("Stop…", stop.TextContent.Trim());
+        Assert.Equal("Stop ComfyUI…", stop.GetAttribute("aria-label"));
+        Assert.Equal("dialog", stop.GetAttribute("aria-haspopup"));
+        Assert.Equal("Restart ComfyUI…", cut.Find("[data-testid=restart-comfyui]").GetAttribute("aria-label"));
+        Assert.Equal("Start Legacy vLLM (ss-vllm)…", cut.Find("[data-testid=start-ss-vllm]").GetAttribute("aria-label"));
+
+        // The row menu: Protect acts at once, Unprotect… and Stop managing… ask; "Stop managing…" is the visible word.
+        Assert.Equal("More actions for ComfyUI", cut.Find("[data-testid=more-comfyui]").GetAttribute("aria-label"));
+        Assert.Equal("Protect", cut.Find("[data-testid=protect-comfyui]").TextContent.Trim());
+        Assert.Equal("Stop managing…", cut.Find("[data-testid=remove-comfyui]").TextContent.Trim());
+        Assert.Equal("Unprotect…", cut.Find("[data-testid=unprotect-sharp_wing]").TextContent.Trim());
+        Assert.Contains("c-bad", cut.Find("[data-testid=service-row-dgx-dashboard]").ClassName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoginOff_ProtectSaysWhyItIsOff_AndTheDialogsSaySo()
+    {
+        var (ctx, manager) = Setup(loginEnabled: false);
+        using var _ = ctx;
+
+        var cut = ctx.Render<Services>();
+
+        var protect = cut.Find("[data-testid=protect-comfyui]");
+        Assert.Equal("SPAN", protect.TagName);
+        Assert.Equal("Protect: needs admin login", protect.TextContent.Trim());
+
+        cut.Find("[data-testid=remove-comfyui]").Click();
+        Assert.NotNull(cut.Find("[data-testid=whitelist-dialog-login-disabled]"));
+        Assert.True(cut.Find("[data-testid=whitelist-dialog-confirm]").HasAttribute("disabled"));
+        Assert.Equal("Needs admin login: off", cut.Find("[data-testid=whitelist-dialog-why]").TextContent);
+        Assert.Empty(manager.Removed);
+    }
+
+    [Fact]
+    public void Protect_ActsAtOnce_AndSaysSo()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+
+        var cut = ctx.Render<Services>();
+        cut.Find("[data-testid=protect-comfyui]").Click();
+
+        var update = Assert.Single(manager.Updates);
+        Assert.Equal(("comfyui", (bool?)true), (update.Name, update.Update.Protected));
+        var notice = cut.Find("[data-testid=services-notice]");
+        Assert.Contains("ComfyUI is now protected.", notice.TextContent, StringComparison.Ordinal);
+        Assert.Contains("c-callout--ok", notice.ClassName, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=protected-comfyui]"));
+    }
+
+    [Fact]
+    public void ARefusedAction_StaysInItsDialog_WithTheAgentsSentence()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.RunFailures["comfyui"] = new HostServiceException("The host agent refused: comfyui is busy.");
+
+        var cut = ctx.Render<Services>();
+        cut.Find("[data-testid=stop-comfyui]").Click();
+        cut.Find("[data-testid=service-dialog-confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("comfyui is busy", cut.Find("[data-testid=service-dialog-refusal]").TextContent, StringComparison.Ordinal));
+        Assert.Equal("true", cut.Find("[data-testid=service-dialog]").GetAttribute("data-open"));
+        Assert.Empty(cut.FindAll("[data-testid=services-notice]"));
+    }
+
+    [Fact]
+    public void AFaultOfTheMaster_IsSaidInPlainWords_NeverItsExceptionText()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.RunFailures["comfyui"] = new InvalidOperationException("Sequence contains no elements at Foo.Bar()");
+
+        var cut = ctx.Render<Services>();
+        cut.Find("[data-testid=restart-comfyui]").Click();
+        cut.Find("[data-testid=service-dialog-confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("unexpected fault; its log has the details", cut.Find("[data-testid=service-dialog-refusal]").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("Sequence contains", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BulkWithOneRefusal_ClosesAndSaysWhichWentThrough_InTheWarningTone()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.RunFailures["lmstudio-server"] = new HostServiceException("LM Studio did not answer.");
+
+        var cut = ctx.Render<Services>();
+        cut.Find("[data-testid=select-comfyui]").Change(true);
+        cut.Find("[data-testid=select-lmstudio-server]").Change(true);
+        cut.Find("[data-testid=bulk-stop]").Click();
+        cut.Find("[data-testid=bulk-dialog-confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=bulk-dialog]").GetAttribute("data-open")));
+        var notice = cut.Find("[data-testid=services-notice]");
+        Assert.Contains("c-callout--warn", notice.ClassName, StringComparison.Ordinal);
+        Assert.Contains("Stop requested for 1 of 2 services. Not for LM Studio server: LM Studio did not answer.", notice.TextContent, StringComparison.Ordinal);
+        Assert.Equal([("comfyui", HostServiceAction.Stop, (string?)null)], manager.Runs);
+    }
+
+    [Fact]
+    public void BulkWhollyRefused_StaysInTheDialog()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.RunFailures["comfyui"] = new HostServiceException("The agent is gone.");
+
+        var cut = ctx.Render<Services>();
+        cut.Find("[data-testid=select-comfyui]").Change(true);
+        cut.Find("[data-testid=bulk-restart]").Click();
+        cut.Find("[data-testid=bulk-dialog-confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.Contains("Nothing was restarted. ComfyUI: The agent is gone.", cut.Find("[data-testid=bulk-dialog-refusal]").TextContent, StringComparison.Ordinal));
+        Assert.Equal("true", cut.Find("[data-testid=bulk-dialog]").GetAttribute("data-open"));
+    }
+
+    [Fact]
+    public async Task AFailedReading_KeepsTheLastOne_AndItsStamp_WithReadAgain()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        var cut = ctx.Render<Services>();
+        string? at = cut.Find("[data-testid=services-updated]").GetAttribute("data-live-at");
+        Assert.False(string.IsNullOrEmpty(at));
+
+        manager.ListFailure = new HostServiceException("The agent of node dgx did not answer within 5 s.");
+        await cut.InvokeAsync(() => cut.Find("[data-testid=services-tabs-tab-managed]").Click()); // any render
+        cut.Find("[data-testid=protect-comfyui]").Click(); // an action reads again afterwards: that read fails
+
+        cut.WaitForAssertion(() => Assert.Contains("did not answer within 5 s", cut.Find("[data-testid=services-error]").TextContent, StringComparison.Ordinal));
+        Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]")); // the last good reading stays
+        Assert.Equal(at, cut.Find("[data-testid=services-updated]").GetAttribute("data-live-at")); // and its stamp does not move
+        Assert.Contains("reading from", cut.Find("[data-testid=services-stamp]").TextContent, StringComparison.Ordinal);
+
+        manager.ListFailure = null;
+        cut.Find("[data-testid=services-read-again]").Click();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=services-error]")));
+    }
+
+    [Fact]
+    public async Task ARefusalWithATransportError_ReadsInPlainWords()
+    {
+        // XC-05 (owner answer 2 on phase 6): a HostServiceException that carries the agent's transport error is printed through FailureText.
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        var cut = ctx.Render<Services>();
+
+        manager.ListFailure = new HostServiceException("The agent of node dgx is unreachable: Connection refused (127.0.0.1:9447)");
+        await cut.InvokeAsync(() => cut.Find("[data-testid=services-tabs-tab-managed]").Click());
+        cut.Find("[data-testid=protect-comfyui]").Click(); // the read after the action fails
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "The agent at 127.0.0.1:9447 refused the connection. Check that the agent runs on the node, then try again.",
+            cut.Find("[data-testid=services-error]").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("Connection refused", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Empty_OffersDiscoveredAsTheNextStep()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.Services.Clear();
+
+        var cut = ctx.Render<Services>();
+        cut.Find("[data-testid=services-empty-discovered]").Click();
+
+        Assert.Equal("true", cut.Find("[data-testid=services-tabs-tab-discovered]").GetAttribute("aria-selected"));
+        Assert.Contains("tab=discovered", ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StartDialog_OfAFailedService_SaysItFailed_AndAsksWithoutTheTypedName()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        var cut = ctx.Render<Services>();
+
+        cut.Find("[data-testid=start-dgx-dashboard]").Click();
+
+        Assert.Equal("Start DGX Dashboard?", cut.Find("[data-testid=service-dialog] h2").TextContent);
+        Assert.Contains("It failed (dead); if it fails again, the row says so.", cut.Find("[data-testid=service-dialog-effect]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=service-dialog-input]")); // Start of a protected service needs no name (today's rule)
+        cut.Find("[data-testid=service-dialog-confirm]").Click();
+        Assert.Equal([("dgx-dashboard", HostServiceAction.Start, (string?)null)], manager.Runs);
+    }
+
+    [Fact]
+    public void OpeningAndCancellingEveryDialog_ChangesNothing()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        var cut = ctx.Render<Services>();
+
+        foreach (string opener in new[] { "stop-comfyui", "restart-comfyui", "start-ss-vllm", "unprotect-sharp_wing", "remove-comfyui" })
+        {
+            cut.Find($"[data-testid={opener}]").Click();
+            foreach (var cancel in cut.FindAll("dialog[data-open=true] [data-testid$=-cancel]"))
+            {
+                cancel.Click();
+            }
+        }
+
+        Assert.Empty(manager.Runs);
+        Assert.Empty(manager.Updates);
+        Assert.Empty(manager.Removed);
+        Assert.Empty(manager.Autostarts);
     }
 }

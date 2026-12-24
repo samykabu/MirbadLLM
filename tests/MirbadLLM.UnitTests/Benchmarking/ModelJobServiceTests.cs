@@ -3,6 +3,7 @@ using TestContext = Xunit.TestContext;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
@@ -11,6 +12,8 @@ using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
+using MirbadLLM.Web;
+using MirbadLLM.Web.Components.Layout;
 using MirbadLLM.Web.Components.Pages;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
 
@@ -57,7 +60,7 @@ public sealed class ModelJobServiceTests : IDisposable
 
     private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null,
         Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null, IOwnershipStore? ownership = null,
-        TimeSpan? settle = null)
+        TimeSpan? settle = null, ILogger<ModelJobService>? logger = null)
     {
         var registry = new FakeModelRegistry().Add(Saved);
         var cluster = new FakeCluster().Running(Saved);
@@ -77,7 +80,7 @@ public sealed class ModelJobServiceTests : IDisposable
                 CandidateStartTimeout = TimeSpan.FromSeconds(10),
                 MemorySettleTimeout = settle ?? TimeSpan.FromSeconds(5),
             },
-            NullLogger<ModelJobService>.Instance,
+            logger ?? NullLogger<ModelJobService>.Instance,
             new ContainerNetworkTargets(),
             _ => inspection ?? WithMtp,
             scenarioFit: fit ?? ((node, request, _) => Task.FromResult<NodeFitResult?>(free is { } available ? new()
@@ -130,9 +133,10 @@ public sealed class ModelJobServiceTests : IDisposable
         using var ctx = RenderConsole(h);
         var page = ctx.Render<BenchmarkLibrary>();
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("tbody tr").Count));
-        Assert.Single(page.FindAll("section.bench-panel"));
-        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").Click());
-        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").GetAttribute("aria-pressed"));
+        // One family (the Almanac family both deployments share) in the list beside the one table (changes.md 5.2).
+        Assert.Single(page.FindAll("[data-testid=library-families] .c-ocard"), b => b.TextContent.Contains("Qwen family", StringComparison.Ordinal));
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta · 1").Click());
+        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta · 1").GetAttribute("aria-pressed"));
         Assert.Contains("Qwen B", Assert.Single(page.FindAll("tbody tr")).TextContent, StringComparison.Ordinal);
         await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "All hardware").Click());
         Assert.Equal(2, page.FindAll("tbody tr").Count);
@@ -161,33 +165,58 @@ public sealed class ModelJobServiceTests : IDisposable
             var page = firstView.Render<BenchmarkJobs>();
             page.WaitForAssertion(() => Assert.Contains("First", page.Markup, StringComparison.Ordinal));
             page.FindAll("label").Single(label => label.TextContent.Trim().StartsWith("First", StringComparison.Ordinal)).QuerySelector("input")!.Change(true);
-            page.FindAll("label").Single(label => label.TextContent.Trim().StartsWith("Benchmark target", StringComparison.Ordinal)).QuerySelector("input")!.Change(true);
+            page.Find("input[data-target='target']").Change(true);
 
             Button(page, "Check serving impact").Click();
-            page.WaitForAssertion(() => Assert.Contains("Eligible idle deployments cannot free enough memory", page.Find("[role=alert]").TextContent, StringComparison.Ordinal));
-            Assert.True(Button(page, "Queue benchmark job").HasAttribute("disabled"));
+            page.WaitForAssertion(() => Assert.Contains("Eligible idle deployments cannot free enough memory", page.Find("[data-testid=runner-blocker-node-a]").TextContent, StringComparison.Ordinal));
+            Assert.True(Button(page, "Queue job").HasAttribute("disabled"));
+            Assert.Contains("node-a reports a blocker", page.Find("[data-testid=runner-queue-why]").TextContent, StringComparison.Ordinal);
             Assert.Empty(h.Cluster.Stops);
 
             router.InFlight = false;
-            Button(page, "Check serving impact").Click();
-            page.WaitForAssertion(() => Assert.Contains("Proposed pauses: Serving chat", page.Markup, StringComparison.Ordinal));
-            Assert.True(Button(page, "Queue benchmark job").HasAttribute("disabled"));
-            page.Find("section[aria-label='Serving impact'] input[type=checkbox]").Change(true);
-            Assert.False(Button(page, "Queue benchmark job").HasAttribute("disabled"));
-            await Button(page, "Queue benchmark job").ClickAsync(new MouseEventArgs());
+            Button(page, "Check again").Click();
+            page.WaitForAssertion(() => Assert.Contains("Serving chat", page.Find("[data-testid=runner-impact-node-a]").TextContent, StringComparison.Ordinal));
+            Assert.True(Button(page, "Queue job").HasAttribute("disabled"));
+            Assert.Contains("until the pauses are allowed", page.Find("[data-testid=runner-queue-why]").TextContent, StringComparison.Ordinal);
+            page.Find("[data-testid=runner-allow-pauses]").Change(true);
+            page.WaitForAssertion(() => Assert.False(Button(page, "Queue job").HasAttribute("disabled")));
+            await Button(page, "Queue job").ClickAsync(new MouseEventArgs());
             await Task.WhenAny(h.Suite.ScenarioEntered.Task, h.Jobs.WhenIdleAsync()).WaitAsync(TimeSpan.FromSeconds(15), ct);
             var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
             Assert.True(h.Suite.ScenarioEntered.Task.IsCompleted, job.Note ?? job.Evaluation);
+
+            // While its runner is live the top bar counts the job on Evaluate (redesign shell item 1).
+            Assert.Equal(1, h.Jobs.ScenarioPlansRunning);
+            // The runner lists it under Current jobs, with Cancel… and the count the top bar uses.
+            Assert.Equal("Job queued. You can close this page while it runs.", page.Find("[data-testid=runner-queue-result]").TextContent.Trim());
+            page.WaitForAssertion(() => Assert.NotNull(page.Find($"[data-testid=runner-job-cancel-{job.Id:N}]")));
+            Assert.Matches("^(Queued|Running)$", page.Find($"[data-testid=runner-job-state-{job.Id:N}]").TextContent.Trim());
+            Assert.StartsWith("1 job running or queued", page.Find("[data-testid=runner-jobs-note]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("1 job running", firstView.Render<TopBarLive>().Find("[data-testid=goal-count-evaluate]").GetAttribute("title"));
+            // On the job's Evidence Board the second bar counts it too and names it as the board does.
+            var bar = firstView.Render<SubNav>(p => p.Add(x => x.Address, $"jobs?job={job.Id:N}"));
+            bar.WaitForAssertion(() => Assert.Equal(JobRecovery.Title(job), bar.Find(".c-here b").TextContent));
+            Assert.Equal("1", bar.Find("[data-testid=subnav-count-evidence]").TextContent);
         }
 
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
         await using var secondView = RenderConsole(h);
         var reconnected = secondView.Render<BenchmarkJobs>();
-        reconnected.WaitForAssertion(() => Assert.False(Button(reconnected, "Cancel remaining trials").HasAttribute("disabled")));
-        await Button(reconnected, "Cancel remaining trials").ClickAsync(new MouseEventArgs());
+        var key = (await h.Store.ScenarioJobsAsync(ct)).Single().Id.ToString("N");
+        // Cancel asks first: the row's Cancel… opens the dialog and nothing is cancelled until it is confirmed.
+        reconnected.WaitForAssertion(() => Assert.NotNull(reconnected.Find($"[data-testid=runner-job-cancel-{key}]")));
+        await reconnected.Find($"[data-testid=runner-job-cancel-{key}]").ClickAsync(new MouseEventArgs());
+        Assert.Equal(1, h.Jobs.ScenarioPlansRunning);
+        Assert.Equal("true", reconnected.Find("[data-testid=runner-cancel-dialog]").GetAttribute("data-open"));
+        await reconnected.Find("[data-testid=runner-cancel-dialog-confirm]").ClickAsync(new MouseEventArgs());
         await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
-        Button(reconnected, "Refresh results").Click();
-        reconnected.WaitForAssertion(() => Assert.Contains("Evaluation: Cancelled · Serving restoration: Verified", reconnected.Markup, StringComparison.Ordinal));
+        Assert.Equal(0, h.Jobs.ScenarioPlansRunning);
+        Assert.Empty(secondView.Render<TopBarLive>().FindAll("[data-testid=goal-count-evaluate]"));
+        var cancelled = (await h.Store.ScenarioJobsAsync(ct)).Single();
+        Assert.Equal(("Cancelled", "Verified"), (cancelled.Evaluation, cancelled.Restoration));
+        // A finished job leaves the runner's Current jobs; it is on the Evidence Board under All jobs.
+        reconnected.Find("[data-testid=runner-jobs-refresh]").Click();
+        reconnected.WaitForAssertion(() => Assert.NotNull(reconnected.Find("[data-testid=runner-jobs-empty]")));
         Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
     }
@@ -533,6 +562,71 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal([4096, 8192, 4096], h.Cluster.Launches.Select(l => l.Definition.MaxModelLen));
         Assert.Equal([target.Id, target.Id], h.Suite.ScenarioTargets);
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    [Fact]
+    public async Task ANodeThatThrowsSavesAPlainSentenceAndLogsTheException()
+    {
+        // Owner decision 3 on phase 3: an exception's message never reaches the job's record; the server log keeps it.
+        int checksOnA = 0;
+        var thrown = new IOException(@"C:\secret\fit.json is locked by another process");
+        var log = new ExceptionLogger();
+        var h = Create(logger: log, fit: (node, request, _) =>
+        {
+            if (node == "node-a" && ++checksOnA > 1)
+            {
+                throw thrown;
+            }
+
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = 120, NeedGiB = request.Definition!.MemoryBudgetGiB,
+                Fits = true, FitsPhysicalCapacity = true, Message = "120 GiB free"
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var onA = Saved with { Id = "on-a", ServedName = "On A", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var onB = onA with { Id = "on-b", ServedName = "On B", Placement = new ModelPlacement("node-b") };
+        h.Registry.Add(onA).Add(onB);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [onA.Id, onB.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("The job could not start on node-a. A file on this host could not be read or written.", job.Outcomes![0].Reason);
+        string saved = await File.ReadAllTextAsync(Directory.GetFiles(_dataPath, $"{job.Id:N}*", SearchOption.AllDirectories).Single(), ct);
+        Assert.DoesNotContain("secret", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("IOException", saved, StringComparison.Ordinal);
+        Assert.Contains(log.Exceptions, e => ReferenceEquals(e, thrown));
+    }
+
+    /// <summary>Keeps the exceptions logged, so a test can see the log has what the record does not.</summary>
+    private sealed class ExceptionLogger : ILogger<ModelJobService>
+    {
+        private readonly List<Exception> _exceptions = [];
+
+        public IReadOnlyList<Exception> Exceptions
+        {
+            get
+            {
+                lock (_exceptions) return [.. _exceptions];
+            }
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (exception is not null)
+            {
+                lock (_exceptions) _exceptions.Add(exception);
+            }
+        }
     }
 
     [Fact]
@@ -981,19 +1075,22 @@ public sealed class ModelJobServiceTests : IDisposable
         var trial = new ScenarioTrial(4096,1,new(1,null,null,null,"private output"),null);
         var run = new ScenarioExecution(Guid.NewGuid(),revision,Saved,now,[trial],"Completed",now);
         using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddSingleton(h.Store);
         ctx.Services.AddHttpClient();
         ctx.Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
         ctx.Services.AddSingleton<AlmanacPublisher>();
-        var cut = ctx.Render<global::MirbadLLM.Web.Components.Ui.ScenarioShare>(p=>p.Add(c=>c.Run,run).Add(c=>c.Trial,trial));
-        cut.Find("button").Click();
+        // The share dialog of the job page (option C): the options on the left, the public snapshot on the right.
+        var cut = ctx.Render<global::MirbadLLM.Web.Components.Ui.CScope>(s => s.AddChildContent<global::MirbadLLM.Web.Components.Ui.ScenarioShare>(p=>p.Add(c=>c.Run,run).Add(c=>c.Trial,trial)));
+        cut.Find("[data-testid=share-open]").Click();
+        cut.WaitForAssertion(()=>Assert.NotNull(cut.Find("[data-testid=share-publish-json]")));
         var source=cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source;
-        Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent);
-        cut.FindAll("input[type=checkbox]")[^1].Change(true);
-        cut.WaitForAssertion(()=>Assert.Contains(input.Name,cut.Find("pre").TextContent));
+        Assert.DoesNotContain(input.Name,cut.Find("[data-testid=share-publish-json]").TextContent);
+        cut.FindAll("[data-testid=share-options] input[type=checkbox]")[^1].Change(true);
+        cut.WaitForAssertion(()=>Assert.Contains(input.Name,cut.Find("[data-testid=share-publish-json]").TextContent));
         Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
-        cut.FindAll("input[type=checkbox]")[^1].Change(false);
-        cut.WaitForAssertion(()=>Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent));
+        cut.FindAll("[data-testid=share-options] input[type=checkbox]")[^1].Change(false);
+        cut.WaitForAssertion(()=>Assert.DoesNotContain(input.Name,cut.Find("[data-testid=share-publish-json]").TextContent));
         Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
     }
 
@@ -1007,16 +1104,18 @@ public sealed class ModelJobServiceTests : IDisposable
         ctx.Services.AddSingleton(h.Store);
         ctx.Services.AddSingleton(h.Jobs);
         ctx.Services.AddSingleton<IModelRegistry>(h.Registry);
+        ctx.Services.AddSingleton(new global::MirbadLLM.Web.Components.Ui.Toasts());
         var cut = ctx.Render<global::MirbadLLM.Web.Components.Pages.Scenarios>();
-        void Click(string label) => cut.FindAll("button").Single(b => b.TextContent == label).Click();
-        Click("Use invoice extraction preset");
+        Task Click(string testId) => cut.WaitForElement($"[data-testid={testId}]").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await Click("scenarios-first-example"); // no scenario yet: start from the invoice example, which asks first
+        await Click("scenario-example-dialog-confirm");
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
             Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII="), "invoice.png", contentType: "image/png"));
-        Click("Add input");
-        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Markup));
+        await Click("input-add");
+        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Find("[data-testid=scenario-inputs]").TextContent));
         Assert.Empty(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
-        Click("Save private revision");
-        cut.WaitForAssertion(() => Assert.Contains("Private revision saved.", cut.Markup));
+        await Click("scenario-save");
+        cut.WaitForAssertion(() => Assert.StartsWith("Revision 1 saved at ", cut.Find("[data-testid=scenario-save-result]").TextContent.Trim(), StringComparison.Ordinal));
         Assert.DoesNotContain("Qwen · qwen", cut.Markup);
         var revision = Assert.Single(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
         Assert.Equal("invoice.png",Assert.Single(revision.Inputs!).Name);
@@ -1272,12 +1371,13 @@ public sealed class ModelJobServiceTests : IDisposable
         string text = cut.Find("[data-testid=job-maintenance]").TextContent;
         if (nodeScoped)
         {
-            Assert.Contains("models on node pc will be refused with 503", text, StringComparison.Ordinal);
-            Assert.Contains("Other nodes keep serving", text, StringComparison.Ordinal);
+            Assert.Contains("Pauses pc for about 1 min", text, StringComparison.Ordinal);
+            Assert.Contains("Clients of Qwen get 503", text, StringComparison.Ordinal);
         }
         else
         {
-            Assert.Contains("External API calls will be refused with 503", text, StringComparison.Ordinal);
+            Assert.Contains("Pauses the API for every model for about 1 min", text, StringComparison.Ordinal);
+            Assert.Contains("Clients of every model get 503", text, StringComparison.Ordinal);
             Assert.DoesNotContain("node", text, StringComparison.Ordinal);
         }
     }

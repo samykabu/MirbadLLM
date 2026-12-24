@@ -1,58 +1,118 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
-<button class="btn btn-outline-secondary" type="button" aria-expanded="@_open.ToString().ToLowerInvariant()" @onclick="Toggle">Share this trial</button>
-@if (_open)
-{
-    @if (_zip is not null)
-    {
-        <a download="scenario-files.zip" href="@_zip">Download private files (.zip)</a>
-    }
-    <p>The public record includes the model, repository, hardware, context, exact prompt, scenario description and trial timings.</p>
-    <label>Public conclusion (optional)<textarea class="form-control" maxlength="512" rows="2" @bind="_conclusion"></textarea></label>
-    <label>Catalog family override (optional) <input class="form-control" maxlength="120" placeholder="Gemma 3 12B" @bind="_family" /></label>
-    <label><input type="checkbox" @bind="_output" /> Include full response</label>
-    @if (_entries.Count > 0) { <label><input type="checkbox" @bind="_files" /> Include downloadable files (@string.Join(", ",_entries.Select(f => f.Name)))</label> }
-    @if (_summary is { } summary && (summary.Reviewers + summary.Wins + summary.Losses + summary.Ties + summary.CannotJudge > 0))
-    {
-        <label><input type="checkbox" @bind="_shareRatings" /> Publish rubric, reviewer count, average scores and blind preference counts</label>
-        @if (_shareRatings && summary.Comments.Count > 0) { <label><input type="checkbox" @bind="_shareComments" /> Include reviewer-approved anonymous comments</label> }
-    }
-    <label><input type="checkbox" @bind="_evidence" /> Include method and coverage: planned windows and trials, completed, failed and skipped counts (no error text)</label>
-    @if (Trial.Checks is { Count: > 0 }) { <label><input type="checkbox" @bind="_checks" /> Include field names and match results</label> }
-    @foreach (var input in Run.Scenario.Inputs ?? [])
-    {
-        <label><input type="checkbox" @key="(input.Id, _error)" checked="@(_shared.ContainsKey(input.Id) || _loading.ContainsKey(input.Id))" @onchange="e => ShareInputAsync(input,e.Value is true)" /> Share entire original file · @input.Name</label>
-    }
-    @if (_error is not null) { <p role="alert">@_error</p> }
-    @if (_loading.Count > 0) { <p role="status">Preparing selected inputs…</p> }
-    else
-    {
-        <AlmanacSubmit AllowRevisions="true" PublicationChanged="PublicationChanged" @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments,_conclusion,_evidence)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, new ScenarioEvidenceOptions(_evidence, _evidence), _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
-    }
-}
+@inject AlmanacPublisher Publisher
+@* Share one trial (changes.md 4.23, review BT-11): "Share this trial…" opens a wide dialog with the sharing options on
+   the left and the public snapshot on the right (AlmanacSubmit, embedded), with the line that it becomes visible to
+   everyone before Publish, the status check and Withdraw… (which asks first, AlmanacWithdrawal), and the private files
+   to download. Every option starts unticked each time the dialog opens. A refusal stays in the dialog. *@
+<ActionButton Small="true" Icon="upload" DisabledReason="@DisabledReason" OnClick="OpenAsync" aria-haspopup="@(DisabledReason is null ? "dialog" : null)"
+              TestId="share-open">Share this trial…</ActionButton>
+<ConfirmDialog @bind-Open="_open" Wide="true" Title="@($"Share this trial · {Label}")" CancelLabel="Close" ConfirmLabel="@(_submit?.PublishLabel ?? "Publish to Model Almanac")"
+               Action="PublishAsync" ConfirmDisabled="@(PublishOff is not null)" ConfirmDisabledReason="@PublishOff" TestId="share-dialog">
+    <ChildContent>
+        @if (_open)
+        {
+            <div class="c-g">
+                <div class="c-col c-s6 c-stack" data-testid="share-options">
+                    <p>The public record holds the model, its repository and hardware, the context, the exact prompt, the scenario description and the timings of this trial, and what you tick below. Nothing else leaves this installation.</p>
+                    <div class="c-field">
+                        <label for="@($"{_id}-conclusion")">Public conclusion <span class="c-muted">(optional, up to 512 characters)</span></label>
+                        <textarea class="c-input" id="@($"{_id}-conclusion")" maxlength="512" rows="2" @bind="_conclusion"></textarea>
+                    </div>
+                    <div class="c-field">
+                        <label for="@($"{_id}-family")">Catalog family override <span class="c-muted">(optional, up to 120)</span></label>
+                        <input class="c-input" id="@($"{_id}-family")" maxlength="120" placeholder="Gemma 3 12B" @bind="_family" />
+                    </div>
+                    <label class="c-check"><input type="checkbox" @bind="_output" /> <span>Include the full response</span></label>
+                    @if (_entries.Count > 0)
+                    {
+                        <label class="c-check"><input type="checkbox" @bind="_files" /> <span>Include downloadable files <span class="c-muted c-small">(@string.Join(", ", _entries.Select(f => f.Name)))</span></span></label>
+                    }
+                    @if (_summary is { } summary && (summary.Reviewers + summary.Wins + summary.Losses + summary.Ties + summary.CannotJudge > 0))
+                    {
+                        <label class="c-check"><input type="checkbox" @bind="_shareRatings" /> <span>Publish rubric, reviewer count, average scores and blind preference counts</span></label>
+                        @if (_shareRatings && summary.Comments.Count > 0)
+                        {
+                            <label class="c-check"><input type="checkbox" @bind="_shareComments" /> <span>Include reviewer-approved anonymous comments</span></label>
+                        }
+                    }
+                    <label class="c-check"><input type="checkbox" @bind="_evidence" /> <span>Include method and coverage: planned windows and trials, completed, failed and skipped counts (no error text)</span></label>
+                    @if (Trial.Checks is { Count: > 0 })
+                    {
+                        <label class="c-check"><input type="checkbox" @bind="_checks" /> <span>Include field names and match results</span></label>
+                    }
+                    @foreach (var input in Run.Scenario.Inputs ?? [])
+                    {
+                        <label class="c-check"><input type="checkbox" @key="(input.Id, _error)" checked="@(_shared.ContainsKey(input.Id) || _loading.ContainsKey(input.Id))" @onchange="e => ShareInputAsync(input, e.Value is true)" /> <span>Share the entire original file · @input.Name</span></label>
+                    }
+                </div>
+                <div class="c-col c-s6 c-stack c-sh-snap" data-testid="share-snapshot">
+                    @if (_error is not null)
+                    {
+                        <Callout Title="@_error" Announce="true" TestId="share-error">Untick "Share the entire original file", then try again.</Callout>
+                    }
+                    @if (_loading.Count > 0)
+                    {
+                        <p role="status" data-testid="share-preparing">Preparing selected inputs…</p>
+                    }
+                    else
+                    {
+                        <AlmanacSubmit @ref="_submit" Embedded="true" AllowRevisions="true" PublicationChanged="OnChangedAsync" TestId="share-publish"
+                                       @key="(_output, _files, _family, _checks, InputKey, _shareRatings, _shareComments, _conclusion, _evidence)" Source="@PublicationSource"
+                                       Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, new ScenarioEvidenceOptions(_evidence, _evidence), _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
+                    }
+                </div>
+            </div>
+        }
+    </ChildContent>
+    <FooterNote>
+        @if (_zip is not null)
+        {
+            <a download="scenario-files.zip" href="@_zip" data-testid="share-zip"><Icon Name="download" />Download private files (.zip)</a>
+        }
+    </FooterNote>
+</ConfirmDialog>
 @code {
     [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;
     [Parameter, EditorRequired] public ScenarioTrial Trial { get; set; } = default!;
     /// <summary>Raised after a publish, status check or withdrawal; every sharing option stays off until ticked.</summary>
     [Parameter] public EventCallback PublicationChanged { get; set; }
-    private bool _checks, _open, _output, _files, _evidence;
+    /// <summary>Which trial, for the dialog's title: "4K·1 of example-8b-instruct".</summary>
+    [Parameter] public string Label { get; set; } = "";
+    /// <summary>Why sharing is off (the execution has not finished); null when it is on.</summary>
+    [Parameter] public string? DisabledReason { get; set; }
+
+    private static int _next;
+    private readonly string _id = $"share-{Interlocked.Increment(ref _next)}";
+    private AlmanacSubmit? _submit;
+    private bool _checks, _open, _output, _files, _evidence, _configured;
     private string? _zip, _family, _conclusion;
     private IReadOnlyList<ScenarioFile> _entries = [];
-    private Dictionary<Guid,ScenarioFile> _shared = [];
-    private string InputKey => string.Join("-",_shared.Keys.Order());
+    private Dictionary<Guid, ScenarioFile> _shared = [];
+    private string InputKey => string.Join("-", _shared.Keys.Order());
+
+    /// <summary>Why Publish is off in the dialog, said next to it; null when it can publish.</summary>
+    private string? PublishOff =>
+        !_configured ? "Off: no publisher credential."
+        : _loading.Count > 0 ? "Off while the selected inputs are read."
+        : _error is not null ? "Off until the sample is smaller."
+        : null;
+
     private string PublicationSource
     {
         get
         {
             var trial = $"scenario/{Run.Id}/{Trial.Window}/{Trial.Repetition}";
-            if (Run.Scenario.Rubric is {Count:>0}) return _shareRatings ? trial + "/review" : trial;
-            return Run.Scenario.Inputs is {Count: > 0} || !string.IsNullOrWhiteSpace(Run.Scenario.Expected)
+            if (Run.Scenario.Rubric is { Count: > 0 }) return _shareRatings ? trial + "/review" : trial;
+            return Run.Scenario.Inputs is { Count: > 0 } || !string.IsNullOrWhiteSpace(Run.Scenario.Expected)
                 ? trial : $"{trial}/{_output}/{_files}";
         }
     }
-    private readonly Dictionary<Guid,int> _loading = [];
+
+    private readonly Dictionary<Guid, int> _loading = [];
     private int _generation;
     private string? _error;
+
     private async Task ShareInputAsync(ScenarioInput input, bool include)
     {
         _error = null;
@@ -68,23 +128,41 @@
         {
             var data = await Store.ReadInputAsync(input);
             if (_loading.GetValueOrDefault(input.Id) != generation) return;
-            if (data.Original.Length > 180000 || _shared.Values.Sum(f => f.Base64!.Length) + ((data.Original.Length+2)/3)*4 > 240000)
+            if (data.Original.Length > 180000 || _shared.Values.Sum(f => f.Base64!.Length) + ((data.Original.Length + 2) / 3) * 4 > 240000)
                 throw new InvalidOperationException("Selected inputs exceed the public snapshot size limit. Publish a smaller sample.");
-            _shared[input.Id] = new ScenarioFile(input.Name,null,Convert.ToBase64String(data.Original));
+            _shared[input.Id] = new ScenarioFile(input.Name, null, Convert.ToBase64String(data.Original));
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException or InvalidDataException)
-        { if (_loading.GetValueOrDefault(input.Id) == generation) _error = ex.Message; }
+        {
+            if (_loading.GetValueOrDefault(input.Id) == generation)
+                _error = ex is InvalidOperationException ? ex.Message : $"{input.Name} could not be read. Untick it, or try again in a moment.";
+        }
         finally { if (_loading.GetValueOrDefault(input.Id) == generation) _loading.Remove(input.Id); }
     }
+
     private bool _shareRatings, _shareComments;
     private ReviewSummary? _summary;
-    private ReviewSummary? PublicReview => !_shareRatings || _summary is null ? null : _summary with {Comments = _shareComments ? _summary.Comments : []};
-    private async Task Toggle()
+    private ReviewSummary? PublicReview => !_shareRatings || _summary is null ? null : _summary with { Comments = _shareComments ? _summary.Comments : [] };
+
+    /// <summary>Opens the dialog with every option unticked, the private files packed and the review summary read.</summary>
+    private async Task OpenAsync()
     {
-        _shareRatings = _shareComments = false; _summary = null; _loading.Clear(); _open = !_open; _checks = false; _shared.Clear(); _error = null;
-        _output = _files = _evidence = false; _conclusion = null;
-        _entries = _open && Trial.Sample is { } s ? ScenarioPublication.Files(s.Output) : [];
-        if (_open && Run.Scenario.Rubric is {Count:>0}) _summary = await Store.SummarizeReviewsAsync(Run,Trial);
+        _shareRatings = _shareComments = false; _summary = null; _loading.Clear(); _checks = false; _shared.Clear(); _error = null;
+        _output = _files = _evidence = false; _conclusion = null; _family = null;
+        _entries = Trial.Sample is { } s ? ScenarioPublication.Files(s.Output) : [];
         _zip = _entries.Count > 0 ? "data:application/zip;base64," + Convert.ToBase64String(ScenarioPublication.Zip(_entries)) : null;
+        _configured = await Publisher.IsConfiguredAsync();
+        if (Run.Scenario.Rubric is { Count: > 0 }) _summary = await Store.SummarizeReviewsAsync(Run, Trial);
+        _open = true;
+    }
+
+    private Task<Outcome?> PublishAsync() =>
+        _submit is null ? Task.FromResult<Outcome?>(Outcome.Fail("The snapshot is not ready yet. Try again in a moment.")) : _submit.PublishFromDialogAsync();
+
+    /// <summary>A status check or a withdrawal changed what the snapshot pane knows: redraw the confirm label, tell the page.</summary>
+    private async Task OnChangedAsync()
+    {
+        StateHasChanged();
+        await PublicationChanged.InvokeAsync();
     }
 }

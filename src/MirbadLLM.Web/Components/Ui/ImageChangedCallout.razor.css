@@ -1,0 +1,2 @@
+/* Layout only: the image ids are long words; they wrap instead of widening a narrow window. */
+.c-ic-refusal { overflow-wrap: anywhere; }

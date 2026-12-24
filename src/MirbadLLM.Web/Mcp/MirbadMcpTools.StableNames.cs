@@ -50,7 +50,7 @@ public sealed partial class MirbadMcpTools
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            throw new McpException(ex.Message + " No state was changed.");
+            throw Refusal(ex, " No state was changed.");
         }
 
         return await GetStableName(name.Trim(), ct).ConfigureAwait(false);

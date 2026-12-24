@@ -3,13 +3,9 @@
 
 <PageTitle>Services · MirbadLLM</PageTitle>
 
-<PageHeader Title="Services">
-    <Subtitle>
-        Daemons, containers and Windows services that share a node's memory with the models. Stop what you don't need to free
-        memory; autostart decides what comes back after a reboot. Each node's page has the same list under its Services tab.
-    </Subtitle>
-</PageHeader>
-
-@* The body is the node's Services tab (NodeServices), with the node selector: it opens on ?node=, else on a node whose agent
-   manages services, and explains the ones that can't. *@
-<NodeServices ShowNodeSelector="true" TestId="services-body" />
+@* Operate > Services (option C's screen "services"): the one home of a node's services (changes.md 6.30, FL-19). The
+   body is NodeServices with its page head: the node choice (it opens on ?node=, else on a node whose agent manages
+   services, and explains the ones that can't), five figures, and one switch Managed / Discovered. *@
+<CPage TestId="services-page">
+    <NodeServices ShowNodeSelector="true" TestId="services-body" />
+</CPage>

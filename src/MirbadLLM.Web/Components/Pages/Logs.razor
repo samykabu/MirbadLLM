@@ -4,58 +4,315 @@
 @inject IModelRegistry Registry
 @inject IModelRuntime Runtime
 @inject IJSRuntime JS
+@inject IServiceProvider Services
+@* A model's log (redesign option C, screen "model-logs"; changes.md 2.28 to 2.31; review MO-22, D-09). One window
+   tall: the model's header, then one card whose pane is the only part that scrolls (Logs.razor.css).
+   The runtime's output comes as plain lines: the last 200 the node has, then what it prints (IModelRuntime
+   .StreamLogsAsync). The page keeps 2,000. Lines are appended in batches of 100 ms. A stream that fails or ends is
+   said so above the lines, which stay; the page asks again by itself while that can help, and Reconnect asks now.
+   Find, the level filter, Pause, Wrap and Timestamps work on the lines the page holds, nothing older. *@
 
 <PageTitle>@(_servedName ?? Id) · Logs · MirbadLLM</PageTitle>
 
+<CPage TestId="logs">
+<div class="c-lg">
 @if (_notFound)
 {
-    <PageHeader Title="Logs" BackHref="models" BackLabel="Models" />
-    <EmptyState Title="@($"No model called \"{Id}\"")" TestId="logs-not-found">
-        <ChildContent><p>It may have been deleted. Pick a model from the list to see its container log.</p></ChildContent>
-        <Actions><a class="btn btn-outline-secondary" href="models">Go to Models</a></Actions>
-    </EmptyState>
+    <PageHeader Title="Logs" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Model not found">
+            <EmptyState Icon="search" Title="@($"No model called \"{Id}\"")" TestId="logs-not-found">
+                <ChildContent>It may have been deleted. Pick a model from the list to see its log.</ChildContent>
+                <Actions><ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton></Actions>
+            </EmptyState>
+        </Card>
+    </GridRow>
 }
-else
+else if (_servedName is not null)
 {
-    <ModelHeader ModelId="@(Id ?? "")" Current="logs" />
+    <ModelHeader ModelId="@(Id ?? "")" Current="logs" StatusChanged="OnHeaderStatus" />
 
-    <div class="toolbar logs-toolbar">
-        <div class="form-check form-switch switch-row">
-            <input class="form-check-input" type="checkbox" role="switch" id="autoscroll" checked="@_autoScroll" @onchange="OnAutoScrollChanged" />
-            <label class="form-check-label" for="autoscroll">Follow new lines</label>
-        </div>
-        <span class="muted logs-source">The last 200 lines of <span class="num">ss-@Id</span>, then live output.</span>
-        <span class="spacer"></span>
-        <span class="muted num" data-testid="log-count">@_lines.Count.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) lines@(_lines.Count >= MaxLines ? $" (oldest dropped past {MaxLines:#,0})" : "")</span>
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="log-download" disabled="@(_lines.Count == 0)"
-                aria-label="@($"Download the {_lines.Count} lines shown as a text file")" @onclick="DownloadAsync">
-            <Icon Name="download" /> Download
-        </button>
-    </div>
-
-    <pre id="log-container" class="log-pane @(_lines.Count == 0 ? "log-pane--empty" : null)" role="log" aria-label="@($"Container log for {Id}")" tabindex="0"
-         data-testid="log-container">@(_lines.Count == 0 ? "Waiting for output…" : string.Join('\n', _lines))</pre>
+    <GridRow Fill="true">
+        <Card Span="12" Label="@($"Log of {_servedName}")" Flush="true" BodyClass="c-lg-body" TestId="logs-card">
+            <Tools>
+                @if (Live)
+                {
+                    <button type="button" class="c-switch" role="switch" aria-checked="@(Following ? "true" : "false")" data-testid="log-follow"
+                            @onclick="ToggleFollow"><i></i>Follow new lines</button>
+                    @if (_paused)
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="play" OnClick="_ => Resume()" TestId="log-resume">Resume · @Count(_waitingCount) new</ActionButton>
+                    }
+                    else
+                    {
+                        <ActionButton Small="true" Icon="pause" OnClick="_ => Pause()" TestId="log-pause">Pause</ActionButton>
+                    }
+                }
+                else
+                {
+                    <span class="c-off-pair">
+                        <span class="c-why-off" id="log-follow-why" data-testid="log-follow-why">no stream</span>
+                        <button type="button" class="c-switch" role="switch" aria-checked="false" disabled aria-describedby="log-follow-why" data-testid="log-follow"><i></i>Follow new lines</button>
+                    </span>
+                    <ActionButton Small="true" Icon="pause" DisabledReason="no stream" TestId="log-pause">Pause</ActionButton>
+                }
+                <input class="@(NoMatch ? "c-input c-is-invalid" : "c-input")" type="search" placeholder="Find in the lines shown" aria-label="Find in the log lines"
+                       @bind="_find" @bind:event="oninput" @bind:after="OnFindChanged" @onkeydown="OnFindKey" data-testid="log-find" />
+                @if (_find.Length > 0 && _matches > 0)
+                {
+                    <span class="c-row">
+                        <span class="c-small c-muted" role="status" data-testid="log-match">@(_match < 0 ? $"{Count(_matches)} {(_matches == 1 ? "match" : "matches")}" : $"{Count(_match + 1)} of {Count(_matches)}")</span>
+                        <ActionButton Small="true" IconOnly="true" Icon="chevron-left" Label="Previous match" OnClick="_ => Step(-1)" TestId="log-prev" />
+                        <ActionButton Small="true" IconOnly="true" Icon="chevron-right" Label="Next match" OnClick="_ => Step(1)" TestId="log-next" />
+                    </span>
+                }
+                <div class="c-seg" role="group" aria-label="Level">
+                    <button type="button" aria-pressed="@(_level == LogLineLevel.None ? "true" : "false")" data-testid="log-level-all" @onclick="() => SetLevel(LogLineLevel.None)">All · @Count(_all)</button>
+                    <button type="button" aria-pressed="@(_level == LogLineLevel.Warning ? "true" : "false")" data-testid="log-level-warnings" @onclick="() => SetLevel(LogLineLevel.Warning)">Warnings · @Count(_warnings)</button>
+                    <button type="button" aria-pressed="@(_level == LogLineLevel.Error ? "true" : "false")" data-testid="log-level-errors" @onclick="() => SetLevel(LogLineLevel.Error)">Errors · @Count(_errors)</button>
+                </div>
+                <button type="button" class="c-switch" role="switch" aria-checked="@(_wrap ? "true" : "false")" data-testid="log-wrap" @onclick="() => _wrap = !_wrap"><i></i>Wrap</button>
+                <button type="button" class="c-switch" role="switch" aria-checked="@(_times ? "true" : "false")" data-testid="log-times" @onclick="() => _times = !_times"><i></i>Timestamps</button>
+                <div class="c-right">
+                    <ActionButton Small="true" Icon="download" DisabledReason="@(_lines.Count == 0 ? "nothing to download yet" : null)" OnClick="_ => DownloadAsync()"
+                                  Label="@($"Download the {Count(_all)} {(_all == 1 ? "line" : "lines")} on this page as a text file")" TestId="log-download">Download</ActionButton>
+                </div>
+            </Tools>
+            <ChildContent>
+                @if (HasNotice)
+                {
+                    <div class="c-cb c-lg-note">
+                        @if (_paused)
+                        {
+                            <Callout Tone="Tone.Idle" Icon="pause" Announce="true" TestId="log-paused"
+                                     Title="@($"Paused at {Time(_pausedAt)} · {Count(_waitingCount)} new {(_waitingCount == 1 ? "line is" : "lines are")} waiting")">
+                                <ChildContent>The stream stays open and keeps its lines; only the view stands still, so you can read and select. Resume adds them and follows again.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="_ => Resume()">Resume</ActionButton></Actions>
+                            </Callout>
+                        }
+                        @if (_stopped == StreamState.Lost)
+                        {
+                            <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="@($"Log stream lost at {Time(_stoppedAt)}: {_cause}")" TestId="log-lost">
+                                <ChildContent>
+                                    @(_lines.Count > 0 ? "The lines below are kept; nothing newer is shown." : "No line was read.")
+                                    The model's state in the header comes from another reading and is still current. @Tries
+                                </ChildContent>
+                                <Actions>
+                                    <ActionButton Small="true" Icon="refresh" OnClick="_ => Reconnect()" TestId="log-reconnect">Reconnect now</ActionButton>
+                                    @if (_nodeId is not null)
+                                    {
+                                        <ActionButton Small="true" Href="@ObjectLinks.Node(_nodeId)">Open @_nodeId</ActionButton>
+                                    }
+                                </Actions>
+                            </Callout>
+                        }
+                        else if (_stopped == StreamState.Ended && _lines.Count > 0)
+                        {
+                            <Callout Tone="Tone.Busy" Icon="info" Announce="true" Title="@($"The stream ended at {Time(_stoppedAt)}: the runtime closed its output")" TestId="log-ended">
+                                <ChildContent>
+                                    That happens when the model stops or restarts, or its container or process is replaced. The lines below are
+                                    from the run that ended. Reconnect reads the last @Tail lines the node has now and adds them under these. @Tries
+                                </ChildContent>
+                                <Actions>
+                                    <ActionButton Small="true" Icon="refresh" OnClick="_ => Reconnect()" TestId="log-reconnect">Reconnect</ActionButton>
+                                    <ActionButton Small="true" Href="@ObjectLinks.Model(Id!)">Overview</ActionButton>
+                                </Actions>
+                            </Callout>
+                        }
+                        @if (NoMatch)
+                        {
+                            <Callout Tone="Tone.Busy" Icon="search" Title="@($"No line matches \"{_find}\"")" TestId="log-no-match">
+                                <ChildContent>The search covers the @Count(_shown.Count) @(_shown.Count == 1 ? "line" : "lines") shown on this page, not older output. Download holds the lines on this page and goes no further back either.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="_ => ClearFind()" TestId="log-find-clear">Clear the find box</ActionButton></Actions>
+                            </Callout>
+                        }
+                        @if (NoneOfLevel)
+                        {
+                            <Callout Tone="Tone.Idle" Icon="info" Title="@(_level == LogLineLevel.Error ? "No line on this page carries an error word" : "No line on this page carries a warning word")" TestId="log-no-level">
+                                <ChildContent>A line counts as an error when it carries ERROR, CRITICAL or FATAL, and as a warning when it carries WARNING or WARN. A line that continues one without such a word is under All.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="_ => SetLevel(LogLineLevel.None)" TestId="log-level-clear">Show all lines</ActionButton></Actions>
+                            </Callout>
+                        }
+                    </div>
+                }
+                <div class="c-scroll c-lg-pane" id="log-container" @ref="_pane" role="log" tabindex="0" aria-label="@PaneLabel" data-testid="log-container">
+                    @if (_lines.Count > 0)
+                    {
+                        <pre class="@(_wrap ? "c-log c-log--wrap" : "c-log")">@{ int mark = 0; }@foreach (var line in _shown)
+                        {<span @key="line.Number" class="@LineClass(line)">@if (_times){<span class="c-d">@Stamp(line)</span>}@foreach (var part in LogLines.Parts(line.Text, line.Note ? "" : _find)){if (part.Match){<mark aria-current="@(mark++ == _match ? "true" : null)">@part.Text</mark>}else{<text>@part.Text</text>}}@("\n")</span>}</pre>
+                    }
+                    else if (_stopped == StreamState.Ended || _state == StreamState.Ended)
+                    {
+                        <EmptyState Icon="clock" Title="No output to show" TestId="log-none">
+                            <ChildContent>
+                                @(_nodeId is null ? "There is" : $"{_nodeId} has") no output of @_servedName now. A model that is Stopped, or has not run since its node
+                                restarted, has none; the header says which state it is in. @Tries
+                                @if (_nextDelay is null && Open == false)
+                                {
+                                    <text>The page asks again when the header reads Starting or Ready.</text>
+                                }
+                            </ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Icon="refresh" OnClick="_ => Reconnect()" TestId="log-ask">Ask again</ActionButton>
+                                <ActionButton Small="true" Href="@ObjectLinks.Model(Id!)">Overview</ActionButton>
+                            </Actions>
+                        </EmptyState>
+                    }
+                    else if (Open && !_quiet)
+                    {
+                        <p class="c-muted c-lg-wait" role="status" data-testid="log-waiting">Waiting for output…</p>
+                    }
+                    else if (Open)
+                    {
+                        <EmptyState Icon="clock" Title="No output yet" TestId="log-quiet">
+                            <ChildContent>
+                                No line has arrived in @Seconds(QuietAfter). The stream is open: a line shows here as soon as @Source prints one.
+                                A model that has just started may still be loading; the header says which state it is in.
+                            </ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Icon="refresh" OnClick="_ => Reconnect()" TestId="log-ask">Ask again</ActionButton>
+                                <ActionButton Small="true" Href="@ObjectLinks.Model(Id!)">Overview</ActionButton>
+                            </Actions>
+                        </EmptyState>
+                    }
+                </div>
+            </ChildContent>
+            <Footer>
+                <span data-testid="log-source">
+                    The last @Tail lines of @Source@(_nodeId is null ? "" : $" on {_nodeId}"), then live ·
+                    <span data-testid="log-count">@Count(_all) @(_all == 1 ? "line" : "lines") (the oldest are dropped past @Count(MaxLines))</span>@if (_times)
+                    {
+                        <text> · times are UTC, when this console received the line</text>
+                    }
+                </span>
+            </Footer>
+            <FooterActions>
+                <ActionButton Small="true" DisabledReason="@(_atEnd || _lines.Count == 0 ? "at the end" : null)" OnClick="_ => JumpToEndAsync()" TestId="log-end">Jump to end</ActionButton>
+            </FooterActions>
+        </Card>
+    </GridRow>
 }
+</div>
+</CPage>
 
 @code {
+    private enum StreamState { Open, Lost, Ended }
+
     [Parameter]
     public string? Id { get; set; }
 
+    /// <summary>How long an open stream may stay without a line before the page says "No output yet" (tests shorten it).</summary>
+    [Parameter]
+    public TimeSpan QuietAfter { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The waits before the page asks again by itself; the last one repeats (tests shorten them).</summary>
+    [Parameter]
+    public IReadOnlyList<TimeSpan> RetryDelays { get; set; } = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20)];
+
     private const int MaxLines = 2000;
+    private const int Tail = 200;
 
-    // Lines arrive on the stream task and are rendered in batches (at most every 100 ms), so a chatty
-    // container costs one render per batch instead of one per line.
-    private readonly List<string> _lines = [];
-    private readonly List<string> _pending = [];
+    // An open stream that has held this long counts as back: its notice goes, also when the runtime prints nothing.
+    private static readonly TimeSpan Settled = TimeSpan.FromSeconds(2);
+
+    // Lines arrive on the stream task and are added in batches (at most every 100 ms), so a chatty runtime costs one
+    // render per batch instead of one per line. Each line has its number as the render key: a batch sends the browser
+    // the new lines and the ones that left, not the whole log.
+    private readonly List<LogLine> _lines = [];
+    private readonly List<(string Text, DateTimeOffset At)> _pending = [];
     private readonly Lock _pendingLock = new();
+    private readonly List<LogLine> _waiting = [];
+    private List<LogLine> _shown = [];
+    private long _number;
+    private int _all, _warnings, _errors, _matches;
 
-    private bool _autoScroll = true;
+    private bool _follow = true;
+    private bool _paused;
+    private DateTimeOffset _pausedAt;
+    private long _waitingCount;
+    private bool _wrap = true;
+    private bool _times;
+    private string _find = "";
+    private int _match = -1;
+    private LogLineLevel _level;
+    private bool _atEnd = true;
+
+    private StreamState _state;
+    private DateTimeOffset _openedAt;
+    private StreamState? _stopped;   // how the stream last stopped; kept until it is back and holds, or a line arrives
+    private DateTimeOffset _stoppedAt;
+    private bool _delivered;
+    private string _cause = "";
+    private int _tries;
+    private TimeSpan? _nextDelay;
+    private bool _quiet;
+    private bool _joined;
+    private ModelState? _modelState;
+
     private bool _notFound;
     private string? _servedName;
+    private string? _nodeId;
+    private string _runtime = "";
     private CancellationTokenSource? _cts;
-    private Task? _streamTask;
+    private CancellationTokenSource? _run;
     private Task? _flushTask;
+    private readonly List<Task> _streams = [];
     private IJSObjectReference? _module;
+    private DotNetObjectReference<Logs>? _self;
+    private ElementReference _pane;
+    private bool _watching;
+    private bool _syncPane;
+    private bool _showMatch;
+    private Toasts? _toasts;
+
+    private TimeProvider Clock => Services.GetService<TimeProvider>() ?? TimeProvider.System;
+
+    private bool Open => _state == StreamState.Open;
+
+    // Open, and not a try that has yet to hold: the toolbar and the notices do not flicker with each try.
+    private bool Live => Open && _stopped is null;
+
+    private bool Following => _follow && Live && !_paused;
+
+    private bool NoMatch => _find.Length > 0 && _matches == 0 && _shown.Count > 0;
+
+    private bool NoneOfLevel => _level != LogLineLevel.None && _lines.Count > 0 && _shown.Count == 0;
+
+    private bool HasNotice => _paused || NoMatch || NoneOfLevel || _stopped == StreamState.Lost || (_stopped == StreamState.Ended && _lines.Count > 0);
+
+    // "the vLLM output": a runtime runs in a container or as a process, so the page names neither.
+    private string Source => $"the {_runtime} output";
+
+    private string PaneLabel => $"Log of {_servedName}" + (_level == LogLineLevel.Error ? ", errors only" : _level == LogLineLevel.Warning ? ", warnings only" : "") +
+        (_find.Length > 0 && _matches > 0 ? ", matches marked" : "");
+
+    private string Tries => (_tries, _nextDelay) switch
+    {
+        (0, null) => "",
+        (0, { } first) => $"The page asks again in {Seconds(first)}.",
+        (var n, null) => $"Asked again {Times(n)}.",
+        (var n, { } next) => $"Asked again {Times(n)}; the next try comes {Seconds(next)} after the last.",
+    };
+
+    private static string Times(int n) => n == 1 ? "once" : $"{n.ToString(System.Globalization.CultureInfo.InvariantCulture)} times";
+
+    private static string Seconds(TimeSpan span) => span.TotalSeconds >= 1
+        ? $"{span.TotalSeconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} s"
+        : $"{span.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} ms";
+
+    private static string Count(long value) => value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
+
+    // One clock on this page, said each time: UTC to the second, as the stamp of a line and the note of a reconnect.
+    private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " UTC";
+
+    private static string Stamp(LogLine line) => line.At.UtcDateTime.ToString("HH:mm:ss ", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string? LineClass(LogLine line) => line.Note ? "c-d" : line.Level switch
+    {
+        LogLineLevel.Error => "c-e",
+        LogLineLevel.Warning => "c-w",
+        _ => null,
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -67,34 +324,209 @@ else
         }
 
         _servedName = definition.ServedName;
+        _nodeId = definition.Placement?.NodeId;
+        _runtime = ModelHeader.RuntimeLabel(definition.Runtime);
+        _toasts = Services.GetService<Toasts>();
         _cts = new CancellationTokenSource();
-        _streamTask = StreamAsync(Id!, _cts.Token);
+        Connect();
         _flushTask = FlushLoopAsync(_cts.Token);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !_notFound)
+        if (_servedName is null)
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+            return; // the model is not read yet, or there is none: no pane on the page
+        }
+
+        try
+        {
+            if (!_watching)
+            {
+                _watching = true;
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/Logs.razor.js");
+                if (_module is null)
+                {
+                    return;
+                }
+
+                _self = DotNetObjectReference.Create(this);
+                await _module.InvokeVoidAsync("watch", _pane, _self);
+                _syncPane = true;
+            }
+
+            if (_module is null || !(_syncPane || _showMatch))
+            {
+                return;
+            }
+
+            bool showMatch = _showMatch;
+            _syncPane = _showMatch = false;
+            bool atEnd = showMatch
+                ? await _module.InvokeAsync<bool>("showMatch", _pane)
+                : await _module.InvokeAsync<bool>("sync", _pane, Following);
+            SetAtEnd(atEnd);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone.
+        }
+        catch (JSException)
+        {
+            // The pane left the page while the call was on its way.
         }
     }
 
-    private async Task StreamAsync(string id, CancellationToken ct)
+    /// <summary>The pane was scrolled by hand to its end, or away from it.</summary>
+    [JSInvokable]
+    public void OnAtEnd(bool atEnd) => SetAtEnd(atEnd);
+
+    private void SetAtEnd(bool atEnd)
     {
+        if (_atEnd != atEnd)
+        {
+            _atEnd = atEnd;
+            StateHasChanged();
+        }
+    }
+
+    // ---- the stream ----
+
+    /// <summary>Opens the stream: the last 200 lines the node has, then what the runtime prints.</summary>
+    private void Connect()
+    {
+        _run?.Cancel();
+        Drain(); // what the stream before this one still delivered
+        _run = new CancellationTokenSource(); // not linked to the page's: a page that asks again for days keeps none of the old ones
+        _delivered = false;
+        _state = StreamState.Open;
+        _openedAt = Clock.GetUtcNow();
+        _nextDelay = null;
+        _quiet = false;
+        _joined = _lines.Count > 0 || _waiting.Count > 0;
+        _streams.RemoveAll(task => task.IsCompleted);
+        _streams.Add(StreamAsync(Id!, _run));
+    }
+
+    private async Task StreamAsync(string id, CancellationTokenSource run)
+    {
+        var ct = run.Token;
+        Exception? failure = null;
         try
         {
-            await foreach (var line in Runtime.StreamLogsAsync(id, tail: 200, follow: true, ct))
+            await foreach (var line in Runtime.StreamLogsAsync(id, tail: Tail, follow: true, ct))
             {
                 lock (_pendingLock)
                 {
-                    _pending.Add(line);
+                    _pending.Add((line, Clock.GetUtcNow()));
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return; // the page went away, or this stream was replaced by a reconnect
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            failure = ex; // whatever the node, the agent call or the runtime threw: the stream is lost, and the page says so
+        }
+
+        try
+        {
+            await InvokeAsync(() => Stopped(run, failure));
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page went away meanwhile.
+        }
+    }
+
+    // The stream stopped by itself: it ended (the runtime closed its output, or the node has none) or it was lost.
+    private void Stopped(CancellationTokenSource run, Exception? failure)
+    {
+        if (!ReferenceEquals(run, _run) || run.IsCancellationRequested)
+        {
+            return;
+        }
+
+        Drain();
+        if (_paused)
+        {
+            Resume(follow: false); // nothing more can arrive: the lines that waited are shown
+        }
+
+        _state = failure is null ? StreamState.Ended : StreamState.Lost;
+        if (_stopped is null)
+        {
+            _stoppedAt = Clock.GetUtcNow();
+        }
+
+        _stopped = _state;
+        _cause = failure switch
+        {
+            null => "",
+            MirbadLLM.Agent.Contracts.AgentUnreachableException or HttpRequestException or IOException or TimeoutException or OperationCanceledException
+                or System.Net.Sockets.SocketException => $"{_nodeId ?? "the runtime"} did not answer",
+            MirbadLLM.Agent.Contracts.AgentException => $"{_nodeId ?? "the runtime"} answered with an error", // the agent's own refusal; its text stays in the master's log
+            _ => $"{_nodeId ?? "the runtime"} stopped sending it",
+        };
+
+        // Asking again helps when the stream was lost, or when it ended with nothing although the model runs (a start
+        // that has no output yet). A stream that delivered lines and ended would deliver the same lines again, and a
+        // model that is stopped has nothing to read until it starts: those wait for Reconnect or for the header.
+        if (failure is not null || (!_delivered && _modelState is ModelState.Starting or ModelState.Ready))
+        {
+            _nextDelay = RetryDelays[Math.Min(_tries, RetryDelays.Count - 1)];
+            _streams.Add(RetryAsync(run, _nextDelay.Value));
+        }
+
+        Refresh();
+    }
+
+    private async Task RetryAsync(CancellationTokenSource run, TimeSpan delay)
+    {
+        try
+        {
+            await Task.Delay(delay, Clock, run.Token);
+        }
         catch (OperationCanceledException)
         {
-            // Expected on navigate-away/dispose.
+            return;
+        }
+
+        try
+        {
+            await InvokeAsync(() =>
+            {
+                if (ReferenceEquals(run, _run) && !run.IsCancellationRequested)
+                {
+                    _tries++;
+                    Connect();
+                    Refresh();
+                }
+            });
+        }
+        catch (ObjectDisposedException)
+        {
+            // The page went away meanwhile.
+        }
+    }
+
+    private void Reconnect()
+    {
+        _tries = 0;
+        Connect();
+        Refresh();
+    }
+
+    // The header reads the model's state by itself. When the model starts while there is no stream, the page asks again.
+    private void OnHeaderStatus(ModelStatus status)
+    {
+        var before = _modelState;
+        _modelState = status.State;
+        if (_cts is not null && _state == StreamState.Ended && _nextDelay is null && before != status.State && status.State is ModelState.Starting or ModelState.Ready)
+        {
+            Reconnect();
         }
     }
 
@@ -105,74 +537,238 @@ else
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
-                string[] batch;
-                lock (_pendingLock)
-                {
-                    if (_pending.Count == 0)
-                    {
-                        continue;
-                    }
-
-                    batch = [.. _pending];
-                    _pending.Clear();
-                }
-
-                await InvokeAsync(() =>
-                {
-                    _lines.AddRange(batch);
-                    if (_lines.Count > MaxLines)
-                    {
-                        _lines.RemoveRange(0, _lines.Count - MaxLines);
-                    }
-
-                    StateHasChanged();
-                });
-
-                if (_autoScroll && _module is not null)
-                {
-                    try
-                    {
-                        await _module.InvokeVoidAsync("scrollToBottom", "log-container");
-                    }
-                    catch (JSDisconnectedException)
-                    {
-                        return;
-                    }
-                }
+                await InvokeAsync(Tick);
             }
         }
         catch (OperationCanceledException)
         {
             // Expected on dispose.
         }
+        catch (ObjectDisposedException)
+        {
+            // The page went away meanwhile.
+        }
     }
 
-    private void OnAutoScrollChanged(ChangeEventArgs e) => _autoScroll = e.Value is true;
-
-    /// <summary>Saves the lines on screen (at most <see cref="MaxLines"/>) as <c>{id}.log</c>, without leaving the page.</summary>
-    private async Task DownloadAsync()
+    private void Tick()
     {
-        if (_module is null || _lines.Count == 0)
+        bool changed = Drain();
+        var now = Clock.GetUtcNow();
+        if (Open && _stopped is not null && now - _openedAt >= Settled)
+        {
+            _stopped = null; // the stream is back and holds
+            _tries = 0;
+            changed = true;
+        }
+
+        if (Open && !_quiet && _lines.Count == 0 && _waiting.Count == 0 && now - _openedAt >= QuietAfter)
+        {
+            _quiet = changed = true;
+        }
+
+        if (changed)
+        {
+            Refresh();
+        }
+    }
+
+    /// <summary>Moves what the stream delivered onto the page (or, while paused, to the lines that wait).</summary>
+    private bool Drain()
+    {
+        (string Text, DateTimeOffset At)[] batch;
+        lock (_pendingLock)
+        {
+            if (_pending.Count == 0)
+            {
+                return false;
+            }
+
+            batch = [.. _pending];
+            _pending.Clear();
+        }
+
+        var target = _paused ? _waiting : _lines;
+        if (_joined)
+        {
+            // The stream was opened again: the node sends its last lines again, so some repeat the lines above.
+            _joined = false;
+            target.Add(new(++_number, $"… reconnected at {Time(batch[0].At)}: the last {Tail} lines the node has now follow, so lines from before the break may repeat",
+                batch[0].At, LogLineLevel.None, Note: true));
+        }
+
+        target.AddRange(batch.Select(line => new LogLine(++_number, line.Text, line.At, LogLines.Level(line.Text))));
+        if (target.Count > MaxLines)
+        {
+            target.RemoveRange(0, target.Count - MaxLines);
+        }
+
+        if (_paused)
+        {
+            _waitingCount += batch.Length;
+        }
+
+        _delivered = true;
+        _stopped = null;
+        _tries = 0;
+        return true;
+    }
+
+    /// <summary>Counts and filters once per change, then renders; the pane is followed or measured after the render.</summary>
+    private void Refresh()
+    {
+        _all = _warnings = _errors = 0;
+        foreach (var line in _lines)
+        {
+            if (!line.Note)
+            {
+                _all++;
+                _warnings += line.Level == LogLineLevel.Warning ? 1 : 0;
+                _errors += line.Level == LogLineLevel.Error ? 1 : 0;
+            }
+        }
+
+        _shown = _level == LogLineLevel.None ? _lines : [.. _lines.Where(line => !line.Note && line.Level == _level)];
+        _matches = _find.Length == 0 ? 0 : _shown.Sum(line => line.Note ? 0 : LogLines.Count(line.Text, _find));
+        _match = _matches == 0 ? -1 : Math.Min(_match, _matches - 1);
+        _syncPane = true;
+        StateHasChanged();
+    }
+
+    // ---- the toolbar ----
+
+    private void ToggleFollow()
+    {
+        if (_paused)
+        {
+            Resume();
+            return;
+        }
+
+        _follow = !_follow;
+        Refresh();
+    }
+
+    private void Pause()
+    {
+        _paused = true;
+        _pausedAt = Clock.GetUtcNow();
+        _waitingCount = 0;
+        Refresh();
+    }
+
+    private void Resume(bool follow = true)
+    {
+        _paused = false;
+        _lines.AddRange(_waiting);
+        _waiting.Clear();
+        if (_lines.Count > MaxLines)
+        {
+            _lines.RemoveRange(0, _lines.Count - MaxLines);
+        }
+
+        _follow = follow || _follow;
+        Refresh();
+    }
+
+    private void SetLevel(LogLineLevel level)
+    {
+        _level = level;
+        _match = -1;
+        Refresh();
+    }
+
+    private void OnFindChanged()
+    {
+        _match = -1;
+        Refresh();
+    }
+
+    private void OnFindKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            Step(e.ShiftKey ? -1 : 1);
+        }
+    }
+
+    private void ClearFind()
+    {
+        _find = "";
+        OnFindChanged();
+    }
+
+    // Previous and Next move the view to a match, so the view stops following new lines; the switch shows it.
+    private void Step(int by)
+    {
+        if (_matches == 0)
         {
             return;
         }
 
-        string text = string.Join('\n', _lines) + "\n";
+        _match = _match < 0 ? (by > 0 ? 0 : _matches - 1) : (_match + by + _matches) % _matches;
+        _follow = false;
+        Refresh();
+        _syncPane = false;
+        _showMatch = true;
+    }
+
+    private async Task JumpToEndAsync()
+    {
+        if (_module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            SetAtEnd(await _module.InvokeAsync<bool>("sync", _pane, true));
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone.
+        }
+    }
+
+    /// <summary>Saves the lines the page holds (at most <see cref="MaxLines"/>, whatever the filter) as <c>{id}.log</c>, without leaving the page.</summary>
+    private async Task DownloadAsync()
+    {
+        if (_lines.Count == 0)
+        {
+            return;
+        }
+
+        string text = string.Join('\n', _lines.Select(line => line.Text)) + "\n";
         string url = "data:text/plain;charset=utf-8," + Uri.EscapeDataString(text);
         try
         {
-            await _module.InvokeVoidAsync("downloadUrl", url, $"{Id}.log");
+            var interop = await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+            if (interop is null)
+            {
+                return;
+            }
+
+            await using (interop)
+            {
+                await interop.InvokeVoidAsync("downloadUrl", url, $"{Id}.log");
+            }
+
+            _toasts?.Ok($"Saved the {Count(_all)} {(_all == 1 ? "line" : "lines")} on this page as {Id}.log.{(_level != LogLineLevel.None || _paused ? " The file holds every line the view has, not only the ones the filter shows." : "")}");
         }
         catch (JSDisconnectedException)
         {
             // The circuit is gone; nothing to download into.
+        }
+        catch (JSException)
+        {
+            _toasts?.Fail($"{Id}.log was not saved: the browser refused the download. Select the lines and copy them instead.");
         }
     }
 
     public async ValueTask DisposeAsync()
     {
         _cts?.Cancel();
-        foreach (var task in new[] { _streamTask, _flushTask })
+        _run?.Cancel();
+        foreach (var task in _streams.Append(_flushTask))
         {
             if (task is null)
             {
@@ -189,7 +785,9 @@ else
             }
         }
 
+        _run?.Dispose();
         _cts?.Dispose();
+        _self?.Dispose();
         if (_module is not null)
         {
             try

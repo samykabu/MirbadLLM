@@ -535,10 +535,10 @@ public sealed class P2CompositionTests
                 using (var home = await http.GetAsync("/", Ct))
                 {
                     Assert.Equal(HttpStatusCode.Redirect, home.StatusCode);
-                    Assert.Equal("/backup", home.Headers.Location?.OriginalString);
+                    Assert.Equal("/restore", home.Headers.Location?.OriginalString); // Restore is its own page (phase 7)
                 }
 
-                using (var page = await http.GetAsync("/backup", Ct))
+                using (var page = await http.GetAsync("/restore", Ct))
                 {
                     Assert.Equal(HttpStatusCode.OK, page.StatusCode);
                     Assert.Contains("recovery-mode-banner", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
@@ -554,7 +554,7 @@ public sealed class P2CompositionTests
                 {
                     using var gated = await http.GetAsync(pagePath, Ct);
                     Assert.True(gated.StatusCode == HttpStatusCode.Redirect, $"{pagePath}: {(int)gated.StatusCode}");
-                    Assert.Equal("/backup", gated.Headers.Location?.OriginalString);
+                    Assert.Equal("/restore", gated.Headers.Location?.OriginalString);
                 }
 
                 using (var metrics = await http.GetAsync("/metrics", Ct))

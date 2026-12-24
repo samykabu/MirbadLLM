@@ -17,11 +17,12 @@ public static class VsCodeSnippet
         return (maxModelLen - output, output);
     }
 
-    /// <summary>One entry per model, named with where it runs ("node · runtime").</summary>
+    /// <summary>One entry per chat model, named with where it runs ("node · runtime"). An embedding model or a reranker is left
+    /// out: the entry calls <c>/chat/completions</c>, which such a model does not answer (D-04).</summary>
     public static string Build(string baseUrl, IReadOnlyList<ModelPlace> places, bool apiKeyRequired)
     {
         var entries = new List<(string Id, string Name, int MaxLen, bool Vision, bool Thinking)>();
-        foreach (var place in places)
+        foreach (var place in places.Where(p => p.Pooling == PoolingMode.None))
         {
             entries.Add((place.ServedName, $"{place.ServedName} ({place.Where})", place.MaxModelLen, place.AcceptsImages, place.Thinks));
             if (place.Thinks)

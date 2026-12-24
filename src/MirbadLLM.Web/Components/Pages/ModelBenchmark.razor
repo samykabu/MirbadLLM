@@ -1,6 +1,7 @@
 @page "/models/{Id}/benchmark"
 @rendermode InteractiveServer
 @implements IAsyncDisposable
+@using System.Globalization
 @using MirbadLLM.Orchestration
 @using MirbadLLM.Orchestration.Benchmarking
 @inject IModelRegistry Registry
@@ -11,241 +12,290 @@
 
 <PageTitle>@(_model?.ServedName ?? Id) · Benchmark · MirbadLLM</PageTitle>
 
+@* A model's Benchmark page (option C, screen "model-benchmark"; changes.md 4.1 to 4.6, 4.9, 4.10). Under the model
+   header: the start form, or the running card in its place while this model's benchmark runs, beside one Runs card
+   whose four parts (Result, Checks, History, Compare) are one click each. Run benchmark… opens the start dialog (the
+   paused node, the models that answer 503 there, the GPU check); a refused start stays in that dialog. The page has
+   one Cancel, for its own benchmark, and it asks first; a tuning run or another model's job on the node is named and
+   linked. A run is published and withdrawn through dialogs. Nothing starts or cancels on load. *@
+<CPage TestId="model-benchmark">
 @if (_notFound)
 {
-    <PageHeader Title="Benchmark" BackHref="models" BackLabel="Models" />
-    <EmptyState Title="@($"No model called \"{Id}\"")" TestId="benchmark-not-found">
-        <ChildContent><p>It may have been deleted. Pick a model from the list.</p></ChildContent>
-        <Actions><a class="btn btn-outline-secondary" href="models">Go to Models</a></Actions>
-    </EmptyState>
+    <PageHeader Title="Benchmark" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Model not found">
+            <EmptyState Title="@($"No model called \"{Id}\"")" Icon="search" TestId="benchmark-not-found">
+                <ChildContent>It may have been deleted. Pick a model from the list.</ChildContent>
+                <Actions>
+                    <ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton>
+                    <ActionButton Href="benchmarks">Results library</ActionButton>
+                </Actions>
+            </EmptyState>
+        </Card>
+    </GridRow>
 }
-else if (_model is not null)
+else if (_model is null || !_loaded)
+{
+    <PageHeader Title="@Id" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Benchmark, loading" Busy="true" TestId="benchmark-loading">
+            <Region Status="RegionStatus.Loading" LoadingLabel="@($"Reading the runs of {Id}…")" />
+        </Card>
+    </GridRow>
+}
+else
 {
     <ModelHeader ModelId="@_model.Id" Current="benchmark" StatusChanged="OnHeaderStatus" />
-    <p class="job-lede">Measure the model as it runs now and compare runs over time, e.g. before and after enabling MTP.</p>
 
-    @if (_model.Placement is not null && ScenarioInputs.Supports(_model))
-    {
-        <a class="btn btn-outline-secondary" href="@($"benchmark-jobs?model={Uri.EscapeDataString(_model.Id)}")">Run a scenario suite</a>
-    }
-
-    @if (_error is not null)
-    {
-        <div class="callout callout--failed page-alert" role="alert" data-testid="benchmark-error">
-            <Icon Name="state-failed" />
-            <div class="callout-body">@_error</div>
-        </div>
-    }
-
-    @if (_job is not null && _job.ModelId == _model.Id)
-    {
-        <JobProgressPanel Job="_job" Now="_now" OnCancel="CancelAsync" />
-    }
-    else
-    {
-        <section class="panel form-section job-intro" aria-labelledby="run-title">
-            <div class="form-section-intro">
-                <h2 id="run-title">Run a benchmark</h2>
-                <p>
-                    Runs a fixed suite against the model's current settings: nothing restarts and no setting changes.
-                </p>
-            </div>
-            <div class="job-intro-body">
-                @if (Pooling != PoolingMode.Reranker)
-                {
-                <div class="field">
-                    <label for="benchmark-preset">Workload</label>
-                    <select class="form-select" id="benchmark-preset" data-testid="benchmark-preset" @bind="_preset">
-                        @foreach (var option in PresetOptions)
-                        {
-                            <option value="@option.Value">@option.Label</option>
-                        }
-                    </select>
-                </div>
-                }
-                @if (SelectedPreset is { } preset && preset != TuningGoal.Embeddings)
-                {
-                    var profile = WorkloadProfiles.For(preset);
-                    <ul class="plain-list" data-testid="benchmark-workload-intro">
-                        <li>@profile.Description</li>
-                        <li>An untimed warm-up, then short chat (code, tool-style and prose prompts with distinct suffixes) of 256 and 1,024 output tokens at N = 1, 16 and the model's max num seqs (up to 64). Each case runs 3 times; the median is reported and failed requests are counted.</li>
-                        @if (profile.LongPromptTokens.Count > 0)
-                        {
-                            <li>Cold @string.Join(" and ", profile.LongPromptTokens.Select(t => $"{t / 1024}K"))-token prompts, each repetition starting with a fresh random prefix so nothing comes from the prefix cache.</li>
-                        }
-                        @if (profile.SharedPrefix)
-                        {
-                            <li>A shared ~8K-token system prompt with different questions, primed once; the model's prefix-cache hit counter shows whether the cache was reused.</li>
-                        }
-                        @if (profile.Tools)
-                        {
-                            <li>Tool calls whose arguments must validate against each tool's JSON schema, required arguments included.</li>
-                        }
-                        <li>8 questions with known answers.</li>
-                    </ul>
-                }
-                else if (Pooling == PoolingMode.Embedding)
-                {
-                    <ul class="plain-list" data-testid="benchmark-embedding-intro">
-                        <li>An embedding model: a warm-up request, then 1, 16 and max-num-seqs concurrent <code>/v1/embeddings</code> requests, each a batch of distinct inputs of mixed lengths. Each level runs 3 times; the median is reported.</li>
-                        <li>Input tokens per second, requests per second and request latency (p50 and p95) per level.</li>
-                        <li>Correctness: one vector per input, one dimension, finite values, normalized.</li>
-                    </ul>
-                }
-                else if (Pooling == PoolingMode.Reranker)
-                {
-                    <p class="muted" data-testid="benchmark-reranker">@(ModelCapabilities.RerankEndpoint(_model)
-                        ? "Measures request latency and the rank of the relevant document for three fixed queries."
-                        : BenchmarkSuite.RerankerUnsupported)</p>
-                }
-                else
-                {
-                    <ul class="plain-list">
-                        <li>A warm-up request, then 1, 4, 8 and 16 concurrent streaming requests of exactly 256 tokens (temperature 0, thinking off). Each level runs 3 times; the median is reported.</li>
-                        <li>Time to first token (p50 and p95) per level.</li>
-                        <li>A <span class="num">@PrefillTokens</span>-token prompt, cold and again from the prefix cache.</li>
-                        <li>Correctness: one tool call and 8 questions with known answers.</li>
-                    </ul>
-                }
-                @if (Pooling == PoolingMode.None)
-                {
-                    <div class="form-check">
-                        <input type="checkbox" class="form-check-input" id="benchmark-prefill-sweep" data-testid="benchmark-prefill-sweep" @bind="_prefillSweep" />
-                        <label class="form-check-label" for="benchmark-prefill-sweep">
-                            Add a cold/warm prefill sweep: 4K to 256K-token prompts that fit the configured context, one output token, a fresh random prefix for each cold request and the identical prompt again for warm. Each size runs as many pairs as the levels run repetitions. Adds several minutes.
-                        </label>
-                    </div>
-                }
-                <dl class="kv kv--wide">
-                    <dt>Settings measured</dt>
-                    <dd class="num" data-testid="benchmark-settings">@SettingChanges.Summary(_current ?? _model)</dd>
-                    <dt>Takes</dt>
-                    <dd data-testid="benchmark-estimate">@EstimateText</dd>
-                </dl>
-                <div class="callout callout--busy">
-                    <Icon Name="pause" />
-                    <div class="callout-body">
-                        While it runs, the API is paused for every model: clients get 503 with a Retry-After, so the numbers are measured on a quiet box.
-                    </div>
-                </div>
-                <div class="job-intro-actions">
-                    <button type="button" class="btn btn-primary" data-testid="run-benchmark" data-shortcut="benchmark" disabled="@(RunBlockedReason is not null)"
-                            aria-describedby="@(RunBlockedReason is null ? null : "run-blocked")" @onclick="OpenStart">
-                        <Icon Name="gauge" /> Run benchmark
-                    </button>
-                    @if (RunBlockedReason is not null)
-                    {
-                        <span class="muted form-footer-note" id="run-blocked" data-testid="run-blocked">@RunBlockedReason</span>
-                    }
-                </div>
-            </div>
-        </section>
-    }
-
-    @if (_selected?.Result is { } selectedResult)
-    {
-        <section class="section" aria-labelledby="result-title">
-            <div class="section-head">
-                <h2 id="result-title" tabindex="-1" @ref="_resultHeading">Result</h2>
-                <span class="section-note num">@UiFormat.RunTime(_selected.StartedAt) · took @UiFormat.Duration(_selected.Duration) · @SettingChanges.Summary(_selected.Settings)</span>
-            </div>
-            <div class="panel panel-body">
-                <BenchmarkResultView Result="selectedResult" TestId="benchmark-result" />
-            </div>
-        </section>
-    }
-    else if (_selected?.Error is { } failed)
-    {
-        <div class="callout callout--failed section" role="status" tabindex="-1" @ref="_resultHeading" data-testid="benchmark-failed">
-            <Icon Name="state-failed" />
-            <div class="callout-body"><span class="callout-title">The benchmark at @UiFormat.RunTime(_selected.StartedAt) failed</span><span>@failed</span></div>
-        </div>
-    }
-
-    <section class="section" aria-labelledby="history-title">
-        <div class="section-head">
-            <h2 id="history-title">History</h2>
-            @if (_history.Count >= 2)
-            {
-                <span class="section-note">Tick two runs to compare them.</span>
-            }
-        </div>
-        @if (_history.Count == 0)
+    <GridRow Fill="true">
+        @if (OwnJob is { } job)
         {
-            <EmptyState Title="No benchmarks yet" HeadingLevel="3" Inline="true" TestId="benchmark-history-empty">
-                <ChildContent><p>Each run is kept with the settings it measured, so you can compare before and after a change.</p></ChildContent>
-            </EmptyState>
+            <JobProgressPanel Job="job" Now="_now" OnCancel="CancelAsync" ModelName="@_model.ServedName" Title="Run a benchmark"
+                              Detail="@(job.Goal is { } goal && WorkloadProfiles.IsPreset(goal) ? WorkloadProfiles.For(goal).Name : PresetLabel)" />
         }
         else
         {
-            @if (CompareRuns is { } pair)
-            {
-                <BenchmarkCompare A="pair.A" B="pair.B" BootstrapNodeId="@Jobs.BootstrapNodeId" />
-            }
-            <div class="panel panel--scroll-x">
-                <table class="data-table data-table--stack" data-testid="benchmark-history">
-                    <caption class="visually-hidden">Past benchmark runs of @_model.ServedName</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col"><span class="visually-hidden">Compare</span></th>
-                            <th scope="col"><ColumnHelp Label="When" Key="settings" Scope="bench-history" Text="@BenchGlossary.Settings" /></th>
-                            <th scope="col"><ColumnHelp Label="@Labels.N1" Key="n1" Scope="bench-history" Text="@Helps.N1" /></th>
-                            <th scope="col"><ColumnHelp Label="@Labels.N16" Key="n16" Scope="bench-history" Text="@Helps.N16" /></th>
-                            <th scope="col" class="col-wide"><ColumnHelp Label="@Labels.P95" Key="ttft95" Scope="bench-history" Text="@Helps.P95" /></th>
-                            <th scope="col"><ColumnHelp Label="@Labels.Check" Key="answers" Scope="bench-history" Text="@Helps.Check" /></th>
-                            <th scope="col"><span class="visually-hidden">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var run in Pager.Slice(_history, _page, _size))
-                        {
-                            var r = run.Result;
-                            <tr class="@(run == _selected ? "is-selected" : null)" data-testid="@($"history-row-{run.Id}")">
-                                <td class="col-check">
-                                    <input type="checkbox" class="form-check-input" id="@($"cmp-{run.Id}")" checked="@_compare.Contains(run.Id)"
-                                           disabled="@(r is null || (_compare.Count >= 2 && !_compare.Contains(run.Id)))"
-                                           aria-label="@($"Compare the run of {UiFormat.RunTime(run.StartedAt)}")"
-                                           data-testid="@($"compare-{run.Id}")" @onchange="() => ToggleCompare(run.Id)" />
-                                </td>
-                                <td class="col-primary">
-                                    <div class="num">@UiFormat.RunTime(run.StartedAt)</div>
-                                    <div class="model-card-id">@SettingChanges.Summary(run.Settings)</div>
-                                </td>
-                                <td data-label="@Labels.N1" class="num">@BenchmarkCells.N1(r)</td>
-                                <td data-label="@Labels.N16" class="num">@BenchmarkCells.N16(r)</td>
-                                <td data-label="@Labels.P95" class="num col-wide">@BenchmarkCells.P95At16(r)</td>
-                                <td data-label="@Labels.Check" class="num">
-                                    @if (r is null)
-                                    {
-                                        <span class="verdict verdict--bad"><Icon Name="state-failed" /> Failed</span>
-                                    }
-                                    else
-                                    {
-                                        @BenchmarkCells.Check(r)
-                                        @if (r.Noise.Noisy)
-                                        {
-                                            <span class="chip chip--busy chip--inline"><Icon Name="warning" /> Noisy</span>
-                                        }
-                                    }
-                                </td>
-                                <td class="col-actions">
-                                    <button type="button" class="btn btn-sm btn-ghost" data-testid="@($"view-{run.Id}")" disabled="@(run.Result is null && run.Error is null)" @onclick="() => ViewResult(run)">View</button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <Pager Total="_history.Count" @bind-Page="_page" @bind-Size="_size" Noun="runs" TestId="benchmark-history-pager" />
-            <p class="table-legend" data-testid="benchmark-legend">@(Pooling == PoolingMode.None ? BenchGlossary.Legend : BenchGlossary.EmbeddingLegend)</p>
+            <Card Span="4" Title="Run a benchmark" Note="no restart" TestId="benchmark-start">
+                <Actions>
+                    @if (_model.Placement is not null && ScenarioInputs.Supports(_model))
+                    {
+                        <ActionButton Small="true" Href="@($"benchmark-jobs?model={Uri.EscapeDataString(_model.Id)}")" TestId="benchmark-suite">Run a scenario suite</ActionButton>
+                    }
+                </Actions>
+                <ChildContent>
+                    @if (Pooling != PoolingMode.Reranker)
+                    {
+                        <div class="c-field">
+                            <label for="benchmark-preset">Workload</label>
+                            <select class="c-input" id="benchmark-preset" data-testid="benchmark-preset" @bind="_preset">
+                                @foreach (var option in PresetOptions)
+                                {
+                                    <option value="@option.Value">@option.Label</option>
+                                }
+                            </select>
+                            @if (SelectedPreset is { } hinted)
+                            {
+                                <span class="c-hint">@WorkloadProfiles.For(hinted).Description</span>
+                            }
+                        </div>
+                    }
+                    @if (SelectedPreset is { } preset && preset != TuningGoal.Embeddings)
+                    {
+                        var profile = WorkloadProfiles.For(preset);
+                        <KeyValues TestId="benchmark-workload-intro">
+                            <KeyValue Label="Chat">1 untimed warm-up, then 256 and 1,024 output tokens at N = 1, 16 and this model's max sequences (up to 64), from code, tool-style and prose prompts · 3 runs each, median reported, failed requests counted</KeyValue>
+                            @if (profile.LongPromptTokens.Count > 0)
+                            {
+                                <KeyValue Label="Long prompt">cold @string.Join(" and ", profile.LongPromptTokens.Select(t => $"{t / 1024}K")) tokens, a fresh random prefix each time, so nothing comes from the prefix cache</KeyValue>
+                            }
+                            @if (profile.SharedPrefix)
+                            {
+                                <KeyValue Label="Shared prefix">a shared ~8K-token system prompt with different questions, primed once; the prefix-cache hit counter shows whether the cache was reused</KeyValue>
+                            }
+                            @if (profile.Tools)
+                            {
+                                <KeyValue Label="Tool calls">arguments must validate against each tool's JSON schema, required arguments included</KeyValue>
+                            }
+                            <KeyValue Label="Answers">8 questions with known answers</KeyValue>
+                            @if (LeftOut(profile) is { Length: > 0 } leftOut)
+                            {
+                                <KeyValue Label="Left out"><span class="c-muted">@leftOut</span></KeyValue>
+                            }
+                        </KeyValues>
+                    }
+                    else if (Pooling == PoolingMode.Embedding)
+                    {
+                        <KeyValues TestId="benchmark-embedding-intro">
+                            <KeyValue Label="Warm-up">1 request, not timed</KeyValue>
+                            <KeyValue Label="Requests">1, 16 and max sequences at once on <code>/v1/embeddings</code>, each a batch of distinct inputs of mixed lengths · 3 runs each, median reported</KeyValue>
+                            <KeyValue Label="Measured">input tok/s, requests/s, latency p50 and p95 per level</KeyValue>
+                            <KeyValue Label="Vectors">one per input, one dimension, finite values, normalized</KeyValue>
+                        </KeyValues>
+                        <p class="c-small c-muted">No prefill sweep: it applies to generating models only.</p>
+                    }
+                    else if (Pooling == PoolingMode.Reranker)
+                    {
+                        <p data-testid="benchmark-reranker">@(ModelCapabilities.RerankEndpoint(_model)
+                            ? "There is no workload to choose: the run measures request latency and the rank of the relevant document for three fixed queries."
+                            : BenchmarkSuite.RerankerUnsupported)</p>
+                    }
+                    else
+                    {
+                        <KeyValues TestId="benchmark-classic-intro">
+                            <KeyValue Label="Levels">a warm-up request, then 1, 4, 8 and 16 streaming requests at once of exactly 256 tokens (temperature 0, thinking off) · 3 runs each, median reported</KeyValue>
+                            <KeyValue Label="First token">p50 and p95 per level</KeyValue>
+                            <KeyValue Label="Long prompt"><span class="c-num">@PrefillTokens</span> tokens, cold and again from the prefix cache</KeyValue>
+                            <KeyValue Label="Checks">one tool call and 8 questions with known answers</KeyValue>
+                        </KeyValues>
+                    }
+                    @if (Pooling == PoolingMode.None)
+                    {
+                        <label class="c-check">
+                            <input type="checkbox" id="benchmark-prefill-sweep" data-testid="benchmark-prefill-sweep" @bind="_prefillSweep" />
+                            <span>Add a cold and warm prefill sweep: 4K to 256K-token prompts that fit the context, one output token each; a fresh prefix for each cold request, the same prompt again for warm. <span class="c-muted">Adds several minutes.</span></span>
+                        </label>
+                    }
+                    <KeyValues>
+                        <KeyValue Label="Measures" TestId="benchmark-settings"><span class="c-mono c-small">@SettingChanges.Summary(_current ?? _model)</span></KeyValue>
+                        <KeyValue Label="Takes" TestId="benchmark-estimate">@EstimateText</KeyValue>
+                    </KeyValues>
+                </ChildContent>
+                <Footer>
+                    @if (_job is { } held)
+                    {
+                        <span data-testid="benchmark-held">@(held.Kind == JobKind.Tuning ? "A tuning run" : "A benchmark") on <a href="@ObjectLinks.ModelJob(held.ModelId, held.Kind == JobKind.Tuning)">@(_heldName ?? held.ModelId)</a> holds @(held.NodeId ?? Jobs.NodeOf(_model))@HeldLeft.</span>
+                    }
+                    else if (_recovery is { } recovering)
+                    {
+                        <span data-testid="benchmark-recovery">Recover <a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> first.</span>
+                    }
+                    else if (RunBlockedReason is null)
+                    {
+                        <span data-testid="benchmark-pause-short">@(_pause?.Footnote ?? JobPause.Everything.Footnote)</span>
+                    }
+                </Footer>
+                <FooterActions>
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens"
+                                  data-shortcut="benchmark" TestId="run-benchmark">Run benchmark…</ActionButton>
+                </FooterActions>
+            </Card>
         }
-    </section>
+
+        <Card Span="8" Title="Runs" TestId="benchmark-runs" BodyClass="@(_part == "history" && _history.Count > 0 ? "c-cb--flush c-tbl-wrap" : null)">
+            <State><Tabs Items="PartTabs" SelectedId="@_part" SelectedIdChanged="@(id => _part = id)" Variant="TabsVariant.Segmented" AriaLabel="Part" TestId="benchmark-parts" /></State>
+            <NoteContent>
+                @if (_part == "history" && _history.Count > 0)
+                {
+                    <span>newest first</span>
+                }
+            </NoteContent>
+            <Actions>
+                @if (_part is "result" or "checks" && _selected is { } shown)
+                {
+                    @if (_published.ContainsKey(shown.Id))
+                    {
+                        <span class="c-tag c-tag--on" data-testid="benchmark-published">Published</span>
+                    }
+                    else
+                    {
+                        <AlmanacSubmit @key="shown.Id" Source="@SourceOf(shown)" Json="@(shown.Result is null ? "" : BenchmarkPublicationPreview.CreateJson(shown, BenchmarkEvidenceOptions.None))"
+                                       ShowWithdrawal="false" DisabledReason="@(shown.Result is null ? "A failed run has no figures to publish" : null)"
+                                       Title="@($"Publish the run of {UiFormat.ShortDate(shown.StartedAt)} to Model Almanac?")" PublicationChanged="ReadPublicationsAsync" TestId="benchmark-publish">
+                            <p>
+                                These fields become <b>visible to everyone</b> on Model Almanac: the model and its repository, the hardware, the settings
+                                measured and every figure of this run. Nothing else leaves this installation. Optional evidence (the protocol, the
+                                prefill sweep, coverage counts) and a family name can be added from <a href="@ObjectLinks.Run(Id, shown.Id)">Saved runs</a>.
+                            </p>
+                        </AlmanacSubmit>
+                    }
+                }
+                <ActionButton Small="true" Href="@ObjectLinks.AllJobsOf(Id)" TestId="benchmark-scenario-results">Scenario results</ActionButton>
+                <ActionButton Small="true" Href="@ObjectLinks.SavedRuns(Id)" TestId="benchmark-saved-runs">Saved runs</ActionButton>
+            </Actions>
+            <ChildContent>
+                <div class="c-stack c-grow" role="tabpanel" id="@($"tabpanel-{_part}")" aria-labelledby="@($"tab-{_part}")" tabindex="-1" @ref="_resultHeading"
+                     data-testid="@($"benchmark-part-{_part}")">
+                    @if (_history.Count == 0 && OwnJob is not null)
+                    {
+                        <EmptyState Title="The first benchmark is running" Icon="gauge" TestId="benchmark-history-empty">
+                            <ChildContent>Its result shows here when it ends. Checks, History and Compare fill in then.</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Open the log</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else if (_history.Count == 0)
+                    {
+                        <EmptyState Title="No benchmarks yet" Icon="gauge" TestId="benchmark-history-empty">
+                            <ChildContent>Each run is kept with the settings it measured, so you can compare before and after a change. Checks, History and Compare fill in after the first run.</ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-empty-run">Run benchmark…</ActionButton>
+                                @if (RunBlockedReason is not null)
+                                {
+                                    <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : _recovery is { } stuck ? ObjectLinks.JobRecover(stuck.Id) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is not null ? "Open the running job" : _recovery is not null ? "Open the job" : "Open Overview")</ActionButton>
+                                }
+                            </Actions>
+                        </EmptyState>
+                    }
+                    else if (_part == "history")
+                    {
+                        @HistoryTable
+                    }
+                    else if (_part == "compare")
+                    {
+                        @if (CompareRuns is { } pair)
+                        {
+                            <BenchmarkCompare A="pair.A" B="pair.B" BootstrapNodeId="@Jobs.BootstrapNodeId" />
+                        }
+                        else
+                        {
+                            <EmptyState Title="Tick two runs in History" Icon="layers" TestId="benchmark-compare-empty">
+                                <ChildContent>Compare shows the change from the earlier run (A) to the later one (B), metric by metric, and what changed in the settings.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="@(() => _part = "history")" TestId="benchmark-open-history">Open History</ActionButton></Actions>
+                            </EmptyState>
+                        }
+                    }
+                    else if (_selected is { Result: { } result } run)
+                    {
+                        <BenchmarkResultView Result="result" TestId="benchmark-result" Part="@(_part == "checks" ? BenchmarkResultView.ChecksPart : "result")"
+                                             Note="@($"took {UiFormat.Duration(run.Duration)}")" Settings="@SettingChanges.Summary(run.Settings)">
+                            <Lead>
+                                <b class="c-num" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</b>
+                                <span>@WorkloadOf(run)</span>
+                                <StateBadge Text="Completed" Tone="Tone.Ready" />
+                            </Lead>
+                        </BenchmarkResultView>
+                    }
+                    else if (_selected is { } failedRun)
+                    {
+                        <Callout Tone="Tone.Failed" Title="@($"The benchmark of {UiFormat.ShortDate(failedRun.StartedAt)} failed on {_model.ServedName}")" TestId="benchmark-failed">
+                            <ChildContent>@ModelJobService.FailureCause(failedRun.Error) Settings measured: @SettingChanges.Summary(failedRun.Settings).</ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton>
+                                <ActionButton Small="true" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-run-again">Run again…</ActionButton>
+                            </Actions>
+                        </Callout>
+                        <EmptyState Title="No figures for this run" Icon="state-failed">
+                            <ChildContent>Pick another run under History. A failed run cannot be compared or published.</ChildContent>
+                            <Actions><ActionButton Small="true" OnClick="@(() => _part = "history")">Open History</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                </div>
+            </ChildContent>
+            <Footer>
+                @if (_part == "history" && _history.Count > 0)
+                {
+                    <span>
+                        @if (_compare.Count >= 2)
+                        {
+                            <span class="c-why-off" id="why-bm-two">Two runs are ticked for Compare: untick one to pick another.</span>
+                        }
+                        A date opens that run in Result, where Publish is.
+                    </span>
+                    <Pager Total="_history.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="6" Sizes="PageSizes" Noun="runs" TestId="benchmark-history-pager" />
+                }
+                else if (_part == "checks" && _selected?.Result is { Embeddings: null, Reranking: null } checks)
+                {
+                    <span>Correct answers out of @checks.Guardrails.QaTotal questions with known answers.</span>
+                }
+                else if (_part == "compare")
+                {
+                    <span>Same: within ±1 %. For first-token times and latencies lower is better.</span>
+                }
+                else
+                {
+                    <span data-testid="benchmark-legend">@(Pooling == PoolingMode.None && _selected?.Result?.Embeddings is null
+                        ? "N = concurrent streaming requests · per stream: what one client sees · total: all of them · p50 median, p95 slowest 5 %."
+                        : BenchGlossary.EmbeddingLegend)</span>
+                }
+            </Footer>
+        </Card>
+    </GridRow>
 
     <StartJobDialog @ref="_start" ModelId="@_model.Id" Title="@($"Benchmark {_model.ServedName}?")" ConfirmLabel="Run benchmark" Estimate="@EstimateShort"
-                    OnConfirm="StartAsync" TestId="benchmark-dialog">
-        <p>Measures the current settings (<span class="num">@SettingChanges.Summary(_current ?? _model)</span>) without restarting the model, with the <strong>@PresetLabel</strong> workload.</p>
+                    Action="StartAsync" TestId="benchmark-dialog">
+        <p>Measures the current settings (<span class="c-mono c-small">@SettingChanges.Summary(_current ?? _model)</span>) without restarting the model, with the <b>@PresetLabel</b> workload. @(EstimateShort[0..1].ToUpperInvariant() + EstimateShort[1..]).</p>
     </StartJobDialog>
 }
+</CPage>
 
 @code {
     [Parameter]
@@ -255,25 +305,18 @@ else if (_model is not null)
     private ModelDefinition? _current;
     private ModelStatus? _status;
     private bool _notFound;
-    private string? _error;
+    private bool _loaded;
     private JobSnapshot? _job;
+    private string? _heldName;
+    private JobPause? _pause;
     private TimeSpan _estimate;
     private IReadOnlyList<BenchmarkRun> _history = [];
+    private Dictionary<string, Guid> _published = new(StringComparer.Ordinal);
     private int _page = 1;
     private int? _size;
+    private string _part = "result";
     private ElementReference _resultHeading;
     private bool _focusResult;
-    private void ViewResult(BenchmarkRun run)
-    {
-        _selected = run;
-        _focusResult = true;
-    }
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_focusResult) return;
-        _focusResult = false;
-        await _resultHeading.FocusAsync();
-    }
     private BenchmarkRun? _selected;
     private readonly List<string> _compare = [];
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
@@ -281,12 +324,27 @@ else if (_model is not null)
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
-    private string EstimateShort => UiFormat.About(_estimate);
+    private static readonly IReadOnlyList<int> PageSizes = [6, 12, 25];
 
     private const string Classic = "classic";
 
     /// <summary>The picked workload: a preset name, or <see cref="Classic"/> for the original fixed suite.</summary>
     private string _preset = nameof(TuningGoal.InteractiveChat);
+
+    private bool _prefillSweep;
+
+    private string EstimateShort => UiFormat.About(_estimate);
+
+    /// <summary>This model's own benchmark: the only job this page shows as running and the only one it cancels (changes.md 4.1).</summary>
+    private JobSnapshot? OwnJob => _job is { Kind: JobKind.Benchmark } job && job.ModelId == Id ? job : null;
+
+    private IReadOnlyList<TabItem> PartTabs =>
+    [
+        new("result", "Result"),
+        new("checks", "Checks"),
+        new("history", "History", Count: _history.Count, CountNoun: "runs"),
+        new("compare", "Compare", Count: _compare.Count, CountNoun: "ticked"),
+    ];
 
     private IReadOnlyList<(string Value, string Label)> PresetOptions =>
         (Pooling != PoolingMode.None
@@ -296,7 +354,6 @@ else if (_model is not null)
         .Append((Classic, "Classic suite (v1: N = 1/4/8/16 × 256 tokens)"))
         .ToList();
 
-    private bool _prefillSweep;
     private TuningGoal? SelectedPreset => Enum.TryParse<TuningGoal>(_preset, out var goal) && WorkloadProfiles.IsPreset(goal) ? goal : null;
 
     private string PresetLabel => Pooling == PoolingMode.Reranker ? "Reranking" : PresetOptions.FirstOrDefault(o => o.Value == _preset).Label ?? "classic";
@@ -304,30 +361,39 @@ else if (_model is not null)
     /// <summary>Embedding models get the embeddings benchmark and its columns.</summary>
     private PoolingMode Pooling => _model is null ? PoolingMode.None : PoolingDetection.Detect(_model);
 
-    private (string N1, string N16, string P95, string Check) Labels =>
-        BenchmarkCells.Labels(Pooling != PoolingMode.None || _history.Any(h => h.Result?.Embeddings is not null));
-
-    private (string N1, string N16, string P95, string Check) Helps =>
-        BenchmarkCells.Help(Pooling != PoolingMode.None || _history.Any(h => h.Result?.Embeddings is not null));
+    private bool PoolingHistory => Pooling != PoolingMode.None || _history.Any(h => h.Result?.Embeddings is not null);
 
     private string EstimateText => _history.FirstOrDefault(r => r.Result is not null) is { } last
         ? $"{UiFormat.About(_estimate)} (the last run took {UiFormat.Duration(last.Duration)})"
         : $"{UiFormat.About(_estimate)} (estimate; nothing measured yet)";
 
-    private string PrefillTokens => Math.Min(65_536, (_model?.MaxModelLen ?? 65_536) - 64).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+    private string PrefillTokens => Math.Min(65_536, (_model?.MaxModelLen ?? 65_536) - 64).ToString("N0", CultureInfo.InvariantCulture);
 
+    private string HeldLeft => _job is { } held && held.EstimatedEnd > _now ? $", {UiFormat.About(held.EstimatedEnd - _now)} left" : "";
+
+    /// <summary>Why Run benchmark… is off, in a few words beside it; null when it is on.</summary>
     private string? RunBlockedReason =>
-        _job is not null
-            ? ModelJobService.ConflictMessage(_job, JobKind.Benchmark)
+        OwnJob is not null
+            ? "A benchmark of this model is running. Wait for it to end."
+        : _job is not null
+            ? "Wait for it, or cancel it on its page."
+        : _recovery is { } recovering
+            ? JobRecovery.HeldReason(recovering)
             : _model is not null && ModelCapabilities.Task(_model) is { Callable: false } unsupported
                 ? unsupported.Reason
             : Pooling == PoolingMode.Reranker && _model is not null && !ModelCapabilities.RerankEndpoint(_model)
                 ? BenchmarkSuite.RerankerUnsupported
             : _status?.State != ModelState.Ready
-                ? $"The model is {UiFormat.StateName(_status?.State ?? ModelState.Stopped)}. Start it first: a benchmark measures a running model."
+                ? $"{_model?.ServedName ?? Id} is {UiFormat.StateName(_status?.State ?? ModelState.Stopped)}. Start it first: a benchmark measures a running model."
                 : _probeRefusal;
 
     private string? _probeRefusal;
+
+    /// <summary>The saved job that needs recovery and holds this model's node (owner decision 2 on phase 3); the service refuses a start while it does.</summary>
+    private ScenarioJob? _recovery;
+
+    /// <summary>A button that opens the start dialog says so, unless it is off (an opener that is off cannot be pressed).</summary>
+    private string? Opens => RunBlockedReason is null ? "dialog" : null;
 
     private (BenchmarkRun A, BenchmarkRun B)? CompareRuns
     {
@@ -341,6 +407,23 @@ else if (_model is not null)
             var runs = _history.Where(r => _compare.Contains(r.Id) && r.Result is not null).OrderBy(r => r.StartedAt).ToList();
             return runs.Count == 2 ? (runs[0], runs[1]) : null;
         }
+    }
+
+    private static string SourceOf(BenchmarkRun run) => $"benchmark\n{run.ModelId}\n{run.Id}";
+
+    private static string WorkloadOf(BenchmarkRun run) =>
+        (run.Result?.Preset ?? run.Preset) is { } preset && WorkloadProfiles.IsPreset(preset)
+            ? WorkloadProfiles.For(preset).Name
+            : run.Result?.Embeddings is not null || run.Result?.Reranking is not null ? "fixed suite" : "Classic suite";
+
+    /// <summary>The checks a preset does not run, named so the plan says what the result will not show (changes.md 4.10).</summary>
+    private static string LeftOut(WorkloadProfile profile)
+    {
+        var names = new List<string>();
+        if (profile.LongPromptTokens.Count == 0) names.Add("long prompts");
+        if (!profile.SharedPrefix) names.Add("shared prefix");
+        if (!profile.Tools) names.Add("tool calls");
+        return names.Count == 0 ? "" : JobPause.And(names) + (profile.Tools ? "" : names.Count == 2 ? " (Agents & tools runs both)" : "; Agents & tools runs shared prefix and tool calls");
     }
 
     // Resolved once (MN-132): the poll loop reloads until DisposeAsync awaits it, and a lookup from a scope that is being
@@ -369,6 +452,7 @@ else if (_model is not null)
         }
 
         await LoadAsync();
+        _loaded = true;
         _cts = new CancellationTokenSource();
         _loop = PollAsync(_cts.Token);
     }
@@ -377,9 +461,13 @@ else if (_model is not null)
     {
         _status = await Runtime.GetStatusAsync(Id);
         _job = Jobs.JobAffecting(_model);
+        _heldName = _job is { } held && held.ModelId != Id ? (await Registry.GetAsync(held.ModelId))?.ServedName : null;
+        _recovery = await JobRecovery.HoldingAsync(Jobs, _model);
+        _pause ??= await JobPause.ReadAsync(Services, Id, null);
         _estimate = await Jobs.EstimateBenchmarkAsync(Id);
         _history = await Store.ListBenchmarksAsync(Id);
         _selected = _selected is null ? _history.FirstOrDefault() : _history.FirstOrDefault(r => r.Id == _selected.Id) ?? _history.FirstOrDefault();
+        await ReadPublicationsAsync();
         _current = null;
         if (_status.State == ModelState.Ready && _launcher is { } launcher)
         {
@@ -394,6 +482,22 @@ else if (_model is not null)
         }
         _probeRefusal = (_current ?? _model) is { } model && _status.State == ModelState.Ready && _qualification is { } qualification
             ? DeploymentProbeEvidence.BlockingReason(model, await qualification.ReadAsync(Id)) : null;
+    }
+
+    /// <summary>Which runs of this model the local ledger says are published (one read of the ledger).</summary>
+    private async Task ReadPublicationsAsync()
+    {
+        try
+        {
+            var records = await Store.PublicationsAsync();
+            var ids = _history.ToDictionary(SourceOf, r => r.Id, StringComparer.Ordinal);
+            _published = records.Where(p => p.Active && ids.ContainsKey(p.Source))
+                .ToDictionary(p => ids[p.Source], p => p.PublicationId, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _published = new(StringComparer.Ordinal); // the ledger is a convenience: without it no row says Published
+        }
     }
 
     private async Task PollAsync(CancellationToken ct)
@@ -415,6 +519,7 @@ else if (_model is not null)
                     {
                         // Show the run that just finished.
                         _selected = null;
+                        _part = "result";
                     }
 
                     await LoadAsync();
@@ -429,33 +534,48 @@ else if (_model is not null)
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusResult)
+        {
+            return;
+        }
+
+        _focusResult = false;
+        await _resultHeading.FocusAsync();
+    }
+
     /// <summary>The header's live state keeps "Run benchmark" in step without waiting for this page's 10 s reload.</summary>
     private void OnHeaderStatus(ModelStatus status) => _status = status;
 
-    private void OpenStart()
-    {
-        _error = null;
-        _start?.Show();
-    }
+    private void OpenStart() => _start?.Show();
 
-    private async Task StartAsync()
+    private async Task<Outcome?> StartAsync()
     {
         try
         {
             _job = await Jobs.StartBenchmarkAsync(Id, SelectedPreset, _prefillSweep && Pooling == PoolingMode.None);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
         {
-            _error = ex.Message;
+            return Outcome.Fail(ex is KeyNotFoundException ? $"{Id} is no longer a model here. Go back to Models." : BenchmarkJobResults.PlainCause(ex));
         }
+        catch (HttpRequestException)
+        {
+            return Outcome.Fail($"The node of {_model?.ServedName ?? Id} did not answer, so the benchmark did not start. Try again.");
+        }
+
+        string pause = _start?.Pause is { Global: false, NodeId: { } node } ? $"{node} is paused" : "The API is paused";
+        Services.GetService<Toasts>()?.Ok($"Benchmark of {_model?.ServedName ?? Id} started. {pause} for {EstimateShort}; this page shows the progress.");
+        return null;
     }
 
     private Task CancelAsync()
     {
-        // This model's benchmark only (MN-126): never the jobs on other nodes.
-        if (_job is { Kind: JobKind.Benchmark } job && job.ModelId == Id)
+        // This model's benchmark only (MN-126, changes.md 4.1): never a tuning run, never the jobs on other nodes.
+        if (OwnJob is { } job && Jobs.CancelJob(job.JobId))
         {
-            Jobs.CancelJob(job.JobId);
+            Services.GetService<Toasts>()?.Ok($"Cancelling the benchmark of {_model?.ServedName ?? Id}. The pause ends when it stops.");
         }
 
         _job = Jobs.JobAffecting(_model);
@@ -469,6 +589,99 @@ else if (_model is not null)
             _compare.Add(runId);
         }
     }
+
+    private void ViewResult(BenchmarkRun run)
+    {
+        _selected = run;
+        _part = "result";
+        _focusResult = true;
+    }
+
+    private RenderFragment HistoryTable => __builder =>
+    {
+        var pooling = PoolingHistory;
+        <table class="c-tbl c-tbl--nw" aria-label="@($"Past benchmark runs of {_model!.ServedName}")" data-testid="benchmark-history">
+            <thead>
+                <tr>
+                    <th class="c-min"><span class="c-sr">Compare</span></th>
+                    <th>When<small>workload · settings measured</small></th>
+                    <th class="c-r">1 client<small>@(pooling ? "input tok/s" : "tok/s")</small></th>
+                    <th class="c-r">16 clients<small>@(pooling ? "input tok/s" : "total tok/s")</small></th>
+                    <th class="c-r">@(pooling ? "Latency" : "First token")<small>@(pooling ? "p95 ms, N = 16" : "p95 s, N = 16")</small></th>
+                    <th class="c-r c-p2">@(pooling ? "Vectors" : "Answers")<small>@(pooling ? "check" : "correct")</small></th>
+                    <th>State<small>and noise</small></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var run in Pager.Slice(_history, _page, _size, 6))
+                {
+                    var r = run.Result;
+                    bool ticked = _compare.Contains(run.Id);
+                    string? why = r is null ? $"why-cmp-{run.Id}" : _compare.Count >= 2 && !ticked ? "why-bm-two" : null;
+                    <tr class="@(run == _selected ? "c-sel" : r is null ? "c-bad" : null)" data-testid="@($"history-row-{run.Id}")">
+                        <td class="c-min">
+                            <input type="checkbox" id="@($"cmp-{run.Id}")" checked="@ticked" disabled="@(why is not null)" aria-describedby="@why"
+                                   aria-label="@($"Compare the run of {UiFormat.ShortDate(run.StartedAt)}")"
+                                   data-testid="@($"compare-{run.Id}")" @onchange="() => ToggleCompare(run.Id)" />
+                        </td>
+                        <td class="c-wrap">
+                            @if (r is null && run.Error is null)
+                            {
+                                <span class="c-name c-num" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</span>
+                            }
+                            else
+                            {
+                                @* A link to this page's Result part: Blazor's link handling would follow any other address before the click runs. *@
+                                <a class="c-name c-num" href="@(ObjectLinks.ModelBenchmark(Id) + "#result")" @onclick="() => ViewResult(run)"
+                                   title="@UiFormat.RunTime(run.StartedAt)" data-testid="@($"view-{run.Id}")">@UiFormat.ShortDate(run.StartedAt)</a>
+                            }
+                            @if (_published.TryGetValue(run.Id, out var publication))
+                            {
+                                <span> <span class="c-tag c-tag--on">Published</span> </span>
+                                <AlmanacWithdrawal Source="@SourceOf(run)" PublicationId="publication" PublicationChanged="ReadPublicationsAsync" TestId="@($"withdraw-{run.Id}")"
+                                                   Title="@($"Withdraw the published run of {UiFormat.ShortDate(run.StartedAt)}?")"
+                                                   Label="@($"Withdraw the publication of the run of {UiFormat.ShortDate(run.StartedAt)}")" />
+                            }
+                            <span class="c-sub" id="@(r is null ? $"why-cmp-{run.Id}" : null)">@WorkloadOf(run) · @SettingChanges.Summary(run.Settings)@(r is null ? " · no figures to compare" : "")</span>
+                        </td>
+                        <td class="c-r">@(pooling ? UiFormat.Whole(r?.Embeddings?.Level(1)?.InputTokS) : UiFormat.Number(r?.Level(1)?.PerRequestTokS))</td>
+                        <td class="c-r">@(pooling ? UiFormat.Whole(r?.Embeddings?.Level(16)?.InputTokS) : UiFormat.Number(r?.Level(16)?.AggregateTokS))</td>
+                        <td class="c-r">@(pooling ? Ms(r?.Embeddings?.Level(16)?.LatencyP95) : Sec(r?.Level(16)?.TtftP95))</td>
+                        <td class="c-r c-p2">@(r is null ? UiFormat.Missing : r.Embeddings is { } e ? (e.Check.Valid ? "Valid" : "Invalid") : $"{r.Guardrails.QaCorrect} of {r.Guardrails.QaTotal}")</td>
+                        <td>
+                            @if (r is null)
+                            {
+                                <StateBadge Text="Failed" Tone="Tone.Failed" />
+                            }
+                            else
+                            {
+                                <StateBadge Text="Completed" Tone="Tone.Ready" />
+                                <span class="c-sub">
+                                    @switch (r.Noise.Verdict)
+                                    {
+                                        case BenchmarkNoise.Noisy:
+                                            <StateBadge Text="Noisy" Tone="Tone.Busy" Icon="warning" />
+                                            break;
+                                        case BenchmarkNoise.Unknown:
+                                            <StateBadge Text="Noise unknown" Tone="Tone.Busy" Icon="warning" />
+                                            break;
+                                        default:
+                                            <StateBadge Text="Quiet" Tone="Tone.Ready" />
+                                            break;
+                                    }
+                                </span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    };
+
+    private static string Sec(double? value) => !UiFormat.HasValue(value) ? UiFormat.Missing
+        : value!.Value.ToString(value.Value < 10 ? "0.00" : "0.0", CultureInfo.InvariantCulture);
+
+    private static string Ms(double? seconds) => UiFormat.HasValue(seconds) ? UiFormat.Whole(seconds!.Value * 1000) : UiFormat.Missing;
 
     public async ValueTask DisposeAsync()
     {

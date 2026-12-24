@@ -1,0 +1,34 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* A strip of figures (KIT rule 4): at page level a row of its own, or with Inline inside a card (Columns per row).
+   Its children are StatTile. Each figure shows once on a screen. *@
+@if (Inline)
+{
+    <div class="@CClass.Join("c-figs", Class)" style="@($"--n:{Columns}")" role="group" aria-label="@Label" data-testid="@TestId">@ChildContent</div>
+}
+else
+{
+    <section class="@CClass.Join("c-kpis", Class)" aria-label="@Label" data-testid="@TestId">@ChildContent</section>
+}
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>What the figures are about, for assistive technology: "Model state, whole fleet".</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>The strip sits inside a card's body.</summary>
+    [Parameter]
+    public bool Inline { get; set; }
+
+    /// <summary>Figures per row of an inline strip.</summary>
+    [Parameter]
+    public int Columns { get; set; } = 2;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+}

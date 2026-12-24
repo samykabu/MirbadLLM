@@ -1,0 +1,16 @@
+@namespace MirbadLLM.Web.Components.ModelEditor
+@* A field's default in its hint (owner's answer on phase 5, missed 4): the sentence ModelFieldDefaults keeps for the
+   runtime and the field, with a testid the tests read. Nothing when the field states no default on that runtime. *@
+@if (ModelFieldDefaults.For(Runtime, Field) is { } text)
+{
+    <span data-testid="@($"{Field}-default-hint")">@text</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RuntimeKind Runtime { get; set; }
+
+    /// <summary>The field's <c>data-testid</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Field { get; set; } = "";
+}

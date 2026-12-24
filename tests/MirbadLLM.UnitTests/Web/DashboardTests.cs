@@ -59,9 +59,10 @@ public sealed class DashboardTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Empty(cut.FindAll("article.model-card"));
-        Assert.Empty(cut.FindAll("[data-testid=start-a]"));
-        Assert.Equal("models", cut.Find("[data-testid=all-models]").GetAttribute("href"));
-        Assert.Equal("models/new", cut.Find("[data-testid=add-model]").GetAttribute("href"));
+        // "All models" once, in the Models card's head (phase 9, V3). Add model, the one primary button, and its tour
+        // anchor are in the second bar (DashboardGroupingTests.SubNavScope): the page itself has no primary button.
+        Assert.Equal(["models"], cut.FindAll("a").Where(a => a.TextContent.Trim() == "All models").Select(a => a.GetAttribute("href")));
+        Assert.Empty(cut.FindAll("a.c-btn--primary"));
         Assert.NotNull(cut.Find("[data-tour=overview-headroom] [data-testid=memory-bar]"));
     }
 
@@ -76,7 +77,9 @@ public sealed class DashboardTests
         var empty = cut.Find("[data-testid=dashboard-empty]");
         Assert.Contains("folder", empty.TextContent, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Hugging Face", empty.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(empty.QuerySelector("a[href='models/new']"));
         Assert.NotNull(empty.QuerySelector("a[href='models/new?source=download']"));
+        Assert.NotNull(empty.QuerySelector("a[href='models/install']"));
     }
 
     [Fact]
@@ -119,9 +122,15 @@ public sealed class DashboardTests
         Assert.Equal("412", cut.Find("[data-testid=kpi-ttft-value]").TextContent);
         Assert.Equal("ms", cut.Find("[data-testid=kpi-ttft-unit]").TextContent);
         Assert.Equal("12", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
-        // No routed requests yet: an honest dash, not 0%.
+        // No finished requests yet: an honest dash, not 0 %, and the tile says what it would count.
         Assert.Equal("—", cut.Find("[data-testid=kpi-errors-value]").TextContent);
+        Assert.Equal("none finished in 15 min · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=kpi-traffic]"));
+        // Each request figure says what it counts, and the slowest model is named.
+        Assert.Equal("finished · engine counters", cut.Find("[data-testid=kpi-req-detail]").TextContent);
+        var slowest = cut.Find("[data-testid=kpi-ttft-detail]");
+        Assert.Equal("slowest: ready-model · target under 1 s", slowest.TextContent);
+        Assert.DoesNotContain("c-clip", slowest.ClassList); // the detail wraps in the tile (phase 9, V3): nothing is cut
     }
 
     [Fact]
@@ -235,7 +244,7 @@ public sealed class DashboardTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Equal("40", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Contains("vLLM finish reasons", cut.Find("[data-testid=kpi-errors-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("engine finish reasons · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
 
         var trend = cut.Find("[data-testid=kpi-errors-trend]");
         Assert.Contains("low 20", trend.GetAttribute("aria-label"), StringComparison.Ordinal);
@@ -262,9 +271,12 @@ public sealed class DashboardTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // Ready but idle: no traffic is said once, not as four tiles of dashes and zeros; memory and GPU stay.
-        Assert.Empty(cut.FindAll("[data-testid=kpi-errors]"));
-        Assert.Empty(cut.FindAll("[data-testid=kpi-gen]"));
+        // Ready but idle: no traffic now is said once, not as two tiles of dashes and zeros; memory and GPU stay. The
+        // window's two figures stay (phase 9, V3): the window may hold traffic the latest reading does not, and with
+        // none they are an honest dash that says what it would count.
+        Assert.Empty(cut.FindAll("[data-testid=kpi-gen], [data-testid=kpi-req]"));
+        Assert.Equal("—", cut.Find("[data-testid=kpi-errors-value]").TextContent);
+        Assert.StartsWith("none finished in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent, StringComparison.Ordinal);
         Assert.Contains("1 Ready model has served nothing", cut.Find("[data-testid=kpi-traffic-detail]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=kpi-memory]"));
         Assert.NotNull(cut.Find("[data-testid=kpi-gpu]"));
@@ -296,11 +308,15 @@ public sealed class DashboardTests
 
         var cut = ctx.Render<Dashboard>();
 
+        // The unit is in the column header ("GiB after the reserve"); the legend names each part of the bar.
         var legend = cut.Find("[data-testid=memory-legend]").TextContent;
-        Assert.Contains("36.0 GiB", legend, StringComparison.Ordinal);   // models
-        Assert.Contains("32.0 GiB", legend, StringComparison.Ordinal);   // other = 68 used - 36
-        Assert.Contains("60.0 GiB", legend, StringComparison.Ordinal);   // free
-        Assert.Equal("52.0 GiB", cut.Find("[data-testid=memory-admittable]").TextContent);
+        Assert.Contains("Models 36.0", legend, StringComparison.Ordinal);
+        Assert.Contains("Other 32.0", legend, StringComparison.Ordinal);   // 68 used - 36
+        Assert.Contains("Free 60.0", legend, StringComparison.Ordinal);
+        Assert.Contains("Reserve 8.0", legend, StringComparison.Ordinal);
+        Assert.Contains("of 128.0 total", legend, StringComparison.Ordinal);
+        Assert.Equal("52.0", cut.Find("[data-testid=memory-admittable]").TextContent);
+        Assert.Contains("GiB after the reserve", cut.Find("[data-testid=node-groups] thead").TextContent, StringComparison.Ordinal);
         Assert.Contains("128.0 GiB", cut.Find("[data-testid=memory-bar-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
     }
 
@@ -317,8 +333,8 @@ public sealed class DashboardTests
         var cut = ctx.Render<Dashboard>();
 
         var legend = cut.Find("[data-testid=memory-legend]").TextContent;
-        Assert.Contains("1.0 GiB · budget 40.0 GiB", legend, StringComparison.Ordinal);
-        Assert.Contains("63.0 GiB", legend, StringComparison.Ordinal);
+        Assert.Contains("Models 1.0 · budget 40.0", legend, StringComparison.Ordinal);
+        Assert.Contains("Free 63.0", legend, StringComparison.Ordinal);
         Assert.Contains("Budgets total 40.0 GiB, but 1.0 GiB is measured in use", cut.Find("[data-testid=memory-mismatch]").TextContent, StringComparison.Ordinal);
         Assert.True(DrawnPercent(cut) <= 100.0);
     }
@@ -331,9 +347,9 @@ public sealed class DashboardTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Contains("64.0 GiB", cut.Find("[data-testid=memory-legend]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Free 64.0", cut.Find("[data-testid=memory-legend]").TextContent, StringComparison.Ordinal);
         Assert.Contains("reports 70.0 GiB free of 64.0 GiB total", cut.Find("[data-testid=memory-mismatch]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("56.0 GiB", cut.Find("[data-testid=memory-admittable]").TextContent);
+        Assert.Equal("56.0", cut.Find("[data-testid=memory-admittable]").TextContent);
         Assert.True(DrawnPercent(cut) <= 100.0);
     }
 
@@ -351,8 +367,8 @@ public sealed class DashboardTests
         Assert.Empty(cut.FindAll("[data-testid=memory-mismatch]"));
     }
 
-    /// <summary>Sum of the drawn segments' widths (models + other + reserve; free is the flexible rest).</summary>
+    /// <summary>Sum of the drawn segments' widths (models + other; free is the rest of the bar).</summary>
     private static double DrawnPercent(IRenderedComponent<Dashboard> cut) =>
-        cut.FindAll("[data-testid=memory-bar-track] .headroom-seg")
+        cut.FindAll("[data-testid=memory-bar-track] > i")
             .Sum(s => double.Parse(s.GetAttribute("style")!["width:".Length..].TrimEnd('%'), System.Globalization.CultureInfo.InvariantCulture));
 }

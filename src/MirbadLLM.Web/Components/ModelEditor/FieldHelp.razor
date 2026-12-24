@@ -1,32 +1,24 @@
 @* A field's label with an info button. The button opens a floating help panel (What / Why / Example) through the
    native Popover API: it overlays the form instead of pushing fields down, sits in the top layer, and closes on Esc
    or an outside click with no script. Where CSS anchor positioning is supported it opens next to the button. *@
-<div class="field-head">
-    @if (Leading is not null)
-    {
-        @Leading
-    }
-    else if (ShowLabel)
-    {
-        <label class="field-label" for="@For">@Label</label>
-    }
-    <button type="button" class="info-btn" aria-label="@($"About: {Label}")" popovertarget="@PanelId"
-            style="@($"anchor-name: --{PanelId}")" data-testid="@($"info-toggle-{For}")">
-        <Icon Name="info" />
-    </button>
-</div>
-<div class="help-popover" id="@PanelId" popover role="note" aria-label="@($"About {Label}")"
-     style="@($"position-anchor: --{PanelId}")" data-testid="@($"info-panel-{For}")">
-    <p class="help-popover-title">@Label</p>
-    <dl class="help-panel">
-        <dt>What it is</dt>
-        <dd>@Help.What</dd>
-        <dt>Why it matters</dt>
-        <dd>@Help.Why</dd>
-        <dt>Example</dt>
-        <dd>@Help.Example</dd>
-    </dl>
-</div>
+@* Option C (changes.md new 9, review MO-13): the label with its unit and an (i) button on every field; the text opens
+   beside the label as a popover (c.css "c-help"). A field whose control has its own text (a switch, a group of
+   options) gets the label as a span, and the control follows it. *@
+@if (Leading is not null || !ShowLabel)
+{
+    <span class="c-lbl" id="@LabelId">@Label@if (Unit is not null)
+        {
+            <small>@Unit</small>
+        }@Help_()</span>
+    @Leading
+}
+else
+{
+    <label for="@For" id="@LabelId">@Label@if (Unit is not null)
+        {
+            <small>@Unit</small>
+        }@Help_()</label>
+}
 
 @code {
     /// <summary>The field's own label text.</summary>
@@ -48,5 +40,17 @@
     [Parameter]
     public RenderFragment? Leading { get; set; }
 
+    /// <summary>The unit after the label ("GiB", "tokens").</summary>
+    [Parameter]
+    public string? Unit { get; set; }
+
+
     private string PanelId => $"{For}-help";
+
+    /// <summary>The id of the label (option C): a switch or a group points its <c>aria-labelledby</c> at it.</summary>
+    public string LabelId => $"{For}-label";
+
+    private RenderFragment Help_() => @<span class="c-help"><button type="button" aria-label="@($"Help: {Label}")" popovertarget="@PanelId"
+        style="@($"anchor-name: --{PanelId}")" data-testid="@($"info-toggle-{For}")">i</button><span class="c-tip" id="@PanelId" popover role="note"
+        aria-label="@($"About {Label}")" style="@($"position-anchor: --{PanelId}")" data-testid="@($"info-panel-{For}")"><b>What it is</b><span>@Help.What</span><b>Why it matters</b><span>@Help.Why</span><b>Example</b><span>@Help.Example</span></span></span>;
 }

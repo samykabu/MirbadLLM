@@ -10,7 +10,7 @@ using MirbadLLM.Web.Components.Pages;
 
 namespace MirbadLLM.UnitTests.Web;
 
-/// <summary>The tag filter on the Models page and the Dashboard: chips with counts, ALL semantics, the URL query, accessibility.</summary>
+/// <summary>The tag filter in the Models card's filter bar: chips with counts, ALL semantics, the URL query, accessibility.</summary>
 public sealed class TagFilterTests
 {
     private static readonly ModelDefinition[] Fleet =
@@ -49,10 +49,9 @@ public sealed class TagFilterTests
         var chat = cut.Find("[data-testid=models-tag-filter-chat]");
         Assert.Equal("false", chat.GetAttribute("aria-pressed"));
         Assert.Contains("Chat", chat.TextContent, StringComparison.Ordinal);
-        Assert.Equal("2", chat.QuerySelector(".tag-toggle-count")!.TextContent);
-        Assert.Contains("models", chat.TextContent, StringComparison.Ordinal); // "Chat, 2 models" for screen readers
-        Assert.Contains("4 of 4 models", cut.Find("[data-testid=models-tag-filter-count]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Vision", cut.Find("[data-testid=models-tags-chat-vl]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Chat · 2", chat.TextContent.Trim()); // the count once, after the name (D-08)
+        Assert.Equal("Showing 4 of 4", cut.Find("[data-testid=models-showing]").TextContent.Trim()); // the list's only total
+        Assert.Equal("Chat, Vision", cut.Find("[data-testid=models-tags-chat-vl]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=models-tags-untagged]"));
     }
 
@@ -66,7 +65,7 @@ public sealed class TagFilterTests
         cut.Find("[data-testid=models-tag-filter-chat]").Click();
         Assert.Equal(["chat-only", "chat-vl"], RowIds(cut));
         Assert.Equal("true", cut.Find("[data-testid=models-tag-filter-chat]").GetAttribute("aria-pressed"));
-        Assert.Contains("2 of 4 models", cut.Find("[data-testid=models-tag-filter-count]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Showing 2 of 4", cut.Find("[data-testid=models-showing]").TextContent.Trim());
         Assert.EndsWith("?tags=chat", nav.Uri, StringComparison.Ordinal);
 
         cut.Find("[data-testid=models-tag-filter-vision]").Click();
@@ -77,10 +76,17 @@ public sealed class TagFilterTests
         Assert.Empty(RowIds(cut));
         Assert.NotNull(cut.Find("[data-testid=models-filter-empty]"));
 
-        cut.Find("[data-testid=models-tag-filter-clear]").Click();
+        // The no-match state replaces the table (and its filter bar stays); its button turns every tag off.
+        Assert.Empty(cut.FindAll("[data-testid=models-table]"));
+        cut.Find("[data-testid=models-clear-tags]").Click();
         Assert.Equal(4, RowIds(cut).Length);
         Assert.DoesNotContain("tags=", nav.Uri, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=models-tag-filter-clear]"));
+        Assert.Empty(cut.FindAll("[data-testid=models-tag-filter] [aria-pressed=true]"));
+
+        // A pressed chip turns off when it is pressed again.
+        cut.Find("[data-testid=models-tag-filter-chat]").Click();
+        cut.Find("[data-testid=models-tag-filter-chat]").Click();
+        Assert.Equal(4, RowIds(cut).Length);
     }
 
     [Fact]
@@ -94,7 +100,7 @@ public sealed class TagFilterTests
         Assert.Equal(["embedder"], RowIds(cut));
         Assert.Equal("true", cut.Find("[data-testid=models-tag-filter-embedding]").GetAttribute("aria-pressed"));
         Assert.Equal("true", cut.Find("[data-testid=models-tag-filter-long-context]").GetAttribute("aria-pressed"));
-        Assert.Contains("1 of 4 models", cut.Find("[data-testid=models-tag-filter-count]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Showing 1 of 4", cut.Find("[data-testid=models-showing]").TextContent.Trim());
     }
 
     [Fact]
@@ -105,8 +111,7 @@ public sealed class TagFilterTests
             var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
             var group = cut.Find("[data-testid=models-tag-filter]");
             Assert.Equal("group", group.GetAttribute("role"));
-            Assert.Equal("Filter by tag", cut.Find($"#{group.GetAttribute("aria-labelledby")}").TextContent.Trim());
-            Assert.Equal("status", cut.Find("[data-testid=models-tag-filter-count]").GetAttribute("role"));
+            Assert.Equal("Tags", group.GetAttribute("aria-label"));
         }
 
         using var plain = new Bunit.BunitContext();

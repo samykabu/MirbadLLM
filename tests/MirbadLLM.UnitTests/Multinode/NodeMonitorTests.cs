@@ -139,6 +139,8 @@ public sealed class NodeMonitorTests
 
         var offline = await env.WaitForAsync(n => n.State == NodeState.Offline, "Offline");
         Assert.Contains(offline.Reasons, r => r.StartsWith("No contact for more than 15 s", StringComparison.Ordinal));
+        // The API and MCP read main's text, the last contact as a "u" stamp; the console's pages shorten it (NodeDetail.ReasonText).
+        Assert.Contains(offline.Reasons, r => System.Text.RegularExpressions.Regex.IsMatch(r, @"^No contact for more than 15 s \(last contact \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}Z\)\.$"));
         Assert.False(offline.IsServing);
 
         env.Agent.SetPartitioned(false);
@@ -163,6 +165,55 @@ public sealed class NodeMonitorTests
         env.Clock.Advance(TimeSpan.FromMilliseconds(1));
         env.Cache.EvaluateLiveness();
         Assert.Equal(NodeState.Offline, env.Cache.GetNode(MonitorEnv.NodeId)!.State);
+    }
+
+    [Fact]
+    public async Task ANodesLastErrorIsStoredInPlainWordsAndTheExceptionGoesToTheLog()
+    {
+        // XC-05 (owner answer 2 on phase 6): before, the reason read "Last error: The agent of node dgx is unreachable: Connection refused (…)".
+        await using var env = await MonitorEnv.StartAsync(start: false);
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        int closed = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        NodeRecord record = (await env.Registry.GetAsync(MonitorEnv.NodeId, Ct))!;
+        await env.Registry.UpsertAsync(record with { Address = $"https://127.0.0.1:{closed}/" });
+        await env.Factory.RefreshAsync();
+        var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
+        using var loggers = new Microsoft.Extensions.Logging.LoggerFactory([logs]);
+        var cache = new NodeStatusCache(env.Taps, env.Identity, env.Clock, logger: Microsoft.Extensions.Logging.LoggerFactoryExtensions.CreateLogger<NodeStatusCache>(loggers));
+        cache.SetNodes(await env.Registry.ListAsync(Ct));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => cache.RefreshNodeAsync(MonitorEnv.NodeId, Ct));
+
+        NodeLiveStatus node = cache.GetNode(MonitorEnv.NodeId)!;
+        Assert.Equal(NodeState.Offline, node.State);
+        Assert.Contains(
+            $"Last error: dgx did not answer. The agent at 127.0.0.1:{closed} refused the connection. Check that the agent runs on the node, then try again.",
+            node.Reasons);
+        Assert.DoesNotContain(node.Reasons, r => r.Contains("unreachable:", StringComparison.Ordinal) || r.Contains("Exception", StringComparison.Ordinal));
+        Assert.Contains(logs.Messages, m => m.StartsWith("Node dgx: a call to its agent failed. AgentUnreachableException", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task EachDistinctRawCauseIsLoggedEvenWhenThePlainWordsAreTheSame()
+    {
+        await using var env = await MonitorEnv.StartAsync(start: false);
+        var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
+        using var loggers = new Microsoft.Extensions.Logging.LoggerFactory([logs]);
+        var cache = new NodeStatusCache(env.Taps, env.Identity, env.Clock, logger: Microsoft.Extensions.Logging.LoggerFactoryExtensions.CreateLogger<NodeStatusCache>(loggers));
+        cache.SetNodes(await env.Registry.ListAsync(Ct));
+
+        // Linux and Windows word a refusal differently; the node's last error reads the same for both.
+        cache.RecordFailure(MonitorEnv.NodeId, new AgentUnreachableException("Connection refused (127.0.0.1:9447)"));
+        string first = cache.GetNode(MonitorEnv.NodeId)!.Reasons.Single(r => r.StartsWith("Last error:", StringComparison.Ordinal));
+        cache.RecordFailure(MonitorEnv.NodeId, new AgentUnreachableException("No connection could be made because the target machine actively refused it. (127.0.0.1:9447)"));
+        cache.RecordFailure(MonitorEnv.NodeId, new AgentUnreachableException("No connection could be made because the target machine actively refused it. (127.0.0.1:9447)"));
+
+        Assert.Contains(first, cache.GetNode(MonitorEnv.NodeId)!.Reasons);
+        Assert.Equal(
+            ["Connection refused (127.0.0.1:9447)", "No connection could be made because the target machine actively refused it. (127.0.0.1:9447)"],
+            logs.Messages.Where(m => m.StartsWith("Node dgx: a call to its agent failed.", StringComparison.Ordinal)).Select(m => m[(m.IndexOf("Exception: ", StringComparison.Ordinal) + 11)..]));
     }
 
     // ---- Events: order, gaps, overflow, new boot ----

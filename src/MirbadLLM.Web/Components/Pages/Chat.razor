@@ -1,394 +1,580 @@
 @page "/chat"
 @rendermode InteractiveServer
 @implements IAsyncDisposable
-@using System.Diagnostics
 @inject IModelEndpointResolver EndpointResolver
 @inject IChatClient ChatClient
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 @inject IServiceProvider ServiceProvider
+@* The Playground (redesign option C, screen "chat"; changes.md 2.38 to 2.46). One window tall: the model list, the
+   conversation with the composer at its bottom, the settings; only the transcript scrolls (Chat.razor.css).
+   The conversation and the settings live in ChatSession, one per browser tab, so they are still there after a visit
+   to another page, and a reply that is still arriving keeps arriving meanwhile.
+   The model list is read again with every shared refresh (5 s). The page chooses a model once, when the tab first
+   opens the Playground; after that only the user changes the choice (a card, or a link with ?model=). *@
 
 <PageTitle>Playground · MirbadLLM</PageTitle>
 
-<PageHeader Title="Playground">
-    <Subtitle>Try a model through the router, the same path API clients take. Every reply shows its time to first token and tokens per second.</Subtitle>
-    <Actions>
-        <button type="button" class="btn btn-outline-secondary" data-testid="chat-new" data-shortcut="new-chat" @onclick="NewChat"><Icon Name="plus" /> New chat</button>
-    </Actions>
-</PageHeader>
+<CPage TestId="chat">
+<div class="c-pg">
+    <PageHeader Title="Playground">
+        <Stamp>sent through /v1</Stamp>
+        <Actions>
+            <ActionButton Icon="plug" Href="access" TestId="chat-connect">Use it from a client</ActionButton>
+            <ActionButton Icon="plus" DisabledReason="@(Session.Messages.Count == 0 ? "the chat is empty" : null)" OnClick="() => _askNew = true"
+                          TestId="chat-new" data-shortcut="new-chat" data-shortcut-asks="true" aria-haspopup="@(Session.Messages.Count == 0 ? null : "dialog")">New chat…</ActionButton>
+        </Actions>
+    </PageHeader>
 
-<div class="chat">
-    <aside class="panel chat-settings" aria-labelledby="chat-settings-heading">
-        <button type="button" class="chat-settings-toggle" aria-expanded="@(_settingsOpen ? "true" : "false")" aria-controls="chat-settings-body"
-                data-testid="chat-settings-toggle" @onclick="() => _settingsOpen = !_settingsOpen">
-            <Icon Name="sliders" />
-            <span>Settings</span>
-            <span class="chat-settings-summary num" data-testid="chat-settings-summary">
-                <span class="chat-settings-model">@(string.IsNullOrEmpty(_selectedModel) ? "no model" : _selectedModel)</span>
-                <span class="chat-settings-rest">@SettingsRest</span>
-            </span>
-            <Icon Name="chevron-down" Class="icon--chevron" />
-        </button>
-        <div id="chat-settings-body" class="chat-settings-body @(_settingsOpen ? "is-open" : null)">
-            <h2 id="chat-settings-heading" class="chat-settings-heading">Settings</h2>
-            <div class="field">
-                <div class="field-head field-head--split">
-                    <label class="field-label" for="chat-temperature">Temperature</label>
-                    <output for="chat-temperature" class="num">@_temperature.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)</output>
-                </div>
-                <input id="chat-temperature" type="range" class="form-range" min="0" max="2" step="0.05" data-testid="chat-temperature"
-                       @bind="_temperature" @bind:event="oninput" />
-            </div>
-            <div class="field">
-                <label class="field-label" for="chat-max-tokens">Max tokens</label>
-                <input id="chat-max-tokens" type="number" class="form-control num" min="1" inputmode="numeric" data-testid="chat-max-tokens" @bind="_maxTokens" />
-            </div>
-            <div class="form-check form-switch switch-row">
-                <input class="form-check-input" type="checkbox" role="switch" id="thinking-switch" data-testid="chat-thinking" @bind="_thinkingEnabled" />
-                <label class="form-check-label" for="thinking-switch">Thinking</label>
-            </div>
-            @if (_thinkingEnabled && SelectedPlace?.DefaultReasoningEffort is not null)
-            {
-                <label for="chat-effort">Reasoning effort</label>
-                <select id="chat-effort" class="form-select" @bind="_effort"><option value="">Model default @(SelectedPlace?.DefaultReasoningEffort)</option>
-                    @foreach(var level in ReasoningEffort.Levels){ <option value="@level">@level</option> }
-                </select>
-            }
-            <div class="field">
-                <label class="field-label" for="chat-system-prompt">System prompt</label>
-                <textarea id="chat-system-prompt" class="form-control" rows="4" data-testid="chat-system-prompt" @bind="_systemPrompt"
-                          placeholder="Optional instructions sent before every message"></textarea>
-            </div>
-        </div>
-    </aside>
-
-    <section class="panel chat-main" aria-label="Conversation">
-        <div class="chat-picker" data-testid="chat-picker">
-            <div class="field" data-tour="playground-model">
-                <label class="field-label" for="chat-model">Model</label>
-                <select id="chat-model" class="form-select" aria-describedby="chat-model-hint" data-testid="chat-model-select" @bind="_selectedModel" @onfocus="RefreshModelsAsync">
-                    <option value="">@(_models.Count == 0 ? "No Ready models" : "Choose a model")</option>
-                    <optgroup label="Ready" data-testid="chat-ready-models">
-                        @foreach (var model in _ready)
+    <GridRow Fill="true">
+        @* The picker: every model, with why it can or cannot be chosen. *@
+        <Card Span="3" Title="Model" Note="@($"{_ready.Count} of {_places.Count} can chat now")" Scroll="true" TestId="chat-picker" data-tour="playground-model">
+            <ChildContent>
+                @if (_listFailed)
+                {
+                    <Callout Tone="Tone.Busy" Title="The model list was not read" TestId="chat-list-failed">
+                        <ChildContent>@(_places.Count == 0 ? "No model can be shown yet." : "This is the last list that was read.") It is read again every 5 s.</ChildContent>
+                        <Actions><ActionButton Small="true" Icon="refresh" OnClick="RefreshModelsAsync">Read again</ActionButton></Actions>
+                    </Callout>
+                }
+                @if (AskedNote is { } asked)
+                {
+                    <Callout Tone="Tone.Busy" Title="@asked.Title" TestId="chat-asked">@asked.Text</Callout>
+                }
+                @if (_became is { } became && _ready.Any(p => p.ModelId == became.ModelId))
+                {
+                    <Callout Tone="Tone.Ready" Title="@($"{became.ServedName} is Ready")" Announce="true" TestId="chat-became-ready">
+                        Added to the list without a reload.
+                        @(Same(Session.Model, became.ServedName) ? "It is the chosen model, because none was chosen."
+                            : Session.Model is null ? "No model is chosen." : $"Your chat stays on {Session.Model}.")
+                    </Callout>
+                }
+                @if (_ready.Count > 0)
+                {
+                    <div class="c-option-cards" style="--n:1" role="group" aria-label="Ready chat models" data-testid="chat-ready-models">
+                        @foreach (var place in _ready)
                         {
-                            <option value="@model.ServedName" data-testid="@($"chat-pick-{model.ModelId}")">@model.ServedName — @model.Where</option>
-                        }
-                    </optgroup>
-                    @if (_stable.Count > 0)
-                    {
-                        <optgroup label="Stable names" data-testid="chat-stable-names">
-                            @foreach (var model in _stable)
-                            {
-                                <option value="@model.ServedName" data-testid="@($"chat-pick-stable-{model.ServedName}")">@model.ServedName — now @model.AnswersAs</option>
-                            }
-                        </optgroup>
-                    }
-                    @if (_notReady.Count > 0)
-                    {
-                        <optgroup label="Not Ready, can't be chosen">
-                            @foreach (var model in _notReady)
-                            {
-                                <option value="@model.ServedName" disabled>@model.ServedName — @model.Where · @ModelPlaces.StateWord(model.State)</option>
-                            }
-                        </optgroup>
-                    }
-                </select>
-                <span id="chat-model-hint" class="field-hint" data-testid="chat-model-hint">
-                    @if (SelectedPlace is { } place)
-                    {
-                        <span data-testid="chat-model-where">Served on <strong>@place.NodeName</strong>@(place.RuntimeName is { } runtime ? $" by {runtime}" : "").</span>
-                        @(" ")
-                    }
-                    @if (_notReady.Count > 0)
-                    {
-                        <span>
-                            Only Ready models can be chosen; @(_notReady.Count == 1 ? "1 other model is" : $"{_notReady.Count} other models are") not Ready.
-                            <a href="models">Start @(_notReady.Count == 1 ? "it" : "them") on Models</a>.
-                        </span>
-                    }
-                    else if (_ready.Count > 0)
-                    {
-                        <span>Only Ready models can be chosen.</span>
-                    }
-                </span>
-            </div>
-            <span class="chat-live-rate num" data-testid="chat-live-rate"><b>@UiFormat.Number(SelectedPlace is { } ratePlace ? _live?.Current?.LatestKpis.GetValueOrDefault(ratePlace.ModelId)?.Load.GenerationTokensPerSecond : null)</b> tok/s</span>
-        </div>
-        @* role=log announces what is added to it, politely. A reply is added while it streams, so the in-flight
-           message opts out (aria-live=off) and the finished reply is announced once, in full, through the
-           separate status region below the log. *@
-        <div id="chat-conversation" class="chat-conversation" role="log" aria-live="polite" aria-relevant="additions"
-             aria-label="Conversation" tabindex="0" data-testid="chat-conversation">
-            @for (var i = 0; i < _messages.Count; i++)
-            {
-                var message = _messages[i];
-                var isUser = message.Role == "user";
-                <div class="msg @(isUser ? "msg--user" : "msg--assistant")" data-testid="chat-message-@message.Role"
-                     aria-live="@(isUser ? null : "off")" aria-busy="@(message.IsStreaming ? "true" : null)">
-                    <span class="msg-role">@(isUser ? "You" : message.Model ?? "Assistant")</span>
-                    @if (message.Images.Count > 0)
-                    {
-                        <div class="chat-thumbs" data-testid="chat-message-images">
-                            @foreach (var image in message.Images)
-                            {
-                                <img class="chat-thumb" src="@image" alt="Attached image" />
-                            }
-                        </div>
-                    }
-                    @if (!string.IsNullOrEmpty(message.Reasoning))
-                    {
-                        <details class="msg-reasoning" open="@(!message.ReasoningCollapsed)" data-testid="chat-reasoning">
-                            <summary>Reasoning</summary>
-                            <div>@message.Reasoning</div>
-                        </details>
-                    }
-                    <div class="msg-text">
-                        @foreach (var segment in ChatContentSplitter.Split(message.Content))
-                        {
-                            if (segment.IsCode)
-                            {
-                                <pre class="chat-code"><code>@segment.Text</code></pre>
-                            }
-                            else
-                            {
-                                <span>@segment.Text</span>
-                            }
+                            <button type="button" class="c-ocard" aria-pressed="@(Same(Session.Model, place.ServedName) ? "true" : "false")"
+                                    data-testid="@($"chat-pick-{place.ModelId}")" @onclick="() => Choose(place)">
+                                <b>@place.ServedName @if (_became?.ModelId == place.ModelId) { <span class="c-tag">new</span> }</b>
+                                <span>@place.Where · @Reads(place)</span>
+                                <span data-testid="@($"chat-rate-{place.ModelId}")">@Speed(place)</span>
+                            </button>
                         }
                     </div>
-                    @if (message.Role == "assistant")
-                    {
-                        <div class="msg-stats num" data-testid="chat-stats-@i">@StatsLine(message)</div>
-                    }
-                    @if (message.Error is not null)
-                    {
-                        <div class="msg-error" data-testid="chat-message-error"><Icon Name="state-failed" /> <span>@message.Error</span></div>
-                    }
-                </div>
-            }
-            @if (_messages.Count == 0)
-            {
-                @if (_models.Count == 0)
+                }
+                else
                 {
-                    <EmptyState Title="No model is Ready" HeadingLevel="3" Inline="true" TestId="chat-empty">
+                    <EmptyState Icon="chat" Title="No model can chat now" TestId="chat-none">
                         <ChildContent>
-                            <p>The Playground sends messages to a Ready model through the router. Start a model on Models; loading takes a few minutes, and it appears in the model picker once it is Ready.</p>
+                            @(_cannotChat.Count == 0 ? "" : _cannotChat.Count == 1 ? "1 model is Ready and cannot chat (below). " : $"{_cannotChat.Count} models are Ready and cannot chat (below). ")
+                            Start a chat model on Models; loading takes a few minutes, and it appears here as soon as it is Ready.
                         </ChildContent>
-                        <Actions><a class="btn btn-outline-secondary" href="models">Go to Models</a></Actions>
+                        <Actions><ActionButton Small="true" Href="models">Go to Models</ActionButton></Actions>
                     </EmptyState>
                 }
-                else
+                @if (_stable.Count > 0)
                 {
-                    <div class="chat-intro" data-testid="chat-empty">
-                        <h3 class="chat-intro-title">Check a model before you hand it out</h3>
-                        <p class="chat-intro-text">
-                            Messages go to the chosen model through the router, exactly as an API client's would. Use it to see that a model answers,
-                            to compare speed (time to first token and tokens per second under each reply) or to try a system prompt.
-                        </p>
-                        <div class="chat-intro-block">
-                            <span class="panel-label">A first prompt</span>
-                            <button type="button" class="btn btn-outline-secondary chat-suggestion" data-testid="chat-suggestion" @onclick="UseSuggestion">
-                                <Icon Name="edit" /> <span>@SuggestedPrompt</span>
+                    @* Stable names: each sends to the model that stands for it now (Models, Stable names). *@
+                    <div class="c-option-cards" style="--n:1" role="group" aria-label="Stable names" data-testid="chat-stable-names">
+                        @foreach (var place in _stable)
+                        {
+                            <button type="button" class="c-ocard" aria-pressed="@(Same(Session.Model, place.ServedName) ? "true" : "false")"
+                                    data-testid="@($"chat-pick-stable-{place.ServedName}")" @onclick="() => Choose(place)">
+                                <b>@place.ServedName <span class="c-tag">stable name</span></b>
+                                <span>now @place.AnswersAs · @place.Where · @Reads(place)</span>
+                                <span>@Speed(place)</span>
                             </button>
-                        </div>
+                        }
                     </div>
                 }
-            }
-        </div>
-
-        <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-testid="chat-announcer">@_announcement</div>
-
-        <div class="chat-composer-wrap">
-            @if (_error is not null)
-            {
-                <div class="callout callout--failed" role="alert" data-testid="chat-error"><Icon Name="state-failed" /><div class="callout-body">@_error</div></div>
-            }
-            @if (_attachments.Count > 0)
-            {
-                <ul class="chat-attachments" aria-label="Images to send" data-testid="chat-attachments">
-                    @foreach (var attachment in _attachments)
-                    {
-                        <li>
-                            <img class="chat-thumb" src="@attachment.DataUrl" alt="@attachment.Name" />
-                            <button type="button" class="icon-btn chat-attachment-remove" aria-label="@($"Remove {attachment.Name}")"
-                                    data-testid="chat-attachment-remove" @onclick="() => _attachments.Remove(attachment)"><Icon Name="close" /></button>
-                        </li>
-                    }
-                </ul>
-            }
-            <div class="chat-composer">
-                @if (SelectedPlace?.AcceptsImages == true)
+                @if (_cannotChat.Count + _notReady.Count > 0)
                 {
-                    <label class="btn btn-outline-secondary chat-attach" title="Attach images (up to @MaxImages, @(MaxImageBytes / 1024 / 1024) MB each)">
-                        <Icon Name="upload" /> <span>Image</span>
-                        <InputFile class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" multiple
-                                   OnChange="AttachAsync" data-testid="chat-attach" />
-                    </label>
+                    <table class="c-tbl c-pg-models" data-testid="chat-other-models">
+                        <tbody>
+                            @if (_cannotChat.Count > 0)
+                            {
+                                <tr class="c-group"><td colspan="2">Ready, cannot chat · @_cannotChat.Count</td></tr>
+                                @foreach (var place in _cannotChat)
+                                {
+                                    <tr class="@(IsMarked(place) ? "c-sel" : null)" aria-current="@(IsMarked(place) ? "true" : null)" data-testid="@($"chat-cannot-{place.ModelId}")">
+                                        <td><a class="c-name" href="@ObjectLinks.Model(place.ModelId)">@place.ServedName</a><span class="c-sub">takes no chat messages</span></td>
+                                        <td class="c-act"><ActionButton Small="true" Href="access">Connect</ActionButton></td>
+                                    </tr>
+                                }
+                            }
+                            @if (_notReady.Count > 0)
+                            {
+                                <tr class="c-group" data-testid="chat-not-ready"><td colspan="2">Not Ready · @_notReady.Count</td></tr>
+                                @foreach (var place in _notReady)
+                                {
+                                    var next = NextStep(place);
+                                    <tr class="@(IsMarked(place) ? "c-sel" : null)" aria-current="@(IsMarked(place) ? "true" : null)" data-testid="@($"chat-not-ready-{place.ModelId}")">
+                                        <td>
+                                            <a class="c-name" href="@ObjectLinks.Model(place.ModelId)">@place.ServedName</a>
+                                            <span class="c-sub"><StateBadge State="@place.State" Since="@Since(place)" />@(next.Why is null ? "" : $" · {next.Why}")</span>
+                                        </td>
+                                        <td class="c-act"><ActionButton Small="true" Href="@next.Href" Label="@($"{next.Label}: {place.ServedName}")">@next.Label</ActionButton></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
                 }
-                <label for="chat-input" class="visually-hidden">Message</label>
-                <textarea id="chat-input" class="form-control" rows="2" placeholder="@(string.IsNullOrEmpty(_selectedModel) ? "Message" : $"Message {_selectedModel}")"
-                          aria-describedby="chat-hint" data-testid="chat-input" @bind="_input" @bind:event="oninput"></textarea>
-                @if (_sending)
+            </ChildContent>
+            <Footer><span>Live list. Speed is the model's total for all its clients; each reply shows its own.</span></Footer>
+        </Card>
+
+        @* The conversation, with the composer at its bottom. *@
+        <Card Span="6" Title="Conversation" Note="@ConversationNote" Class="c-pg-conv" TestId="chat-main">
+            <ChildContent>
+                @* role=log announces what is added to it, politely. A reply is added while it streams, so the in-flight
+                   message opts out (aria-live=off) and the finished reply is announced once, in full, through the
+                   separate status region below the log. *@
+                <div id="chat-conversation" class="c-scroll c-pg-scroll" role="log" aria-live="polite" aria-relevant="additions"
+                     aria-label="Conversation" tabindex="0" data-testid="chat-conversation">
+                    @if (Session.Messages.Count == 0 && _models.Count == 0)
+                    {
+                        <EmptyState Icon="chat" Title="No model is Ready for chat" TestId="chat-empty">
+                            <ChildContent>
+                                The Playground sends messages to a Ready chat model through the router.
+                                @(_cannotChat.Count == 0 ? "" : _cannotChat.Count == 1 ? $"{_cannotChat[0].ServedName} is Ready and takes no chat messages. " : $"{_cannotChat.Count} models are Ready and take no chat messages. ")
+                                Start a chat model on Models; it appears in the list as soon as it is Ready.
+                            </ChildContent>
+                            <Actions><ActionButton Small="true" Href="models">Go to Models</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else if (Session.Messages.Count == 0)
+                    {
+                        <EmptyState Icon="compass" Title="Check a model before you hand it out" TestId="chat-empty">
+                            <ChildContent>
+                                Messages go to the chosen model through the router, exactly as an API client's would. Use it to see that a model answers,
+                                to compare speed (first-token time and tokens per second under each reply) or to try a system prompt.
+                                <br /><b>A first prompt:</b> "@SuggestedPrompt"
+                            </ChildContent>
+                            <Actions><ActionButton Small="true" Icon="edit" OnClick="UseSuggestion" TestId="chat-suggestion">Use this prompt</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else
+                    {
+                        <dl class="c-kv c-pg-log">
+                            @for (var i = 0; i < Session.Messages.Count; i++)
+                            {
+                                var message = Session.Messages[i];
+                                var index = i;
+                                if (message.Role == "user")
+                                {
+                                    <dt>You</dt>
+                                    <dd data-testid="chat-message-user">
+                                        @if (message.Images.Count > 0)
+                                        {
+                                            <span class="c-pg-atts" data-testid="chat-message-images">
+                                                @foreach (var image in message.Images)
+                                                {
+                                                    <span class="c-pg-att"><img class="c-pg-thumb" src="@image.DataUrl" alt="@image.Name" /><span class="c-tag">@image.Name · @Size(image.Size)</span></span>
+                                                }
+                                            </span>
+                                        }
+                                        @Text(message.Content)
+                                    </dd>
+                                }
+                                else
+                                {
+                                    <dt>@(message.Model ?? "Assistant")</dt>
+                                    <dd data-testid="chat-message-assistant" aria-live="off" aria-busy="@(message.IsStreaming ? "true" : null)">
+                                        @if (!string.IsNullOrEmpty(message.Reasoning))
+                                        {
+                                            <button type="button" class="c-btn c-btn--sm c-btn--ghost" aria-expanded="@(message.ReasoningCollapsed ? "false" : "true")"
+                                                    aria-controls="@($"chat-reasoning-{index}")" data-testid="chat-reasoning-toggle"
+                                                    @onclick="() => message.ReasoningCollapsed = !message.ReasoningCollapsed">Reasoning</button>
+                                            <span class="c-small c-muted c-pg-pre" id="@($"chat-reasoning-{index}")" hidden="@message.ReasoningCollapsed" data-testid="chat-reasoning">@message.Reasoning</span>
+                                        }
+                                        @Text(message.Content)
+                                        @if (message.IsStreaming)
+                                        {
+                                            <StateBadge Text="Replying" Tone="Tone.Busy" TestId="chat-replying" />
+                                        }
+                                        else if (message.Stopped)
+                                        {
+                                            <StateBadge Text="Stopped by you" Tone="Tone.Idle" Icon="stop" TestId="chat-stopped" />
+                                        }
+                                        @if (message.Failure is { } failure)
+                                        {
+                                            @* Not an alert of its own: the status region below reads the failure once. *@
+                                            <Callout Tone="Tone.Failed" Title="@($"{message.Model} did not reply: {failure.Cause}")" TestId="chat-message-error">
+                                                <ChildContent>
+                                                    @* Each piece carries its own space: Razor drops the white space between them. *@
+                                                    @(failure.Detail + " ")
+                                                    @if (failure.Until is { } until)
+                                                    {
+                                                        @* The viewer's own time once the script has run, as in the pause banner. *@
+                                                        <text>It should end at about <time datetime="@UiFormat.IsoUtc(until)" data-fmt="hm">@UiFormat.ClockTimeUtc(until)</time>@(". ")</text>
+                                                    }
+                                                    @("Your message is kept. " + (message.Content.Length == 0 ? "Nothing was generated." : "What arrived before the failure is above."))
+                                                </ChildContent>
+                                                <Actions>
+                                                    @if (!Session.Sending)
+                                                    {
+                                                        <ActionButton Small="true" Icon="refresh" DisabledReason="@AskAgainBlocked" OnClick="() => AskAgainAsync(message)" TestId="chat-retry">Retry</ActionButton>
+                                                    }
+                                                    @if (failure.LinkHref is not null)
+                                                    {
+                                                        <ActionButton Small="true" Href="@failure.LinkHref" TestId="chat-failure-link">@failure.LinkLabel</ActionButton>
+                                                    }
+                                                </Actions>
+                                            </Callout>
+                                        }
+                                        <span class="c-small c-muted" data-testid="chat-stats-@index">@StatsLine(message)</span>
+                                        <span class="c-row c-row--wrap">
+                                            @if (!message.IsStreaming && message.Content.Length > 0)
+                                            {
+                                                <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="copy" OnClick="() => CopyAsync(message)" TestId="chat-copy">Copy</ActionButton>
+                                            }
+                                            @if (!Session.Sending && message.Failure is null)
+                                            {
+                                                <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="refresh" DisabledReason="@AskAgainBlocked" OnClick="() => AskAgainAsync(message)"
+                                                              Title="@($"Ask {Session.Model} again for this message; the new reply takes this one's place")" TestId="chat-regenerate">Regenerate</ActionButton>
+                                            }
+                                            <ResultLine Outcome="@(ReferenceEquals(_copied?.Reply, message) ? _copied?.Outcome : null)" TestId="chat-copy-result" />
+                                        </span>
+                                    </dd>
+                                }
+                            }
+                        </dl>
+                    }
+                </div>
+
+                <div class="c-sr" role="status" aria-live="polite" aria-atomic="true" data-testid="chat-announcer">@Session.Announcement</div>
+
+                <div class="c-pg-compose">
+                    @if (Session.Attachments.Count > 0)
+                    {
+                        <div class="c-row c-row--wrap">
+                            <ul class="c-pg-atts" aria-label="Images to send" data-testid="chat-attachments">
+                                @foreach (var attachment in Session.Attachments)
+                                {
+                                    <li class="c-pg-att">
+                                        <img class="c-pg-thumb" src="@attachment.DataUrl" alt="" />
+                                        <span class="c-tag">@attachment.Name · @Size(attachment.Size)</span>
+                                        <ActionButton Small="true" Kind="ButtonKind.Ghost" IconOnly="true" Icon="close" Label="@($"Remove {attachment.Name}")"
+                                                      OnClick="() => Session.Attachments.Remove(attachment)" TestId="chat-attachment-remove" />
+                                    </li>
+                                }
+                            </ul>
+                            <span class="c-small c-muted" data-testid="chat-attachment-count">@Session.Attachments.Count of @MaxImages images</span>
+                        </div>
+                    }
+                    @if (_notAttached.Count > 0)
+                    {
+                        <Callout Tone="Tone.Busy" Title="@($"{_notAttached.Count} of {_picked} {(_picked == 1 ? "file was" : "files were")} not attached")" Announce="true" TestId="chat-error">
+                            @string.Join(" ", _notAttached)
+                            @(Session.Attachments.Count == 0 ? "" : Session.Attachments.Count == 1 ? " The 1 above is attached." : $" The {Session.Attachments.Count} above are attached.")
+                        </Callout>
+                    }
+                    <div class="c-row c-pg-send">
+                        @if (Chosen?.AcceptsImages == true)
+                        {
+                            <label class="c-btn" data-testid="chat-attach-button">
+                                <Icon Name="upload" />Image
+                                <InputFile class="c-sr" accept="@string.Join(',', ImageTypes)" multiple OnChange="AttachAsync" data-testid="chat-attach" />
+                            </label>
+                        }
+                        else
+                        {
+                            <button type="button" class="c-btn" disabled aria-describedby="chat-image-reason" data-testid="chat-attach-button"><Icon Name="upload" />Image</button>
+                        }
+                        <label for="chat-input" class="c-sr">Message</label>
+                        <textarea id="chat-input" class="c-input" rows="2" placeholder="@(Session.Model is null ? "Message" : $"Message {Session.Model}")"
+                                  data-testid="chat-input" @bind="Session.Draft" @bind:event="oninput"></textarea>
+                        @if (Session.Sending)
+                        {
+                            <button type="button" class="c-btn" data-testid="chat-stop" @onclick="Session.Stop"><Icon Name="stop" />Stop</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="c-btn c-btn--primary" data-testid="chat-send" disabled="@(SendBlockedReason is not null)"
+                                    aria-describedby="@(SendBlockedReason is null ? null : "chat-send-reason")" @onclick="SendAsync"><Icon Name="send" />Send</button>
+                        }
+                    </div>
+                </div>
+            </ChildContent>
+            <Footer>
+                <span>Enter sends · Shift+Enter adds a line</span>
+                @if (!Session.Sending && SendBlockedReason is { } reason)
                 {
-                    <button type="button" class="btn btn-danger-fill" data-testid="chat-stop" @onclick="Stop"><Icon Name="stop" /> Stop</button>
+                    <span class="c-why-off" id="chat-send-reason" data-testid="chat-send-reason">@reason</span>
+                }
+                @if (Chosen?.AcceptsImages == true)
+                {
+                    <span data-testid="chat-image-note">This model reads images: up to @MaxImages, @(MaxImageBytes / 1024 / 1024) MB each.</span>
                 }
                 else
                 {
-                    <button type="button" class="btn btn-primary" data-testid="chat-send" disabled="@(!CanSend)"
-                            aria-describedby="@(SendBlockedReason is null ? null : "chat-send-reason")" @onclick="SendAsync"><Icon Name="send" /> Send</button>
+                    <span class="c-why-off" id="chat-image-reason" data-testid="chat-image-reason">@(Chosen is null ? "No images: no Ready model is chosen" : "No images: text-only model")</span>
                 }
-            </div>
-            <p class="chat-hint" id="chat-hint">
-                @if (!_sending && SendBlockedReason is { } reason)
-                {
-                    <span class="chat-send-reason" id="chat-send-reason" data-testid="chat-send-reason">@reason</span>
-                }
-                <span>Enter sends. Shift+Enter adds a new line.@(SelectedPlace?.AcceptsImages == true ? $" This model reads images: attach up to {MaxImages}." : "")</span>
-            </p>
-        </div>
-    </section>
+            </Footer>
+        </Card>
+
+        @* Settings, always open. *@
+        <Card Span="3" Title="Settings" Note="sent with every message" TestId="chat-settings">
+            <ChildContent>
+                <div class="c-fields" style="--n:1">
+                    <div class="c-field">
+                        <label for="chat-temperature">Temperature <small data-testid="chat-temperature-value">@Session.Temperature.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)</small></label>
+                        <input id="chat-temperature" class="c-pg-range" type="range" min="0" max="2" step="0.05" data-testid="chat-temperature"
+                               @bind="Session.Temperature" @bind:event="oninput" />
+                        <span class="c-hint">0 to 2. At 0 the model repeats its likeliest answer.</span>
+                    </div>
+                    <div class="c-field">
+                        <label for="chat-max-tokens">Max tokens</label>
+                        <input id="chat-max-tokens" class="@(MaxTokensProblem is null ? "c-input c-input--num" : "c-input c-input--num c-is-invalid")" type="number" min="1" max="@Context"
+                               inputmode="numeric" aria-invalid="@(MaxTokensProblem is null ? null : "true")" aria-describedby="chat-max-tokens-hint chat-max-tokens-error"
+                               data-testid="chat-max-tokens" @bind="Session.MaxTokens" />
+                        <span class="c-hint" id="chat-max-tokens-hint" data-testid="chat-max-tokens-hint">@MaxTokensHint</span>
+                        @if (MaxTokensProblem is { } problem)
+                        {
+                            <span class="c-err" id="chat-max-tokens-error" role="alert" data-testid="chat-max-tokens-error"><Icon Name="state-failed" />@problem</span>
+                        }
+                    </div>
+                    <div class="c-field">
+                        <span class="c-lbl">Thinking</span>
+                        <button type="button" class="c-switch" role="switch" id="thinking-switch" aria-checked="@(Session.Thinking ? "true" : "false")"
+                                data-testid="chat-thinking" @onclick="() => Session.Thinking = !Session.Thinking"><i></i>Ask the model to reason first</button>
+                    </div>
+                    <div class="c-field">
+                        <label for="chat-effort">Reasoning effort</label>
+                        <select id="chat-effort" class="c-input" disabled="@(!EffortOffered)" aria-describedby="chat-effort-hint" data-testid="chat-effort" @bind="Session.Effort">
+                            <option value="">Model default@(Chosen?.DefaultReasoningEffort is { } effort ? $" ({effort})" : "")</option>
+                            @foreach (var level in ReasoningEffort.Levels)
+                            {
+                                <option value="@level">@level</option>
+                            }
+                        </select>
+                        <span class="c-hint" id="chat-effort-hint">Offered while Thinking is on and the model has a default effort.</span>
+                    </div>
+                    <div class="c-field">
+                        <label for="chat-system-prompt">System prompt <small>optional</small></label>
+                        <textarea id="chat-system-prompt" class="c-input" rows="4" data-testid="chat-system-prompt" @bind="Session.SystemPrompt"
+                                  placeholder="Optional instructions sent before every message"></textarea>
+                    </div>
+                </div>
+            </ChildContent>
+            <Footer><span>Settings and the chosen model stay when you start a new chat.</span></Footer>
+        </Card>
+    </GridRow>
 </div>
+
+<ConfirmDialog @bind-Open="_askNew" Title="Start a new chat?" ConfirmLabel="Clear and start new" CancelLabel="Keep this chat" Destructive="true"
+               OnConfirm="NewChat" TestId="chat-newchat">
+    <p data-testid="chat-newchat-body">
+        @(Session.Messages.Count == 1 ? "The 1 message of this conversation is" : $"The {Session.Messages.Count} messages of this conversation are")
+        cleared and cannot be brought back. A reply that is still arriving is stopped.
+    </p>
+    <p class="c-muted c-small">The chosen model and the settings stay. The <kbd>n</kbd> key opens this question too.</p>
+</ConfirmDialog>
+</CPage>
 
 @code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private sealed class ChatMessageVm
-    {
-        public required string Role { get; init; }
-
-        public string? Model { get; init; }
-
-        public string Content { get; set; } = "";
-
-        public string? Reasoning { get; set; }
-
-        public bool ReasoningCollapsed { get; set; }
-
-        public bool IsStreaming { get; set; }
-
-        public string? Error { get; set; }
-
-        public string? FinishReason { get; set; }
-
-        public int? PromptTokens { get; set; }
-
-        public int? CompletionTokens { get; set; }
-
-        public TimeSpan? TimeToFirstToken { get; set; }
-
-        public double? OutputTokensPerSecond { get; set; }
-
-        public IReadOnlyList<string> Images { get; init; } = [];
-    }
-
-    private sealed record Attachment(string Name, string DataUrl);
-
     private const int MaxImages = 4;
     private const long MaxImageBytes = 8 * 1024 * 1024;
-    private readonly List<Attachment> _attachments = [];
-
-    private LiveDataService? _live;
-    private IDisposable? _liveSubscription;
-    private List<string> _models = [];
-    private List<ModelPlace> _ready = [];
-    private List<ModelPlace> _stable = [];
-    private List<ModelPlace> _notReady = [];
+    private static readonly string[] ImageTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
     /// <summary>The prompt the empty conversation suggests: short, answerable by any chat model, and it shows the speed.</summary>
     public const string SuggestedPrompt = "In three sentences, say which model you are and what you are good at.";
 
-    private ModelPlace? SelectedPlace => _ready.Concat(_stable).FirstOrDefault(p => string.Equals(p.ServedName, _selectedModel, StringComparison.OrdinalIgnoreCase));
+    private ChatSession? _session;
+    private bool _ownsSession;
+    private Toasts? _toasts;
+    private LiveDataService? _live;
+    private IDisposable? _liveSubscription;
 
-    /// <summary>Why Send is disabled at rest, in words; null when a message can be sent.</summary>
-    private string? SendBlockedReason =>
-        _sending ? null
-        : _models.Count == 0 ? "Send needs a Ready model; none is Ready."
-        : string.IsNullOrEmpty(_selectedModel) ? "Choose a model to send."
-        : _attachments.Count > 0 && SelectedPlace?.AcceptsImages != true ? "This model doesn't read images. Remove them, or choose a model tagged Vision."
-        : string.IsNullOrWhiteSpace(_input) && _attachments.Count == 0 ? "Type a message to send."
-        : null;
+    private List<ModelPlace> _places = [];
+    private List<ModelPlace> _ready = [];
+    private List<ModelPlace> _stable = [];
+    private List<ModelPlace> _cannotChat = [];
+    private List<ModelPlace> _notReady = [];
+    private List<string> _models = [];
+    private bool _listRead;
+    private bool _listFailed;
 
-    private void UseSuggestion() => _input = SuggestedPrompt;
-    private string? _selectedModel;
-    private double _temperature = 0.7;
-    private int _maxTokens = 1024;
-    private bool _thinkingEnabled;
-    private string _effort="";
-    private bool _settingsOpen;
-    private string _systemPrompt = "";
-    private string _input = "";
-    private bool _sending;
-    private string? _error;
-    private readonly List<ChatMessageVm> _messages = [];
-    private CancellationTokenSource? _cts;
+    /// <summary>What <c>?model=</c> named, when it is not a model that can be chosen.</summary>
+    private string? _asked;
+
+    /// <summary>The model that joined the Ready chat models while the page was open; said until the user's next step.</summary>
+    private ModelPlace? _became;
+
+    private bool _askNew;
+    private int _picked;
+    private List<string> _notAttached = [];
+    private (ChatTurn Reply, Outcome Outcome)? _copied;
+    private ChatTurn? _tail;
     private IJSObjectReference? _module;
     private DotNetObjectReference<Chat>? _selfRef;
 
-    private string? _announcement;
+    private ChatSession Session => _session!;
 
-    /// <summary>The settings after the model name; kept whole on phones while only the model name truncates.</summary>
-    private string SettingsRest =>
-        $"· temp {_temperature.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} · {_maxTokens} tokens{(_thinkingEnabled ? " · thinking" : "")}";
+    /// <summary>The chosen model when it can take a message now (a Ready chat model or a stable name with one behind it).</summary>
+    private ModelPlace? Chosen => Session.Model is null ? null : _ready.Concat(_stable).FirstOrDefault(p => Same(p.ServedName, Session.Model));
 
-    private bool CanSend => SendBlockedReason is null && !_sending;
+    /// <summary>The chosen model's context in tokens, or null when the product does not know it (no model chosen, or its definition is not readable here).</summary>
+    private int? Context => Chosen is { Runtime: not null } place ? place.MaxModelLen : null;
 
-    private async Task AttachAsync(InputFileChangeEventArgs e)
+    private string MaxTokensHint =>
+        Context is int context ? $"1 to {UiFormat.Whole(context)}, the context of {Session.Model}."
+        : Chosen is null ? "At least 1. The upper limit is the context of the model you choose."
+        : $"At least 1. The context of {Session.Model} is not known here, so no upper limit is checked.";
+
+    private string? MaxTokensProblem =>
+        Session.MaxTokens < 1 ? "Max tokens must be at least 1."
+        : Context is int context && Session.MaxTokens > context ? $"Max tokens must be 1 to {UiFormat.Whole(context)}: {Session.Model} has no larger context."
+        : null;
+
+    private bool EffortOffered => Session.Thinking && Chosen?.DefaultReasoningEffort is not null;
+
+    /// <summary>Why no message can go to a model now; null when one can. Shared by Send, Regenerate and Retry.</summary>
+    private string? ModelBlockedReason =>
+        _models.Count == 0 ? "Send needs a Ready chat model; none is Ready."
+        : Session.Model is null ? "Choose a model to send."
+        : Chosen is null ? $"{Session.Model} is not Ready now. Choose a Ready model, or start it."
+        : MaxTokensProblem;
+
+    /// <summary>Why Send is off at rest, in words; null when a message can be sent.</summary>
+    private string? SendBlockedReason =>
+        Session.Sending ? null
+        : ModelBlockedReason
+        ?? (Session.Attachments.Count > 0 && Chosen?.AcceptsImages != true ? "This model reads no images. Remove them, or choose a model that reads text and images."
+        : string.IsNullOrWhiteSpace(Session.Draft) && Session.Attachments.Count == 0 ? "Type a message to send."
+        : null);
+
+    /// <summary>Why Regenerate and Retry are off, short enough to stand next to the button.</summary>
+    private string? AskAgainBlocked =>
+        ModelBlockedReason is null ? null : MaxTokensProblem is not null && Chosen is not null ? "Max tokens is out of range" : "needs a Ready chat model";
+
+    private string ConversationNote =>
+        Session.Sending ? "replying…"
+        : Session.Messages.Count == 0 ? "empty"
+        : $"{Session.Messages.Count} {(Session.Messages.Count == 1 ? "message" : "messages")} · kept until New chat";
+
+    /// <summary>What to say about a link that named a model which cannot be chosen: it is shown as such, and no other model takes its place.</summary>
+    private (string Title, string Text)? AskedNote
     {
-        _error = null;
-        foreach (var file in e.GetMultipleFiles(MaxImages))
+        get
         {
-            if (_attachments.Count >= MaxImages)
+            if (_asked is null || _models.Contains(_asked, StringComparer.OrdinalIgnoreCase))
             {
-                _error = $"A message takes up to {MaxImages} images.";
-                break;
+                return null;
             }
 
-            if (!file.ContentType.StartsWith("image/", StringComparison.Ordinal) || file.Size > MaxImageBytes)
-            {
-                _error = $"{file.Name} wasn't attached: only images up to {MaxImageBytes / 1024 / 1024} MB can be sent.";
-                continue;
-            }
-
-            using var buffer = new MemoryStream();
-            await using (var stream = file.OpenReadStream(MaxImageBytes))
-            {
-                await stream.CopyToAsync(buffer);
-            }
-
-            _attachments.Add(new Attachment(file.Name, $"data:{file.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}"));
+            string kept = Session.Model is null ? "No model is chosen: pick one of the Ready chat models." : $"The chat stays on {Session.Model}.";
+            var place = _places.FirstOrDefault(p => Same(p.ServedName, _asked));
+            return place is null ? ($"No model is served as \"{_asked}\"", kept)
+                : place.IsReady ? ($"{place.ServedName} cannot chat", $"It is Ready and takes no chat messages. {kept}")
+                : ($"{place.ServedName} cannot chat now", $"It is {ModelPlaces.StateWord(place.State)}. {kept}");
         }
     }
 
+    private bool IsMarked(ModelPlace place) => Same(place.ServedName, _asked) || Same(place.ServedName, Session.Model);
+
+    private static bool Same(string? a, string? b) => a is not null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static string Reads(ModelPlace place) => place.AcceptsImages ? "text and images" : "text only";
+
+    private string Speed(ModelPlace place) =>
+        _live?.Current?.LatestKpis.GetValueOrDefault(place.ModelId)?.Load.GenerationTokensPerSecond is double rate
+            ? $"{UiFormat.Number(rate)} tok/s now, all its clients"
+            : "speed not reported yet";
+
+    private DateTimeOffset? Since(ModelPlace place) => _live?.Current?.Statuses?.GetValueOrDefault(place.ModelId)?.Since;
+
+    /// <summary>The reason beside a model that is not Ready, and where its next step is (the page does not start a model itself).</summary>
+    private static (string? Why, string Label, string Href) NextStep(ModelPlace place) => place.State switch
+    {
+        ModelState.Starting => (null, "Log", ObjectLinks.ModelLogs(place.ModelId)),
+        ModelState.Stopping => (null, "Open", ObjectLinks.Model(place.ModelId)),
+        ModelState.Failed => ("its page says why", "Fix", ObjectLinks.Model(place.ModelId)),
+        _ => ("start it to chat", "Start", ObjectLinks.Model(place.ModelId)),
+    };
+
+    private static string Size(long bytes) => bytes < 1024 * 1024
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Math.Max(1, bytes / 1024)} KB")
+        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / 1048576.0:0.0} MB");
+
+    private static RenderFragment Text(string content) => @<text>@foreach (var segment in ChatContentSplitter.Split(content))
+        {
+            if (segment.IsCode)
+            {
+                <pre class="c-log">@segment.Text</pre>
+            }
+            else
+            {
+                <span class="c-pg-pre">@segment.Text</span>
+            }
+        }</text>;
+
     protected override async Task OnInitializedAsync()
     {
-        await RefreshModelsAsync();
-        _live = ServiceProvider.GetService<LiveDataService>();
-        _liveSubscription = _live?.Subscribe(LiveNeeds.None, _ => InvokeAsync(StateHasChanged));
+        // One per browser tab; a page rendered on its own (a test) keeps a conversation of its own.
+        var shared = ServiceProvider.GetService<ChatSession>();
+        _ownsSession = shared is null;
+        _session = shared ?? new ChatSession();
+        Session.Changed += OnSessionChanged;
+        _toasts = ServiceProvider.GetService<Toasts>();
 
         // Prerender has the HttpContext; the interactive render reads the same query from the URL.
-        var queryModel = HttpContext?.Request.Query["model"].FirstOrDefault()
+        var asked = HttpContext?.Request.Query["model"].FirstOrDefault()
             ?? Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query).GetValueOrDefault("model").FirstOrDefault();
-        if (!string.IsNullOrEmpty(queryModel))
+        // A link that names a model decides the choice: the page then chooses no model of its own.
+        Session.ModelDecided |= !string.IsNullOrEmpty(asked);
+
+        await RefreshModelsAsync();
+
+        if (!string.IsNullOrEmpty(asked))
         {
-            var match = _models.FirstOrDefault(m => string.Equals(m, queryModel, StringComparison.OrdinalIgnoreCase));
-            if (match is not null)
+            // The link's model is chosen when it can chat. One that cannot is shown as such, and the choice stays as it was.
+            if (_models.FirstOrDefault(m => Same(m, asked)) is { } match)
             {
-                _selectedModel = match;
+                Session.Model = match;
+            }
+            else
+            {
+                _asked = asked;
             }
         }
 
-        _selectedModel ??= _models.FirstOrDefault();
+        _live = ServiceProvider.GetService<LiveDataService>();
+        if (_live is not null)
+        {
+            // The speed and the start times for the first paint; the shared refresh keeps them current.
+            await _live.GetAsync(LiveNeeds.Statuses);
+        }
+
+        _liveSubscription = _live?.Subscribe(LiveNeeds.Statuses,
+            _ => InvokeAsync(async () =>
+            {
+                await RefreshModelsAsync();
+                StateHasChanged();
+            }),
+            // The clock of "Starting 1:42".
+            _ => _notReady.Any(p => p.State is ModelState.Starting or ModelState.Stopping) ? InvokeAsync(StateHasChanged) : Task.CompletedTask);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
-            _selfRef = DotNetObjectReference.Create(this);
-            if (_module is not null)
+            try
             {
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+                _selfRef = DotNetObjectReference.Create(this);
                 await _module.InvokeVoidAsync("bindEnterToSend", "chat-input", _selfRef, nameof(SendFromJsAsync));
+                await ScrollToBottomAsync(); // a conversation kept from an earlier visit opens at its end
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is gone; nothing to bind.
             }
         }
     }
@@ -400,140 +586,192 @@
     {
         if (text is not null)
         {
-            _input = text;
+            Session.Draft = text;
         }
 
         return SendAsync();
     }
 
+    /// <summary>Reads every model again. A choice is never replaced here: a chosen model that stopped being Ready stays chosen and Send says why it is off.</summary>
     private async Task RefreshModelsAsync()
     {
-        var places = await ModelPlaces.LoadAsync(ServiceProvider, EndpointResolver);
-        _ready = places.Where(p => p.IsReady && p.SupportsChat).ToList();
-        _notReady = places.Where(p => !p.IsReady).ToList();
-        // A stable name can be chosen while a model behind it can answer; the place shown is that model's.
-        _stable = (await ModelPlaces.StableAsync(ServiceProvider, EndpointResolver, places)).Where(p => p.IsReady && p.SupportsChat).ToList();
-        _models = _ready.Concat(_stable).Select(p => p.ServedName).ToList();
-
-        if (_selectedModel is not null && !_models.Contains(_selectedModel, StringComparer.OrdinalIgnoreCase))
+        List<ModelPlace> places;
+        List<ModelPlace> stable;
+        try
         {
-            _selectedModel = _models.FirstOrDefault();
+            places = await ModelPlaces.LoadAsync(ServiceProvider, EndpointResolver);
+            // A stable name can be chosen while a model behind it can answer; the place shown is that model's.
+            stable = (await ModelPlaces.StableAsync(ServiceProvider, EndpointResolver, places)).Where(p => p.IsReady && p.SupportsChat).ToList();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _listFailed = true; // the last list stays on screen
+            return;
+        }
+
+        var ready = places.Where(p => p.IsReady && p.SupportsChat).ToList();
+        if (_listRead && ready.LastOrDefault(p => _ready.All(old => old.ModelId != p.ModelId)) is { } joined)
+        {
+            _became = joined;
+        }
+
+        _listFailed = false;
+        _listRead = true;
+        _places = places;
+        _ready = ready;
+        _stable = stable;
+        _cannotChat = places.Where(p => p.IsReady && !p.SupportsChat).ToList();
+        _notReady = places.Where(p => !p.IsReady).ToList();
+        _models = _ready.Concat(_stable).Select(p => p.ServedName).ToList();
+        ChooseFirstOnce();
+
+        // The model a link asked for is chosen once it can chat, while nothing else is chosen: that replaces no choice.
+        if (_asked is not null && Session.Model is null && _models.FirstOrDefault(m => Same(m, _asked)) is { } wanted)
+        {
+            Session.Model = wanted;
+            _asked = null;
         }
     }
 
-    private void NewChat()
+    // The page's own choice, made once per tab: the first model that can chat. Until one can, nothing is chosen.
+    private void ChooseFirstOnce()
     {
-        _cts?.Cancel();
-        _messages.Clear();
-        _attachments.Clear();
-        _error = null;
-        _announcement = null;
+        if (!Session.ModelDecided && _models.FirstOrDefault() is { } first)
+        {
+            Session.Model = first;
+            Session.ModelDecided = true;
+        }
     }
 
-    private void Stop() => _cts?.Cancel();
+    private void Choose(ModelPlace place)
+    {
+        Session.Model = place.ServedName;
+        Session.ModelDecided = true;
+        _asked = null;
+        _became = null;
+    }
+
+    private void UseSuggestion() => Session.Draft = SuggestedPrompt;
+
+    private void NewChat()
+    {
+        Session.Clear();
+        _notAttached = [];
+        _copied = null;
+        _became = null;
+        _toasts?.Ok("New chat started. The model and the settings are unchanged.");
+    }
+
+    private ChatSend Request(ModelPlace place) => new(
+        place.ServedName,
+        place.Runtime ?? RuntimeKind.Vllm,
+        Session.Thinking && place.DefaultReasoningEffort is { } configured ? (string.IsNullOrEmpty(Session.Effort) ? configured : Session.Effort) : null,
+        error => ChatFailures.ExplainAsync(ServiceProvider, EndpointResolver, place.ServedName, error),
+        place.ThinkingOff);
 
     private async Task SendAsync()
     {
-        if (!CanSend || _selectedModel is null)
+        if (SendBlockedReason is not null || Session.Sending || Chosen is not { } place)
         {
             return;
         }
 
-        _error = null;
-        _announcement = null;
-        var userMessage = new ChatMessageVm { Role = "user", Content = _input.Trim(), Images = [.. _attachments.Select(a => a.DataUrl)] };
-        _messages.Add(userMessage);
-        _input = "";
-        _attachments.Clear();
+        _notAttached = [];
+        _copied = null;
+        _became = null;
+        await Session.SendAsync(ChatClient, Request(place), Session.Draft);
+        await AfterReplyAsync();
+    }
 
-        // At this point _messages ends with userMessage and the assistant reply has not been added yet.
-        var history = _messages.Select(m => new ChatMessage(m.Role, m.Content, m.Images.Count == 0 ? null : m.Images)).ToList();
-        if (!string.IsNullOrWhiteSpace(_systemPrompt))
+    private async Task AskAgainAsync(ChatTurn reply)
+    {
+        if (ModelBlockedReason is not null || Session.Sending || Chosen is not { } place)
         {
-            history.Insert(0, new ChatMessage("system", _systemPrompt));
+            return;
         }
 
-        var assistantMessage = new ChatMessageVm { Role = "assistant", Model = _selectedModel, IsStreaming = true };
-        _messages.Add(assistantMessage);
+        _copied = null;
+        await Session.AskAgainAsync(ChatClient, Request(place), reply);
+        await AfterReplyAsync();
+    }
 
-        _cts = new CancellationTokenSource();
-        _sending = true;
-        await InvokeAsync(StateHasChanged);
-        await ScrollToBottomAsync();
-
-        string? effort = _thinkingEnabled && SelectedPlace?.DefaultReasoningEffort is { } configuredEffort
-            ? string.IsNullOrEmpty(_effort) ? configuredEffort : _effort
-            : null;
-        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled, effort, SelectedPlace?.Runtime ?? RuntimeKind.Vllm,
-            SelectedPlace?.ThinkingOff ?? ThinkingOffMode.Switch);
-        var stopwatch = Stopwatch.StartNew();
-        var lastRender = Stopwatch.StartNew();
-        TimeSpan? firstTokenAt = null;
-
-        try
+    // A failure usually means the model's state changed: read the list now, not at the next refresh.
+    private async Task AfterReplyAsync()
+    {
+        if (Session.Messages.Any(m => m.Failure is not null))
         {
-            await foreach (var chunk in ChatClient.StreamAsync(request, _cts.Token))
-            {
-                if (chunk.Content is not null)
-                {
-                    firstTokenAt ??= stopwatch.Elapsed;
-                    assistantMessage.TimeToFirstToken ??= firstTokenAt;
-                    assistantMessage.ReasoningCollapsed = true;
-                    assistantMessage.Content += chunk.Content;
-                }
-
-                if (chunk.Reasoning is not null)
-                {
-                    assistantMessage.Reasoning = (assistantMessage.Reasoning ?? "") + chunk.Reasoning;
-                }
-
-                if (chunk.FinishReason is not null)
-                {
-                    assistantMessage.FinishReason = chunk.FinishReason;
-                }
-
-                if (chunk.Usage is not null)
-                {
-                    assistantMessage.PromptTokens = chunk.Usage.PromptTokens;
-                    assistantMessage.CompletionTokens = chunk.Usage.CompletionTokens;
-                }
-
-                if (lastRender.ElapsedMilliseconds >= 50)
-                {
-                    await InvokeAsync(StateHasChanged);
-                    await ScrollToBottomAsync();
-                    lastRender.Restart();
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopped by the user.
-        }
-        catch (Exception ex)
-        {
-            assistantMessage.Error = ex.Message;
-        }
-        finally
-        {
-            assistantMessage.IsStreaming = false;
-            if (assistantMessage.CompletionTokens is int completion && firstTokenAt is TimeSpan ft)
-            {
-                var generationSeconds = (stopwatch.Elapsed - ft).TotalSeconds;
-                if (generationSeconds > 0)
-                {
-                    assistantMessage.OutputTokensPerSecond = completion / generationSeconds;
-                }
-            }
-
-            _sending = false;
-            _cts?.Dispose();
-            _cts = null;
-            _announcement = Announcement(assistantMessage);
-            await InvokeAsync(StateHasChanged);
-            await ScrollToBottomAsync();
+            await RefreshModelsAsync();
         }
     }
+
+    private async Task CopyAsync(ChatTurn reply)
+    {
+        bool copied = false;
+        try
+        {
+            copied = _module is not null && await _module.InvokeAsync<bool>("copyText", reply.Content);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Said below as "not copied".
+        }
+
+        _copied = (reply, copied ? Outcome.Ok("Reply copied") : Outcome.Fail("Not copied: the browser refused. Select the text and copy it."));
+    }
+
+    private async Task AttachAsync(InputFileChangeEventArgs e)
+    {
+        // More files than the limit are a normal selection: the first four that qualify are attached and every other
+        // file is named with its reason (review D-03; asking InputFile for at most four threw before any check).
+        _picked = e.FileCount;
+        _notAttached = [];
+        foreach (var file in e.GetMultipleFiles(Math.Max(1, e.FileCount)))
+        {
+            if (!ImageTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+            {
+                _notAttached.Add($"{file.Name}: only PNG, JPEG, WebP or GIF can be sent.");
+            }
+            else if (file.Size > MaxImageBytes)
+            {
+                _notAttached.Add($"{file.Name} ({Size(file.Size)}): over the limit of {MaxImageBytes / 1024 / 1024} MB.");
+            }
+            else if (Session.Attachments.Count >= MaxImages)
+            {
+                _notAttached.Add($"{file.Name}: a message takes up to {MaxImages} images.");
+            }
+            else
+            {
+                try
+                {
+                    using var buffer = new MemoryStream();
+                    await using (var stream = file.OpenReadStream(MaxImageBytes))
+                    {
+                        await stream.CopyToAsync(buffer);
+                    }
+
+                    Session.Attachments.Add(new ChatImage(file.Name, file.Size, $"data:{file.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}"));
+                }
+                catch (IOException)
+                {
+                    _notAttached.Add($"{file.Name}: the browser did not send the file. Pick it again.");
+                }
+            }
+        }
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+
+        // Follow the reply only when it is the last message (Regenerate may rewrite an earlier one).
+        var last = Session.Messages.LastOrDefault();
+        if (last is { IsStreaming: true } || (last is not null && ReferenceEquals(last, _tail)))
+        {
+            await ScrollToBottomAsync();
+        }
+
+        _tail = last is { IsStreaming: true } ? last : null;
+    });
 
     private async Task ScrollToBottomAsync()
     {
@@ -552,33 +790,34 @@
         }
     }
 
-    /// <summary>What screen readers hear once a reply is complete: the model and the whole reply, or the error.</summary>
-    private static string Announcement(ChatMessageVm message) =>
-        message.Error is not null
-            ? $"{message.Model ?? "The model"} failed: {message.Error}"
-            : message.Content.Length == 0
-                ? $"{message.Model ?? "The model"} stopped without a reply."
-                : $"{message.Model ?? "Assistant"} replied: {message.Content}";
-
-    private static string StatsLine(ChatMessageVm message)
+    private static string StatsLine(ChatTurn message)
     {
-        if (message.IsStreaming && message.Content.Length == 0 && string.IsNullOrEmpty(message.Reasoning) && message.Error is null)
+        if (message.IsStreaming && message.Content.Length == 0 && string.IsNullOrEmpty(message.Reasoning))
         {
             return "…";
         }
 
-        var ttft = message.TimeToFirstToken is TimeSpan t ? $"TTFT {t.TotalMilliseconds:0} ms" : "TTFT —";
-        var tps = message.OutputTokensPerSecond is double d ? $"{d:0.#} tok/s" : "— tok/s";
+        var first = message.TimeToFirstToken is TimeSpan t ? $"first token {t.TotalMilliseconds:0} ms" : "first token —";
+        var rate = message.OutputTokensPerSecond is double d ? $"{d:0.#} tok/s" : "— tok/s";
         var prompt = message.PromptTokens?.ToString() ?? "—";
         var completion = message.CompletionTokens?.ToString() ?? "—";
         var finish = message.FinishReason ?? (message.IsStreaming ? "…" : "—");
-        return $"{ttft} · {tps} · prompt {prompt} / completion {completion} tok · finish: {finish}";
+        return $"{first} · {rate} · prompt {prompt} / completion {completion} tok · finish: {finish}";
     }
 
     public async ValueTask DisposeAsync()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
+        // Leaving the page does not stop a reply: the session of the tab goes on receiving it. A session this page
+        // made for itself ends with the page.
+        if (_session is not null)
+        {
+            _session.Changed -= OnSessionChanged;
+            if (_ownsSession)
+            {
+                _session.Dispose();
+            }
+        }
+
         _selfRef?.Dispose();
         _liveSubscription?.Dispose();
         if (_module is not null)

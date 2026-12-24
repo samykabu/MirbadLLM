@@ -1,0 +1,33 @@
+{
+  "//": "The node demo-edge of the demo's 'operate' state (deploy/demo/demo.sh, DEMO_STATES): a fake PC with two 16 GiB GPUs whose agent reports another build (Agent:AgentVersion), whose disk is nearly full (DevFakeRuntime:DiskTotalGiB/DiskFreeGiB, so the node is Degraded), whose host services are those of a fake hostd (deploy/demo/hostd.pl, on Agent:HostdSocket), and which claims an update helper (DevFakeRuntime:UpdateHelperMarker; the script answers its updates with a failure, nothing is installed). Its models take twelve hours to load, so one stays Starting. The script restarts it once with GPU 1 replaced (GpuUuids). Not a template for a real node.",
+  "Agent": {
+    "NodeId": "demo-edge",
+    "AgentVersion": "1.0.0+4f0c2a9d81be",
+    "StateDirectory": "/tmp/mirbadllm-demo/demo-edge/state",
+    "ListenAddress": "127.0.0.1",
+    "Port": 9450,
+    "ModelsRoot": "/tmp/mirbadllm-demo/demo-edge/models",
+    "ModelsHostPath": "/tmp/mirbadllm-demo/demo-edge/models",
+    "CacheRoot": "/tmp/mirbadllm-demo/demo-edge/cache",
+    "CacheHostPath": "/tmp/mirbadllm-demo/demo-edge/cache",
+    "UseContainerNetwork": false,
+    "DockerStartupTimeout": "00:00:05",
+    "HostdSocket": "/tmp/mirbadllm-demo/demo-edge/hostd.sock",
+    "HostdExpected": true,
+    "ManageSystemdUnits": true,
+    "ManageContainers": false,
+    "ManageBackupMount": false,
+    "AllowTagPulls": true,
+    "PortRangeStart": 18250,
+    "PortRangeEnd": 18299,
+    "ShutdownTimeout": "00:00:10"
+  },
+  "DevFakeRuntime": {
+    "Enabled": true, "Memory": "discrete:2x16", "HostMemoryGiB": 64, "GpuName": "Fake GPU (demo)",
+    "GpuUuids": [ "GPU-00000000-0000-0000-0000-0000000ed000", "GPU-00000000-0000-0000-0000-0000000ed001" ],
+    "StartDelay": "12:00:00", "TokenDelay": "00:00:00.02",
+    "DiskTotalGiB": 1862, "DiskFreeGiB": 61,
+    "UpdateHelperMarker": "/tmp/mirbadllm-demo/demo-edge/update-helper"
+  },
+  "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning", "System.Net.Http.HttpClient": "Warning" } }
+}

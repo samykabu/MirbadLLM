@@ -1,0 +1,65 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* The states of a region (KIT rule 10): exactly one of loading, empty, no-match, error or the content is drawn, in
+   the same place, so a state replaces the region and is never stacked under it. Put it where the content goes, for
+   example as a Card's body.
+     Loading  skeleton lines and LoadingLabel for screen readers; nothing to supply.
+     Empty    an EmptyState with the next step in its Actions.
+     NoMatch  an EmptyState with NoMatch="true" whose Actions clear the filters.
+     Error    a Callout that names what was not read and why, with "Read again" (or another way on) in its Actions.
+              When the last good reading can still be shown, draw it after the callout inside Error.
+   A state whose fragment is missing falls back to the content, so a list that cannot be filtered needs no NoMatch. *@
+@switch (Status)
+{
+    case RegionStatus.Loading:
+        <div class="c-stack" role="status" aria-busy="true" data-region="loading" data-testid="@TestId">
+            <span class="c-sr">@LoadingLabel</span>
+            @for (int i = 0; i < LoadingLines; i++)
+            {
+                <span class="c-skel" aria-hidden="true" style="@SkeletonWidth(i)"></span>
+            }
+        </div>
+        break;
+    case RegionStatus.Empty when Empty is not null:
+        <div class="c-stack c-grow" data-region="empty" data-testid="@TestId">@Empty</div>
+        break;
+    case RegionStatus.NoMatch when NoMatch is not null:
+        <div class="c-stack c-grow" data-region="no-match" data-testid="@TestId">@NoMatch</div>
+        break;
+    case RegionStatus.Error when Error is not null:
+        <div class="c-stack" data-region="error" data-testid="@TestId">@Error</div>
+        break;
+    default:
+        @ChildContent
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RegionStatus Status { get; set; }
+
+    /// <summary>The region's content (Status Ready).</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? Empty { get; set; }
+
+    [Parameter]
+    public RenderFragment? NoMatch { get; set; }
+
+    [Parameter]
+    public RenderFragment? Error { get; set; }
+
+    /// <summary>What is being read, for screen readers: "Reading models and their live state…".</summary>
+    [Parameter]
+    public string LoadingLabel { get; set; } = "Loading…";
+
+    [Parameter]
+    public int LoadingLines { get; set; } = 5;
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    // The design's skeleton: a short first line, then full lines with one shorter, so it reads as text and not as a bar.
+    private static string? SkeletonWidth(int line) => line == 0 ? "width:40%" : line % 4 == 3 ? "width:70%" : null;
+}

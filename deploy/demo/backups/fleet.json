@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "createdAt": "2026-12-21T03:00:00+00:00",
+  "appVersion": "1.0.0",
+  "hostName": "demo",
+  "master": { "masterInstanceId": "demo-master", "epoch": 1 },
+  "nodes": [
+    { "id": "demo-dgx", "uid": "0d0e0a0d0e0a0d0e0a0d0e0a0d0e0a01", "displayName": "demo-dgx", "address": "https://127.0.0.1:9443", "approved": true },
+    { "id": "demo-pc", "uid": "0d0e0a0d0e0a0d0e0a0d0e0a0d0e0a02", "displayName": "demo-pc", "address": "https://127.0.0.1:9444", "approved": true },
+    { "id": "old-pc", "uid": "0d0e0a0d0e0a0d0e0a0d0e0a0d0e0a03", "displayName": "old-pc", "address": "https://192.0.2.77:9444", "approved": true }
+  ],
+  "models": [
+    {
+      "id": "fake-big", "servedName": "fake-big", "modelPath": "demo-big-checkpoint", "memoryBudgetGiB": 16, "maxModelLen": 8192, "maxNumSeqs": 4,
+      "sources": [ { "repoId": "demo-org/Big-Checkpoint", "folder": "demo-big-checkpoint" } ],
+      "autoStart": false,
+      "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de01" ] }
+    },
+    {
+      "id": "fake-chat-small", "servedName": "fake-chat-small", "modelPath": "fake-model", "memoryBudgetGiB": 12, "maxModelLen": 8192, "maxNumSeqs": 4,
+      "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de00" ] }
+    },
+    {
+      "id": "fake-legacy", "servedName": "fake-legacy", "modelPath": "legacy-checkpoint", "memoryBudgetGiB": 8, "maxModelLen": 4096, "maxNumSeqs": 2,
+      "sources": [ { "repoId": "demo-org/Legacy-Model", "folder": "legacy-checkpoint" } ],
+      "placement": { "nodeId": "old-pc" }
+    },
+    {
+      "id": "fake-summarizer", "servedName": "fake-summarizer", "modelPath": "fake-model", "memoryBudgetGiB": 12, "maxModelLen": 8192, "maxNumSeqs": 4,
+      "sources": [ { "repoId": "demo-org/Summarizer", "folder": "fake-model" } ],
+      "placement": { "nodeId": "demo-dgx" }
+    },
+    {
+      "id": "fake-translator", "servedName": "fake-translator", "modelPath": "fake-model", "memoryBudgetGiB": 8, "maxModelLen": 8192, "maxNumSeqs": 4,
+      "sources": [ { "repoId": "demo-org/Translator", "folder": "fake-model" } ],
+      "autoStart": true,
+      "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de00" ] }
+    },
+    {
+      "id": "fake-vision-old", "servedName": "fake-vision-old", "modelPath": "fake-model", "memoryBudgetGiB": 10, "maxModelLen": 8192, "maxNumSeqs": 4,
+      "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de07" ] }
+    }
+  ]
+}

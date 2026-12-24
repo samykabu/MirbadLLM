@@ -1,0 +1,6 @@
+/* Baseline tab: layout only. Each window of each deployment has a row per client level (four on a workload preset),
+   so the table scrolls inside its card and the tab stays about one window high at 1366. */
+.c-bl-scroll {
+    max-height: 30rem;
+    overflow: auto;
+}

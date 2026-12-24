@@ -123,9 +123,9 @@ public sealed class LineChartTests
 
         // A table box ignores width:1px/overflow:hidden, so the hiding must be on a block wrapper, not on the table.
         var table = cut.Find("[data-testid=line-chart-wide-table]");
-        Assert.DoesNotContain("visually-hidden", table.ClassName ?? "", StringComparison.Ordinal);
+        Assert.DoesNotContain("c-sr", table.ClassName ?? "", StringComparison.Ordinal);
         Assert.Equal("DIV", table.ParentElement!.TagName);
-        Assert.Contains("visually-hidden", table.ParentElement.ClassName, StringComparison.Ordinal);
+        Assert.Contains("c-sr", table.ParentElement.ClassName, StringComparison.Ordinal);
     }
 
     [Fact]

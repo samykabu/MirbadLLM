@@ -1,0 +1,5 @@
+/* Layout only (BUILD-PHASE0 rule 5): the evidence fieldset has no frame, and the snapshot box keeps a readable height. */
+::deep .sr-opt { border: 0; padding: 0; margin: 0; min-width: 0; }
+::deep .sr-json { min-height: 96px; max-height: 200px; margin: 0; }
+/* The model picker is as wide as its longest name ("old-7b · 4 runs · removed model"), within reason. */
+::deep #saved-runs-model { width: auto; max-width: 290px; }

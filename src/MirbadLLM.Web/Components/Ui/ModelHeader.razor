@@ -5,135 +5,215 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @using Microsoft.Extensions.Options
 @inject IServiceProvider ServiceProvider
-@* The persistent header of every page of one model (Overview, Settings, Logs, Benchmark, Tune): the way back to Models,
-   the served name with the model id beside it, the live state (with the elapsed timer while Starting or Stopping), the
-   node / runtime / budget chips, Start or Stop and Chat in place, and the line tabs between the model's pages.
-   Start goes through the same admission as a Dashboard card: Runtime.StartAsync refuses what does not fit, and the
-   "Start anyway?" dialog shows the agent's own numbers (AdmissionNumbers) before a forced start. Data follows the
-   circuit's shared LiveDataService refresh, so the state here and in the status bar always agree. *@
-<header class="model-header" data-testid="model-header">
-    <a class="page-header-back" href="models" data-testid="model-header-back"><Icon Name="back" /> Models</a>
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@* The header of every page of one model (Overview, Settings, Logs, Benchmark, Tune): option C's object bar
+   (changes.md 2.26). First line: the served name, which is also the switcher to every other model; the model id; the
+   state with what goes with it (a job, a move, a queued start, a pending restart with Apply…); the actions. Second
+   line: the five pages and the key facts. It has its own c-ui root; the page's CPage holds the toasts.
+   Start…, Stop…, Restart…, Apply… and Delete… open the shared dialogs of ModelLifecycle; an action that is off says
+   why beside it (ModelControls). The outcome is reported on the page the user is on (changes.md 2.15).
+   Data follows the circuit's shared LiveDataService refresh, so the state here and in the top bar always agree. *@
+<div class="c-ui c-mh-scope">
+    <header class="c-obar c-mh" data-testid="model-header">
+        <div class="c-o1">
+            <div class="c-menu c-mh-name">
+                <h1 tabindex="-1" data-testid="page-title"><button type="button" class="c-swbtn" popovertarget="model-switch" aria-haspopup="menu"
+                        aria-expanded="false" aria-controls="model-switch" title="Switch to another model" style="anchor-name: --model-switch"
+                        data-row-menu-trigger data-testid="model-switch">@ServedName<Icon Name="chevron-down" /></button></h1>
+                <div class="c-pop c-sw" id="model-switch" popover role="menu" aria-label="Switch to another model" data-row-menu
+                     style="position-anchor: --model-switch" data-testid="model-switch-menu">
+                    @foreach (var group in SwitchGroups)
+                    {
+                        <div class="c-grp" role="presentation" data-testid="@($"model-switch-group-{group.Key}")">@group.Title · @group.Models.Count</div>
+                        @foreach (var other in group.Models)
+                        {
+                            <a role="menuitem" tabindex="-1" href="@PageOf(other.Id)" aria-current="@(other.Id == ModelId ? "true" : null)" data-testid="@($"model-switch-{other.Id}")">
+                                <span class="c-n">@other.ServedName</span>
+                                @if (_statuses?.GetValueOrDefault(other.Id) is { } otherStatus)
+                                {
+                                    <StateBadge State="otherStatus.State" />
+                                }
+                                else
+                                {
+                                    <StateBadge Text="Not read" Tone="Tone.Idle" Icon="help" />
+                                }
+                                <span class="c-m">@(other.Placement?.NodeId ?? _singleNodeId ?? "not placed") · @RuntimeLabel(other.Runtime) · @UiFormat.GiB(other.MemoryBudgetGiB)</span>
+                            </a>
+                        }
+                    }
+                    @* Two more rows, not the design's two buttons: c.css draws every link of the list as a row (notes, section 5). *@
+                    <div class="c-grp" role="presentation">Models</div>
+                    <a role="menuitem" tabindex="-1" href="models" data-testid="model-header-back"><span class="c-n"><Icon Name="layers" /> All models</span></a>
+                    <a role="menuitem" tabindex="-1" href="models/new" data-testid="model-switch-add"><span class="c-n"><Icon Name="plus" /> Add model</span></a>
+                </div>
+            </div>
+            <span class="c-id" data-testid="model-header-id">@ModelId</span>
 
-    <div class="model-header-main">
-        <div class="model-header-title">
-            <h1 tabindex="-1" data-testid="page-title">@ServedName</h1>
-            <span class="model-header-id num" data-testid="model-header-id">@ModelId</span>
-            @if (_status is { } status)
-            {
-                <StateBadge State="status.State" Since="status.Since" Now="_now" TestId="model-header-state" />
-            }
-        </div>
-
-        <div class="model-header-actions" role="group" aria-label="@($"Actions for {ServedName}")" data-tour="model-actions">
-            @if (_status is null || _model is null)
-            {
-                <button type="button" class="btn btn-primary" disabled><Icon Name="play" /> Start</button>
-            }
-            else if (_status.State is ModelState.Stopped or ModelState.Failed)
-            {
-                <button type="button" class="btn btn-primary" disabled="@(_busy || _starts?.IsPending(ModelId) == true || ActiveJob is not null || Unplaced)" data-testid="header-start"
-                        aria-label="@($"Start {ServedName}")" @onclick="StartAsync">
-                    <Icon Name="play" /> @(_starts?.IsQueued(ModelId) == true ? "Queued" : _busy ? "Starting…" : "Start")
-                </button>
-                @if (_starts?.IsQueued(ModelId) == true)
+            <span class="c-mh-state">
+                @if (_status is { } status)
                 {
-                    <button type="button" class="btn btn-ghost" data-testid="header-cancel-start" @onclick="() => _starts.Cancel(ModelId)">Cancel queued start</button>
-                }
-            }
-            else if (_status.State is ModelState.Ready or ModelState.Starting)
-            {
-                <button type="button" class="btn btn-outline-secondary" disabled="@(_busy || ActiveJob is not null)" data-testid="header-stop"
-                        aria-label="@($"Stop {ServedName}")" @onclick="StopAsync">
-                    <Icon Name="stop" /> @(_busy ? "Stopping…" : "Stop")
-                </button>
-            }
-            else
-            {
-                <button type="button" class="btn btn-outline-secondary" disabled data-testid="header-stopping"><Icon Name="stop" /> Stopping…</button>
-            }
-
-            @if (_status?.State == ModelState.Ready && _model is not null)
-            {
-                <a class="btn btn-outline-secondary" data-testid="header-chat" href="@($"chat?model={Uri.EscapeDataString(_model.ServedName)}")"
-                   aria-label="@($"Chat with {ServedName}")"><Icon Name="chat" /> Chat</a>
-            }
-            else
-            {
-                <button type="button" class="btn btn-outline-secondary" disabled data-testid="header-chat-disabled"
-                        aria-describedby="model-header-chat-why"><Icon Name="chat" /> Chat</button>
-                <span class="visually-hidden" id="model-header-chat-why">Chat opens once the model is Ready.</span>
-            }
-        </div>
-    </div>
-
-    @if (_model is not null)
-    {
-        <ul class="model-header-chips" aria-label="Placement and budget">
-            <li>
-                @if (NodeId is { } node)
-                {
-                    <a class="chip model-chip" href="@($"nodes/{Uri.EscapeDataString(node)}")" data-testid="model-header-node"
-                       aria-label="@($"Node {node}")"><Icon Name="server" /> @node</a>
+                    <StateBadge Badge="true" State="status.State" Since="status.Since" Now="_now" TestId="model-header-state" />
                 }
                 else
                 {
-                    <span class="chip model-chip model-chip--muted" data-testid="model-header-node">Unplaced</span>
+                    <StateBadge Badge="true" Text="State not read" Tone="Tone.Idle" Icon="help" TestId="model-header-state" />
                 }
-            </li>
-            <li><span class="chip model-chip" data-testid="model-header-runtime"><span class="model-chip-key">runtime</span> @RuntimeLabel(_model.Runtime)</span></li>
-            <li><span class="chip model-chip" data-testid="model-header-budget"><span class="model-chip-key">budget</span> @UiFormat.GiB(_model.MemoryBudgetGiB)</span></li>
-            @if (ActiveJob is { } job)
-            {
-                <li>
-                    <a class="chip chip--busy" href="@($"models/{ModelId}/{(job == JobKind.Tuning ? "tune" : "benchmark")}")" data-testid="model-header-job">
-                        <Icon Name="gauge" /> @(job == JobKind.Tuning ? "Tuning" : "Benchmarking") · API paused
+                @if (_status?.ImageChanged is { } imageChanged)
+                {
+                    @* Beside the state, not in its chain: a held or queued model can have a changed image too. The next step is on the Overview. *@
+                    <a class="c-badge c-badge--busy" href="@ObjectLinks.Model(ModelId)" data-testid="model-header-image-changed"
+                       title="@ImageChangeWords.Detail(imageChanged)"><Icon Name="warning" />@imageChanged.Message</a>
+                }
+                @if (ActiveJob is { } job)
+                {
+                    <a class="c-badge c-badge--busy" href="@ObjectLinks.ModelJob(ModelId, job == JobKind.Tuning)" data-testid="model-header-job">
+                        <Icon Name="gauge" />@(job == JobKind.Tuning ? "Tuning" : "Benchmarking") · API paused
                     </a>
-                </li>
-            }
-            else if (_status is { RestartPending: true, State: ModelState.Ready or ModelState.Starting })
+                    <span class="c-stamp" data-testid="model-header-stamp">503 until it ends</span>
+                }
+                else if (_holder is { } holder)
+                {
+                    <span class="c-badge c-badge--busy" data-testid="model-header-held">
+                        <Icon Name="@(holder.Kind == OwnershipKind.Move ? "arrow-right" : "clock")" />@HeldWord(holder)
+                    </span>
+                    @if (holder.Kind == OwnershipKind.Move && _status?.State == ModelState.Ready && NodeId is { } servingOn)
+                    {
+                        <span class="c-stamp" data-testid="model-header-stamp">still serving on @servingOn</span>
+                    }
+                }
+                else if (Unplaced)
+                {
+                    <span class="c-badge c-badge--idle" data-testid="model-header-unplaced"><Icon Name="info" />Not placed</span>
+                    <span class="c-stamp" data-testid="model-header-stamp">on no node, so it cannot start</span>
+                }
+                else if (Queued)
+                {
+                    <span class="c-badge c-badge--busy" data-testid="model-header-queued"><Icon Name="clock" />Start queued</span>
+                    @if (QueuedBehind is { } first)
+                    {
+                        <span class="c-stamp" data-testid="model-header-stamp">waits for @first</span>
+                    }
+                }
+                else if (_status is { RestartPending: true, State: ModelState.Ready or ModelState.Starting })
+                {
+                    <span class="c-badge c-badge--busy" data-testid="model-header-restart-pending"><Icon Name="refresh" />Restart pending</span>
+                    <ActionButton Small="true" OnClick="@(() => AskAsync(l => l.AskApplyAsync(ModelId)))" TestId="model-header-apply"
+                                  Label="@($"Apply saved settings to {ServedName}")" aria-haspopup="dialog">Apply…</ActionButton>
+                    @if (_pendingCount is > 0)
+                    {
+                        <span class="c-stamp" data-testid="model-header-stamp">@(_pendingCount == 1 ? "1 saved setting waits" : $"{_pendingCount} saved settings wait")</span>
+                    }
+                }
+                else if (Stamp is { } stamp)
+                {
+                    <span class="c-stamp" data-testid="model-header-stamp">@stamp</span>
+                }
+            </span>
+
+            <div class="c-btns" role="group" aria-label="@($"Actions for {ServedName}")" data-tour="model-actions">
+                @{
+                    var facts = Facts;
+                    string? restartOff = ModelControls.RestartOff(facts);
+                    string? stopOff = ModelControls.StopOff(facts);
+                }
+                @if (_status?.State == ModelState.Ready && _model is not null)
+                {
+                    <ActionButton Icon="chat" Href="@($"chat?model={Uri.EscapeDataString(_model.ServedName)}")" Label="@($"Chat with {ServedName}")" TestId="header-chat">Chat</ActionButton>
+                }
+                else
+                {
+                    <ActionButton Icon="chat" DisabledReason="@ModelControls.ChatOff(facts)" TestId="header-chat-disabled">Chat</ActionButton>
+                }
+                @if (_status?.State is ModelState.Ready or ModelState.Starting)
+                {
+                    <ActionButton Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(ModelId)))"
+                                  Label="@($"Restart {ServedName}")" TestId="header-restart" aria-haspopup="@Opens(restartOff)">Restart…</ActionButton>
+                    <ActionButton Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(ModelId)))"
+                                  Label="@($"Stop {ServedName}")" TestId="header-stop" aria-haspopup="@Opens(stopOff)">Stop…</ActionButton>
+                }
+                else if (_status?.State == ModelState.Stopping)
+                {
+                    <ActionButton Icon="play" DisabledReason="@ModelControls.StartOff(facts)" TestId="header-stopping">Start…</ActionButton>
+                }
+                else if (Queued)
+                {
+                    <ActionButton Icon="clock" DisabledReason="@ModelControls.StartOff(facts)" TestId="header-start">Queued</ActionButton>
+                    <ActionButton OnClick="CancelQueuedStart" TestId="header-cancel-start">Cancel queued start</ActionButton>
+                }
+                else
+                {
+                    <ActionButton Icon="play" DisabledReason="@ModelControls.StartOff(facts)" OnClick="@(() => AskAsync(l => l.AskStartAsync(ModelId)))"
+                                  Label="@($"Start {ServedName}")" TestId="header-start" aria-haspopup="@Opens(ModelControls.StartOff(facts))">Start…</ActionButton>
+                    @if (Unplaced)
+                    {
+                        <ActionButton Icon="arrow-right" Href="@(_multiNode ? ObjectLinks.ModelPlacement(ModelId) : ObjectLinks.ModelSettings(ModelId))" TestId="header-place">Place on a node</ActionButton>
+                    }
+                }
+                <RowMenu Id="model-head" Label="@($"More actions for {ServedName}")" TestId="header-menu">
+                    @if (_multiNode && !Unplaced)
+                    {
+                        <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(ModelId)" data-testid="header-menu-move"><Icon Name="arrow-right" />Move or unplace</a>
+                    }
+                    <button type="button" role="menuitem" tabindex="-1" data-testid="header-menu-copy" @onclick="CopyNameAsync"><Icon Name="copy" />Copy served name</button>
+                    <a role="menuitem" tabindex="-1" href="access" data-testid="header-menu-connect"><Icon Name="plug" />Connect a client</a>
+                    @if (_status?.State == ModelState.Ready)
+                    {
+                        <a role="menuitem" tabindex="-1" href="@($"./?model={Uri.EscapeDataString(ModelId)}")" data-testid="header-menu-readout"><Icon Name="dashboard" />Show on the Overview readout</a>
+                    }
+                    <hr />
+                    @if (ModelControls.DeleteOff(facts) is { } deleteOff)
+                    {
+                        <span class="c-off" data-testid="header-menu-delete-off"><Icon Name="trash" />Delete: @LowerFirst(deleteOff)</span>
+                    }
+                    else
+                    {
+                        <button type="button" role="menuitem" tabindex="-1" class="c-danger-item" aria-haspopup="dialog" data-testid="header-menu-delete"
+                                @onclick="@(() => AskAsync(l => l.AskDeleteAsync(ModelId)))"><Icon Name="trash" />Delete…</button>
+                    }
+                </RowMenu>
+            </div>
+        </div>
+        <div class="c-o2">
+            <nav class="c-tabs" aria-label="@($"Pages of {ServedName}")" data-tour="model-tabs" data-testid="model-tabs">
+                @foreach (var (key, label, href) in Tabs)
+                {
+                    <a href="@href" aria-current="@(Current == key ? "page" : null)" data-testid="@($"model-tab-{key}")">@label</a>
+                }
+            </nav>
+            @if (_model is not null)
             {
-                <li class="model-header-pending">
-                    <span class="chip chip--busy" data-testid="model-header-restart-pending"><Icon Name="refresh" /> Restart pending</span>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="model-header-apply" @onclick="ApplyAsync"
-                            aria-label="@($"Apply saved settings to {ServedName}")">Apply</button>
-                </li>
+                <div class="c-facts" role="group" aria-label="Key facts">
+                    @if (NodeId is { } node)
+                    {
+                        <a class="c-chip" href="@ObjectLinks.Node(node)" data-testid="model-header-node"><i>node</i><b>@node</b></a>
+                    }
+                    else
+                    {
+                        <span class="c-chip" data-testid="model-header-node"><i>node</i><b>Not placed</b></span>
+                    }
+                    <span class="c-chip" data-testid="model-header-runtime"><i>runtime</i><b>@RuntimeLabel(_model.Runtime)</b></span>
+                    <span class="c-chip" data-testid="model-header-budget"><i>budget</i><b>@UiFormat.GiB(_model.MemoryBudgetGiB)</b></span>
+                    <span class="c-chip" data-testid="model-header-context"><i>context</i><b>@UiFormat.ContextLength(ModelCapabilities.MaxModelLen(_model)) tok</b></span>
+                    <span class="c-chip" data-testid="model-header-endpoint"><i>endpoint</i><b>/v1</b></span>
+                </div>
             }
-        </ul>
+        </div>
+    </header>
+
+    @if (_lifecycle?.Error is { } error)
+    {
+        <Callout Tone="Tone.Failed" Title="@error" Announce="true" TestId="model-header-error">
+            <Actions><ActionButton Small="true" OnClick="DismissError" TestId="model-header-error-dismiss">Dismiss</ActionButton></Actions>
+        </Callout>
+    }
+    else if (_copyFailed)
+    {
+        <Callout Tone="Tone.Busy" Title="@($"The browser did not copy the name. Select it here: {ServedName}")" Announce="true" TestId="model-header-copy-failed" />
     }
 
-    <nav class="model-tabs" aria-label="@($"{ServedName} pages")" data-tour="model-tabs" data-testid="model-tabs">
-        @foreach (var (key, label, icon, href) in Tabs)
-        {
-            <a href="@href" aria-current="@(Current == key ? "page" : null)" data-testid="@($"model-tab-{key}")"><Icon Name="@icon" /> @label</a>
-        }
-    </nav>
-</header>
-
-@if (_error is not null)
-{
-    <div class="callout callout--failed page-alert" role="alert" data-testid="model-header-error">
-        <Icon Name="state-failed" />
-        <div class="callout-body">@_error</div>
-    </div>
-}
-
-@* Mounted only once Apply is asked for: the Settings page has its own Apply dialog, and two idle copies would share ids. *@
-@if (_applyMounted)
-{
-    <ApplyChangesDialog @ref="_apply" OnFinished="AfterApplyAsync" />
-}
-
-<ConfirmDialog @bind-Open="_forceOpen" Title="@($"Start {ServedName} anyway?")" ConfirmLabel="Start anyway" Destructive="true"
-               OnConfirm="ForceStartAsync" TestId="header-force-start-dialog">
-    <p data-testid="header-force-start-numbers">
-        @ServedName needs <strong class="num">@UiFormat.GiB(_forceNeed)</strong>@(_forceWhere is null ? "" : $" on {_forceWhere}"), but only
-        <strong class="num">@UiFormat.GiB(_forceFreeAfterReserve)</strong> is free after the
-        <span class="num">@UiFormat.GiB(_forceReserve)</span> reserve (<span class="num">@UiFormat.GiB(_forceFree)</span> free in total@(_forceHeldByOthers > 0 ? $", {UiFormat.GiB(_forceHeldByOthers)} held by other starts" : "")).
-    </p>
-    <p class="muted">
-        Starting anyway can push ComfyUI, Ollama or other models on this node out of memory, or leave this model failing while it loads.
-    </p>
-</ConfirmDialog>
+    <ModelLifecycle @ref="_lifecycle" Models="_models" ReserveGiB="_reserveGiB" Changed="OnLifecycleChangedAsync" Deleted="OnDeleted" />
+</div>
 
 @code {
     /// <summary>The model's id.</summary>
@@ -150,34 +230,30 @@
 
     private const LiveNeeds Needs = LiveNeeds.Models | LiveNeeds.Statuses;
 
+    private sealed record SwitchGroup(string Key, string Title, IReadOnlyList<ModelDefinition> Models);
+
     private ModelDefinition? _model;
     private ModelStatus? _status;
     private ModelState? _lastState;
+    private IReadOnlyList<ModelDefinition> _models = [];
+    private IReadOnlyDictionary<string, ModelStatus>? _statuses;
+    private OwnershipRecord? _holder;
+    private int? _pendingCount;
+    private bool _pendingRead;
+    private bool _copyFailed;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
-    private bool _busy;
-    private string? _error;
-    private ApplyChangesDialog? _apply;
-
+    private ModelLifecycle? _lifecycle;
     private LiveDataService? _live;
     private bool _ownsLive;
     private IDisposable? _subscription;
     private CancellationTokenSource? _cts;
 
     private IModelRuntime? _runtime;
-    private ModelStartService? _starts;
     private IOwnershipStore? _ownership;
     private INodeRegistry? _nodeRegistry;
-    private INodeStatusCache? _nodeCache;
     private ModelJobService? _jobs;
     private double _reserveGiB = 8;
-
-    private bool _forceOpen;
-    private double _forceNeed;
-    private double _forceFree;
-    private double _forceFreeAfterReserve;
-    private double _forceReserve = 8;
-    private double _forceHeldByOthers;
-    private string? _forceWhere;
+    private bool _startOnRequestForAll;
 
     private string ServedName => _model?.ServedName ?? ModelId;
 
@@ -194,28 +270,98 @@
     /// <summary>The benchmark or tuning job measuring this model right now, if any.</summary>
     private JobKind? ActiveJob => _jobs?.Running.FirstOrDefault(j => string.Equals(j.ModelId, ModelId, StringComparison.Ordinal))?.Kind;
 
-    private IEnumerable<(string Key, string Label, string Icon, string Href)> Tabs =>
+    private bool Queued => _lifecycle?.IsQueued(ModelId) == true;
+
+    private string? QueuedBehind => _model is null ? null : ModelControls.StartingBefore(_model, _models, _statuses);
+
+    private ModelControlFacts Facts => new()
+    {
+        State = _status?.State,
+        Job = ActiveJob,
+        HeldBy = _holder?.Kind,
+        Queued = Queued,
+        QueuedBehind = Queued ? QueuedBehind : null,
+        Busy = !Queued && _lifecycle?.IsBusy(ModelId) == true,
+        NotPlaced = Unplaced,
+    };
+
+    /// <summary>What goes with a plain state, from what the product knows: how a failure went, or how a stopped model starts.</summary>
+    private string? Stamp => (_status, _model) switch
+    {
+        ({ State: ModelState.Failed } failed, _) => string.Join(" · ", new[]
+        {
+            failed.Since is { } at ? $"{UiFormat.Elapsed(at, _now)} ago" : null,
+            UiFormat.CrashNote(ServiceProvider.GetService<ModelRecoveryState>()?.CrashRestartOf(ModelId))?.TrimEnd('.').ToLowerInvariant(),
+        }.Where(p => p is not null)) is { Length: > 0 } text ? text : null,
+        ({ State: ModelState.Stopped }, { } model) =>
+            UiFormat.OnDemandLabel(model.StartOnRequest || _startOnRequestForAll, model.IdleStopMinutes, model.StopToMakeRoom)?.ToLowerInvariant()
+            ?? "starts only when you start it",
+        ({ State: ModelState.Stopping }, { } model) => $"releasing {UiFormat.GiB(model.MemoryBudgetGiB)}{(NodeId is { } node ? $" on {node}" : "")}",
+        _ => null,
+    };
+
+    private IEnumerable<(string Key, string Label, string Href)> Tabs =>
     [
-        ("overview", "Overview", "dashboard", $"models/{ModelId}/overview"),
-        ("settings", "Settings", "edit", $"models/{ModelId}"),
-        ("logs", "Logs", "logs", $"models/{ModelId}/logs"),
-        ("benchmark", "Benchmark", "gauge", $"models/{ModelId}/benchmark"),
-        ("tune", "Tune", "sliders", $"models/{ModelId}/tune"),
+        ("overview", "Overview", ObjectLinks.Model(ModelId)),
+        ("settings", "Settings", ObjectLinks.ModelSettings(ModelId)),
+        ("logs", "Logs", ObjectLinks.ModelLogs(ModelId)),
+        ("benchmark", "Benchmark", ObjectLinks.ModelBenchmark(ModelId)),
+        ("tune", "Tune", ObjectLinks.ModelTune(ModelId)),
     ];
 
+    /// <summary>Every model, grouped as the fleet counts them (FleetStatus.CountModels): failed first, then running, stopped, not read.</summary>
+    private IEnumerable<SwitchGroup> SwitchGroups
+    {
+        get
+        {
+            ModelState? StateOf(ModelDefinition m) => _statuses?.GetValueOrDefault(m.Id)?.State;
+            List<ModelDefinition> Of(Func<ModelState?, bool> match) => [.. _models.Where(m => match(StateOf(m))).OrderBy(m => m.ServedName, StringComparer.OrdinalIgnoreCase)];
+            SwitchGroup[] groups =
+            [
+                new("attention", "Needs attention", Of(s => s == ModelState.Failed)),
+                new("running", "Running", Of(s => s is ModelState.Ready or ModelState.Starting or ModelState.Stopping)),
+                new("stopped", "Stopped", Of(s => s == ModelState.Stopped)),
+                new("unknown", "State not read", Of(s => s is null)),
+            ];
+            return groups.Where(g => g.Models.Count > 0);
+        }
+    }
+
+    /// <summary>The same page of another model (Logs stays Logs), so switching keeps the user's place.</summary>
+    private string PageOf(string id) => Current switch
+    {
+        "settings" => ObjectLinks.ModelSettings(id),
+        "logs" => ObjectLinks.ModelLogs(id),
+        "benchmark" => ObjectLinks.ModelBenchmark(id),
+        "tune" => ObjectLinks.ModelTune(id),
+        _ => ObjectLinks.Model(id),
+    };
+
+    private static string HeldWord(OwnershipRecord holder) => holder.Kind switch
+    {
+        OwnershipKind.Move => holder.Move?.TargetNodeId is { Length: > 0 } target ? $"Moving to {target}" : "Moving",
+        OwnershipKind.Restore => "Restore in progress",
+        OwnershipKind.Edit => "Placement change in progress",
+        _ => "A job holds it",
+    };
+
+    private static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
+
     /// <summary>The runtime as operators name it.</summary>
+    // A button that is off opens nothing, so it does not announce a dialog.
+    private static string? Opens(string? off) => off is null ? "dialog" : null;
+
     public static string RuntimeLabel(RuntimeKind runtime) => LlamaCppEditing.RuntimeName(runtime);
 
     protected override async Task OnInitializedAsync()
     {
         _runtime = ServiceProvider.GetService<IModelRuntime>();
-        _starts = ServiceProvider.GetService<ModelStartService>();
         _ownership = ServiceProvider.GetService<IOwnershipStore>();
         _nodeRegistry = ServiceProvider.GetService<INodeRegistry>();
-        _nodeCache = ServiceProvider.GetService<INodeStatusCache>();
         _jobs = ServiceProvider.GetService<ModelJobService>();
-        _reserveGiB = ServiceProvider.GetService<IOptions<MirbadLLMOptions>>()?.Value.MemoryReserveGiB ?? new MirbadLLMOptions().MemoryReserveGiB;
-        _forceReserve = _reserveGiB;
+        var options = ServiceProvider.GetService<IOptions<MirbadLLMOptions>>()?.Value ?? new MirbadLLMOptions();
+        _reserveGiB = options.MemoryReserveGiB;
+        _startOnRequestForAll = options.AutoStartOnRequest;
         await ReadFleetAsync();
 
         _cts = new CancellationTokenSource();
@@ -260,17 +406,24 @@
     private async Task ApplyAsync(LiveSnapshot snapshot)
     {
         _now = DateTimeOffset.UtcNow;
-        if (snapshot.Models?.FirstOrDefault(m => string.Equals(m.Id, ModelId, StringComparison.Ordinal)) is { } model)
+        if (snapshot.Models is { } models)
         {
-            _model = model;
+            _models = models;
+            if (models.FirstOrDefault(m => string.Equals(m.Id, ModelId, StringComparison.Ordinal)) is { } model)
+            {
+                _model = model;
+            }
         }
 
+        _statuses = snapshot.Statuses;
         if (snapshot.Statuses is { } statuses)
         {
             _status = statuses.TryGetValue(ModelId, out var s) ? s : new ModelStatus(ModelId, ModelState.Stopped);
         }
-        else if (_status is null && _runtime is not null)
+        else if (_runtime is not null && (_status is null || snapshot.StatusesNotRead))
         {
+            // The list read failed (D-06): the earlier state is not shown as today's. Ask for this one model; when that
+            // fails too the header reads "State not read" and its controls say "Needs a state reading".
             try
             {
                 _status = await _runtime.GetStatusAsync(ModelId);
@@ -281,10 +434,57 @@
             }
         }
 
+        await ReadHeldAsync();
+        await ReadPendingAsync();
         if (_status is { } current && current.State != _lastState)
         {
             _lastState = current.State;
             await StatusChanged.InvokeAsync(current);
+        }
+    }
+
+    /// <summary>The move, restore, job or placement change that holds the model (the ownership store; no agent is called).</summary>
+    private async Task ReadHeldAsync()
+    {
+        if (_ownership is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _holder = await _ownership.GetForModelAsync(ModelId, _cts?.Token ?? CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _holder = null; // not read: the controls stay on, and the guard still refuses a held model
+        }
+    }
+
+    /// <summary>How many saved settings wait for a restart: read once when "Restart pending" appears, from the container's own launch settings.</summary>
+    private async Task ReadPendingAsync()
+    {
+        if (_status is not { RestartPending: true } || _model is null)
+        {
+            _pendingRead = false;
+            _pendingCount = null;
+            return;
+        }
+
+        if (_pendingRead)
+        {
+            return;
+        }
+
+        _pendingRead = true;
+        try
+        {
+            var launched = ServiceProvider.GetService<IModelLauncher>() is { } launcher ? await launcher.GetLaunchedDefinitionAsync(ModelId) : null;
+            _pendingCount = launched is null ? null : SettingChanges.AllRestartNeeded(launched, _model).Count;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _pendingCount = null; // the count is left out; Apply… lists the settings
         }
     }
 
@@ -296,197 +496,57 @@
         }
     }
 
-    private async Task StartAsync()
+    private Task AskAsync(Func<ModelLifecycle, Task> ask)
     {
-        if (_runtime is null)
-        {
-            return;
-        }
+        _copyFailed = false;
+        return _lifecycle is { } lifecycle ? ask(lifecycle) : Task.CompletedTask;
+    }
 
-        _error = null;
-        _busy = true;
+    private void CancelQueuedStart()
+    {
+        _lifecycle?.CancelStart(ModelId);
+        ServiceProvider.GetService<Toasts>()?.Ok($"Queued start of {ServedName} cancelled. It stays Stopped.");
+    }
+
+    private void DismissError() => _lifecycle?.ClearError();
+
+    /// <summary>After every start, stop, restart or delete attempt: read the state again, so the header shows it at once.</summary>
+    private async Task OnLifecycleChangedAsync()
+    {
         try
         {
-            await MirbadLLM.Orchestration.Multinode.HeldModelGuard.EnsureNotHeldAsync(_ownership, ModelId); // design §6.7
-            await (_starts?.StartAsync(ModelId, force: false) ?? _runtime.StartAsync(ModelId, force: false));
+            await RefreshAsync();
         }
-        catch (ModelMemoryAdmissionException ex)
+        catch (OperationCanceledException)
         {
-            await PrepareForceStartAsync(ex);
-        }
-        catch (ModelBusyException ex)
-        {
-            _error = EditorRefusals.Runtime(ex, ServedName, "start");
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _error = $"Couldn't start {ServedName}: {ex.Message}";
-        }
-        finally
-        {
-            _busy = false;
+            // The page was left while the answer was on its way.
         }
 
-        await RefreshAsync();
+        StateHasChanged();
     }
 
-    /// <summary>The same numbers the Dashboard card's "Start anyway?" shows: the agent's refusal when it sent them, else
-    /// the model's own node's live memory and reserve (or this box's probe on a fleet of one).</summary>
-    private async Task PrepareForceStartAsync(ModelMemoryAdmissionException refusal)
+    /// <summary>The model is gone: its pages are too, so the user lands on Models.</summary>
+    private void OnDeleted(string id) => Nav.NavigateTo("models");
+
+    private async Task CopyNameAsync()
     {
-        string? placedOn = _model?.Placement?.NodeId;
-        Pages.Nodes.NodeRow? node = null;
-        if (_multiNode && placedOn is { } nodeId)
-        {
-            NodeRecord? record = null;
-            try
-            {
-                record = _nodeRegistry is null ? null : (await _nodeRegistry.ListAsync()).LastOrDefault(r => r.Id == nodeId);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                record = null;
-            }
-
-            var live = _nodeCache?.GetNode(nodeId);
-            if (record is not null || live is not null)
-            {
-                node = Pages.Nodes.Merge(record, live, _model is null ? [] : [_model]);
-            }
-        }
-
-        _forceHeldByOthers = 0;
-        _forceWhere = null;
-        if (AdmissionNumbers.FromRefusal(refusal, placedOn, node?.Capabilities?.Gpus) is { } numbers)
-        {
-            _forceNeed = numbers.NeedGiB;
-            _forceFree = numbers.AvailableGiB;
-            _forceReserve = numbers.ReserveGiB;
-            _forceFreeAfterReserve = numbers.FreeAfterReserveGiB;
-            _forceHeldByOthers = numbers.HeldByOthersGiB;
-            _forceWhere = numbers.Where is { } where && (_multiNode || !string.Equals(where, placedOn, StringComparison.Ordinal)) ? where : null;
-            _forceOpen = true;
-            return;
-        }
-
-        double free;
-        double reserve;
-        if (node?.Memory is { } nodeMemory)
-        {
-            free = nodeMemory.HostAvailableGiB;
-            reserve = node.ReserveGiB;
-        }
-        else if (ServiceProvider.GetService<IMemoryProbe>() is { } probe)
-        {
-            free = (await probe.GetAsync()).AvailableGiB;
-            reserve = _reserveGiB;
-        }
-        else
-        {
-            free = 0;
-            reserve = _reserveGiB;
-        }
-
-        _forceNeed = _model?.MemoryBudgetGiB ?? 0;
-        _forceFree = free;
-        _forceReserve = reserve;
-        _forceFreeAfterReserve = Math.Max(0, free - reserve);
-        _forceOpen = true;
-    }
-
-    private async Task ForceStartAsync()
-    {
-        if (_runtime is null)
-        {
-            return;
-        }
-
-        _busy = true;
+        bool ok;
         try
         {
-            await MirbadLLM.Orchestration.Multinode.HeldModelGuard.EnsureNotHeldAsync(_ownership, ModelId); // design §6.7
-            await (_starts?.StartAsync(ModelId, force: true) ?? _runtime.StartAsync(ModelId, force: true));
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+            ok = await module.InvokeAsync<bool>("copyText", ServedName);
         }
-        catch (ModelBusyException ex)
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
         {
-            _error = EditorRefusals.Runtime(ex, ServedName, "start");
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _error = $"Couldn't start {ServedName}: {ex.Message}";
-        }
-        finally
-        {
-            _busy = false;
+            ok = false;
         }
 
-        await RefreshAsync();
-    }
-
-    private async Task StopAsync()
-    {
-        if (_runtime is null)
+        _copyFailed = !ok;
+        if (ok)
         {
-            return;
-        }
-
-        _error = null;
-        _busy = true;
-        try
-        {
-            await MirbadLLM.Orchestration.Multinode.HeldModelGuard.EnsureNotHeldAsync(_ownership, ModelId); // design §6.7
-            _starts?.Cancel(ModelId);
-            await _runtime.StopAsync(ModelId);
-        }
-        catch (ModelBusyException ex)
-        {
-            _error = EditorRefusals.Runtime(ex, ServedName, "stop");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _error = $"Couldn't stop {ServedName}: {ex.Message}";
-        }
-        finally
-        {
-            _busy = false;
-        }
-
-        await RefreshAsync();
-    }
-
-    private bool _applyMounted;
-    private bool _applyRequested;
-
-    private async Task ApplyAsync()
-    {
-        if (_model is null)
-        {
-            return;
-        }
-
-        if (_apply is not null)
-        {
-            await _apply.OpenForPendingAsync(_model);
-            return;
-        }
-
-        // First use: mount the dialog, then open it once it has rendered (OnAfterRenderAsync).
-        _applyMounted = true;
-        _applyRequested = true;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_applyRequested && _apply is not null && _model is not null)
-        {
-            _applyRequested = false;
-            await _apply.OpenForPendingAsync(_model);
+            ServiceProvider.GetService<Toasts>()?.Ok($"Copied: {ServedName}");
         }
     }
-
-    private Task AfterApplyAsync(bool restarted) => restarted ? RefreshAsync() : Task.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {

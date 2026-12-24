@@ -1,2 +1,51 @@
-.output-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:1rem; }
-.output-grid > * {min-width:0;}
+/* Reviews (option C): layout only, every rule under ".c-rv" and every class prefixed "c-rv-" (Ui/ReviewOutput.razor's
+   parts too: it is drawn only here). Colours, type and the parts themselves are in wwwroot/c.css. ".c-rv" only carries
+   this file's scope; it takes no box of its own, so the rows sit straight in CPage's column. */
+.c-rv { display: contents; }
+
+/* One window tall (the design's "lock" layout): the row of cards takes the height the shell and the page head leave,
+   through the flex layout alone; what is longer scrolls inside its card. Narrow or short windows let the page flow, as
+   c.css does for ".c-lock". */
+@media (min-width: 1101px) and (min-height: 640px) {
+    .c-rv ::deep .c-g--fill { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .c-rv ::deep .c-g--fill > * { min-height: 0; }
+    .c-rv ::deep .c-g--fill .c-card { min-height: 0; }
+    .c-rv ::deep .c-g--fill .c-card > .c-cb.c-scroll { flex: 1 1 0; }
+    .c-rv ::deep .c-rv-inner, .c-rv ::deep .c-rv-pair { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .c-rv ::deep .c-rv-inner > *, .c-rv ::deep .c-rv-pair > * { min-height: 0; }
+    .c-rv ::deep .c-rv-out { min-height: 0; }
+    .c-rv ::deep .c-rv-out > .c-tabpane { flex: 1 1 0; min-height: 0; overflow: auto; }
+}
+
+@media not ((min-width: 1101px) and (min-height: 640px)) {
+    .c-rv ::deep .c-rv-out > .c-tabpane { max-height: 70vh; overflow: auto; }
+}
+
+/* The prompt card and the criteria keep their own height (scrolling inside past it); the output takes the rest. */
+.c-rv ::deep .c-col > .c-card.c-rv-task, .c-rv ::deep .c-rv-top { flex: none; }
+.c-rv ::deep .c-rv-task > .c-cb { max-height: 176px; }
+.c-rv ::deep .c-card.c-rv-task > .c-cb.c-scroll { flex: 0 1 auto; }
+.c-rv ::deep .c-rv-task p { margin: 0; }
+.c-rv ::deep .c-col > .c-card.c-rv-bar { flex: none; }
+
+/* An output: the tabs, then the part shown, which scrolls inside the card. */
+.c-rv ::deep .c-rv-out > .c-tabs { flex: none; padding: 0 var(--c-pad); }
+.c-rv ::deep .c-rv-out > .c-tabpane { padding: var(--c-pad); }
+.c-rv ::deep .c-rv-out p { margin: 0; }
+
+/* The preview frame is laid out at its width (390 or 1024 px, in --w) and scaled down to the pane when the pane is
+   narrower (RV-03): --s is the pane's width over --w, at most 1, so nothing scrolls sideways. */
+.c-rv ::deep .c-rv-frame { container-type: inline-size; }
+.c-rv ::deep .c-rv-fit { --s: min(1, tan(atan2(100cqw, var(--w)))); width: calc(var(--w) * var(--s)); height: calc(540px * var(--s)); overflow: hidden; }
+.c-rv ::deep .c-rv-fit > iframe { display: block; width: var(--w); height: 540px; border: 0; transform: scale(var(--s)); transform-origin: 0 0; }
+.c-rv ::deep .c-rv-img { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.c-rv ::deep .c-rv-img img { display: block; max-width: 100%; height: auto; }
+
+/* The group and output lists: names wrap rather than widen the card. */
+.c-rv ::deep .c-rv-groups td:first-child { white-space: normal; }
+.c-rv ::deep .c-rv-groups .c-btn { height: auto; min-height: 26px; padding-block: 3px; line-height: 1.3; white-space: normal; text-align: left; }
+.c-rv ::deep .c-rv-pad { margin: 0; padding: var(--c-pad); }
+
+/* The rating form. */
+.c-rv ::deep textarea.c-rv-comment { min-height: 38px; }
+.c-rv ::deep .c-rv-who { width: 220px; max-width: 100%; }

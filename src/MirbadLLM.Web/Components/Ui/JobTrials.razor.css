@@ -1,0 +1,49 @@
+/* The Trials tab: layout only (the design's .eb-trials, .eb-cells, .eb-three). Colour and type come from c.css. */
+.c-jt-table td {
+    vertical-align: middle;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.c-jt-table td:first-child {
+    padding-left: 12px;
+}
+
+.c-jt-table .c-ocard {
+    width: 100%;
+    text-align: left;
+    padding: 4px 8px;
+}
+
+.c-jt-dep {
+    width: 19%;
+}
+
+.c-jt-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.c-jt-wrap .c-ocard {
+    width: auto;
+}
+
+.c-jt-three {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+/* A built-in scenario's trial prompt can be a whole context window long: it scrolls inside its box. */
+.c-jt-pre {
+    max-height: 9.5em;
+    overflow: auto;
+}
+
+@media (max-width: 1100px) {
+    .c-jt-three {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

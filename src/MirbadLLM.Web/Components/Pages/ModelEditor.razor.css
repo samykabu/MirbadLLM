@@ -1,16 +1,116 @@
-/* The single node, shown read-only where a field would be (MN-118): aligned with the controls next to it, not one. */
-.field-static {
+/* Model settings (option C, phase 5): layout only. The wrapper and the form let the tab panels and the save bar sit in
+   the page's column, so the row of a tab takes the height left and the bar sticks to the window (design ".me-wrap"). */
+.c-ms, .c-ms ::deep .c-ms-form {
+    display: contents;
+}
+
+.c-ms-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.c-ms-pane[hidden] {
+    display: none;
+}
+
+.c-ms-bar {
     display: flex;
     align-items: center;
-    min-height: var(--ss-control-h);
+    gap: 12px;
+    padding: 0 12px;
+}
+
+.c-ms-bar .c-tabs {
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.c-ms-bar .c-stamp {
+    min-width: 0;
+    margin-left: auto;
+    white-space: normal;
+    text-align: right;
+}
+
+.c-ms-tags {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+}
+
+/* A list of the form's own rows (custom tags, extra checkpoints): flush with the fields, no bullets. */
+.c-ms-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.c-ms-x4 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 4px 6px;
+    align-items: center;
+}
+
+.c-ms-x4 > :nth-child(4) {
+    grid-column: 1;
+}
+
+@media (max-width: 760px) {
+    .c-ms-tags {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .c-ms-bar {
+        flex-wrap: wrap;
+    }
+
+    .c-ms-bar .c-stamp {
+        flex-basis: 100%;
+        text-align: left;
+    }
+}
+
+/* Add model (option C, phase 5 wave 3): layout only. The wrapper and the form let the row of steps and the footer sit
+   in the page's column; each step's cards and the Plan card are the row's cells, and only the current step is shown. */
+.c-mn, .c-mn ::deep .c-mn-form {
+    display: contents;
+}
+
+.c-mn-step {
+    display: contents;
+}
+
+.c-mn-step[hidden] {
+    display: none;
+}
+
+/* A failed download's output: open, but no taller than a dozen lines. */
+.c-mn-log {
+    max-height: 12lh;
+}
+
+/* Review: a long path or id wraps instead of pushing the table past a narrow window. */
+.c-mn-review td { overflow-wrap: anywhere; }
+
+/* The step bar ends the page flush with the window's bottom edge, where it sits while it sticks: the page's bottom
+   padding under it would only add height (KIT rule 1). */
+.c-mn-bar { margin-bottom: calc(-1 * var(--ss-sp-4)); }
+
+@media (max-width: 640px) {
+    .c-mn-bar { margin-bottom: -12px; }
+}
+
+/* The kit puts every card of a row on its own line on a phone (".c-g > *"); a step's cards are the grid's items
+   through the step wrapper, so the same rule is said for them. */
+@media (max-width: 760px) {
+    .c-mn-step > ::deep * { grid-column: span 12; }
+}
+
+/* Phase 8: a pinned image id (sha256:…) wraps inside its card instead of widening it. */
+.c-ms-break {
+    min-width: 0;
     overflow-wrap: anywhere;
 }
-
-/* One line under the model header saying what Settings changes, kept to a readable measure. */
-.editor-lede {
-    max-width: 78ch;
-    margin: calc(-1 * var(--ss-sp-2)) 0 var(--ss-sp-4);
-    color: var(--ss-text-muted);
-    text-wrap: pretty;
-}
-

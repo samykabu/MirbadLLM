@@ -1,0 +1,84 @@
+{
+  "Id": "par-mlx",
+  "ServedName": "Parity mlx renamed",
+  "AlmanacFamily": "Family B",
+  "DefaultReasoningEffort": "high",
+  "AdvertisedContext": 131072,
+  "ModelPath": "par-mlx-v2",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 262144,
+  "MaxNumSeqs": 16,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 12.5,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-v2",
+      "Folder": "par-mlx-v2",
+      "Revision": "rev-b",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json"
+      ]
+    },
+    {
+      "RepoId": "org/extra-2",
+      "Folder": "extra-2",
+      "Revision": "r2",
+      "AllowPatterns": [
+        "*.gguf"
+      ]
+    },
+    {
+      "RepoId": "org/extra-3",
+      "Folder": "extra-3",
+      "Revision": "r3",
+      "AllowPatterns": [
+        "*.txt"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "mac"
+  },
+  "Runtime": "mlx",
+  "Mlx": {
+    "ModelFolder": "par-mlx-v2",
+    "ContextSize": 16384,
+    "Parallel": 8,
+    "PromptCacheGiB": 1.5,
+    "MaxTokens": 2048,
+    "KvBits": 8,
+    "ChatTemplateArgs": "{\"enable_thinking\": false}",
+    "TrustRemoteCode": true,
+    "DraftModelFolder": "drafts/mlx-small",
+    "NumDraftTokens": 4,
+    "AdapterFolder": "adapters/a1",
+    "ExecutableVersion": "0.31.0",
+    "ExtraArgs": [
+      "--temp",
+      "0.7",
+      "--top-p",
+      "0.9"
+    ]
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}

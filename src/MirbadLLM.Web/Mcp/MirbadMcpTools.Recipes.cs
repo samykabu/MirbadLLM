@@ -44,7 +44,7 @@ public sealed partial class MirbadMcpTools
             }
             catch (MoveRefusedException ex)
             {
-                throw new McpException(ex.Message, ex);
+                throw Refusal(ex);
             }
         }
         var status = await moves.GetAsync(modelId, ct).ConfigureAwait(false);
@@ -67,7 +67,7 @@ public sealed partial class MirbadMcpTools
         }
         catch (Exception ex) when (ex is MoveRefusedException or ModelBusyException)
         {
-            throw new McpException(ex.Message + " No state was changed.", ex);
+            throw Refusal(ex, " No state was changed.");
         }
 
         if (refresh.Submitted)

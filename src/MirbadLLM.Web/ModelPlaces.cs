@@ -19,6 +19,8 @@ namespace MirbadLLM.Web;
 /// <param name="AcceptsImages">Tagged Vision or Multimodal, so the Playground offers to attach images.</param>
 /// <param name="Thinks">Tagged Reasoning, so it is also served as "&lt;served&gt;-nothink" (<see cref="NoThinking"/>).</param>
 /// <param name="StartsOnRequest">A request that names it while it is Stopped or Failed starts it (swap on demand).</param>
+/// <param name="Pooling">Embedding (<c>/v1/embeddings</c>) or reranker (<c>/v1/rerank</c>) as <see cref="PoolingDetection"/> reads
+/// the definition; None for a chat model and for a model whose definition is not known here.</param>
 public sealed record ModelPlace(
     string ModelId,
     string ServedName,
@@ -30,6 +32,7 @@ public sealed record ModelPlace(
     bool AcceptsImages = false,
     bool Thinks = false,
     bool StartsOnRequest = false, string? DefaultReasoningEffort = null, bool SupportsChat = true,
+    PoolingMode Pooling = PoolingMode.None,
     ThinkingOffMode ThinkingOff = ThinkingOffMode.Switch)
 {
     /// <summary>"vLLM", "llama.cpp", "MLX", or null when unknown.</summary>
@@ -100,6 +103,7 @@ public static class ModelPlaces
                 bool starts = startsAny || definition?.StartOnRequest == true;
                 return new ModelPlace(e.ModelId, e.ServedName, e.State, nodeId, names.GetValueOrDefault(nodeId, nodeId), definition?.Runtime, context,
                     images, thinks, starts, definition is null || !chat ? null : ModelCapabilities.ConfiguredEffort(definition), chat,
+                    definition is null ? PoolingMode.None : PoolingDetection.Detect(definition),
                     definition?.ThinkingOff ?? ThinkingOffMode.Switch);
             }));
         return [.. places.OrderBy(p => p.ServedName, StringComparer.OrdinalIgnoreCase)];

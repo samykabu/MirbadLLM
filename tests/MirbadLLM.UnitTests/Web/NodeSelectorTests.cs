@@ -24,7 +24,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// MN-120: the node selectors of the Overview (which took over Monitoring's node rail) and of Services (design §8.3, §9.1,
 /// §12.3). With one node there is no selector, the node's host history and the registered services manager; with
-/// several, the Overview's scope rail (a card per node, any number of nodes) or Services' Segmented control (≤ 4 nodes)
+/// several, the Overview's Scope control (a button per node, any number of nodes) or Services' Segmented control (≤ 4 nodes)
 /// or select picks the node, the choice is kept in <c>?node=</c>, the Overview shows that node's history (one memory
 /// chart per GPU plus host RAM on a discrete node) and only its models, and Services drives that node's manager and memory.
 /// </summary>
@@ -36,44 +36,6 @@ public sealed class NodeSelectorTests
     // ================================================================ selector component
 
     [Fact]
-    public void Selector_IsHidden_WithOneNode()
-    {
-        using var ctx = new BunitContext();
-        var cut = ctx.Render<NodeSelector>(p => p
-            .Add(x => x.Nodes, [new NodeSelector.Option("dgx", "DGX", NodeState.Online)])
-            .Add(x => x.SelectedId, "dgx"));
-
-        Assert.Empty(cut.FindAll("[data-testid=node-selector]"));
-        Assert.Equal("", cut.Markup.Trim());
-    }
-
-    [Fact]
-    public void Selector_IsSegmented_UpToFourNodes_AndASelectAbove()
-    {
-        using var ctx = new BunitContext();
-        var four = Enumerable.Range(1, 4).Select(i => new NodeSelector.Option($"n{i}", $"Node {i}", NodeState.Online)).ToList();
-        var segmented = ctx.Render<NodeSelector>(p => p.Add(x => x.Nodes, four).Add(x => x.SelectedId, "n2"));
-
-        Assert.Equal(4, segmented.FindAll("[data-testid=node-selector-segmented] input[type=radio]").Count);
-        Assert.Empty(segmented.FindAll("[data-testid=node-selector-select]"));
-        Assert.True(segmented.Find("[data-testid=node-option-n2]").HasAttribute("checked"));
-        Assert.False(segmented.Find("[data-testid=node-option-n1]").HasAttribute("checked"));
-        Assert.Equal("radiogroup", segmented.Find("[data-testid=node-selector-segmented]").GetAttribute("role"));
-
-        var five = four.Append(new NodeSelector.Option("n5", "Node 5", NodeState.Offline)).ToList();
-        var select = ctx.Render<NodeSelector>(p => p.Add(x => x.Nodes, five).Add(x => x.SelectedId, "n5"));
-
-        Assert.Empty(select.FindAll("[data-testid=node-selector-segmented]"));
-        var options = select.FindAll("[data-testid=node-selector-select] option");
-        Assert.Equal(["n1", "n2", "n3", "n4", "n5"], options.Select(o => o.GetAttribute("value")));
-        Assert.Equal("Node 5 · Offline", options[4].TextContent);
-        Assert.True(options[4].HasAttribute("selected"));
-        // The select has a label for assistive tech even though it is visually hidden.
-        string id = select.Find("[data-testid=node-selector-select]").Id!;
-        Assert.Equal("Node", select.Find($"label[for={id}]").TextContent);
-    }
-
-    [Fact]
     public void Selector_NamesEveryStateButOnline()
     {
         Assert.Null(NodeSelector.StateSuffix(new("a", "A", NodeState.Online)));
@@ -81,27 +43,6 @@ public sealed class NodeSelectorTests
         Assert.Equal("Degraded", NodeSelector.StateSuffix(new("a", "A", NodeState.Degraded)));
         Assert.Equal("Draining", NodeSelector.StateSuffix(new("a", "A", NodeState.Online, Draining: true)));
         Assert.Equal("Offline, draining", NodeSelector.StateSuffix(new("a", "A", NodeState.Offline, Draining: true)));
-    }
-
-    [Fact]
-    public void Selector_WritesTheChoiceIntoTheUrl_KeepingOtherParameters()
-    {
-        using var ctx = new BunitContext();
-        var nav = ctx.Services.GetRequiredService<NavigationManager>();
-        nav.NavigateTo("http://localhost/?model=m1");
-        string? changed = null;
-        var cut = ctx.Render<NodeSelector>(p => p
-            .Add(x => x.Nodes, [new NodeSelector.Option("dgx", "DGX", NodeState.Online), new NodeSelector.Option("pc", "PC", NodeState.Online)])
-            .Add(x => x.SelectedId, "dgx")
-            .Add(x => x.SelectedIdChanged, id => changed = id));
-
-        cut.ChangeAt("[data-testid=node-option-pc]", true);
-
-        Assert.Equal("pc", changed);
-        var query = new Uri(nav.Uri).Query;
-        Assert.Contains("node=pc", query, StringComparison.Ordinal);
-        Assert.Contains("model=m1", query, StringComparison.Ordinal);
-        Assert.Equal("pc", NodeSelector.FromQuery(nav));
     }
 
     [Fact]
@@ -145,7 +86,7 @@ public sealed class NodeSelectorTests
 
         Assert.Empty(cut.FindAll("[data-testid=monitoring-node-selector]"));
         Assert.Contains("dgx", history.NodeReads);
-        Assert.Equal("Last 15 min", cut.Find("[data-testid=host-section-note]").TextContent);
+        Assert.EndsWith("last 15 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal); // the card's head says the window once
         Assert.NotNull(cut.Find("[data-testid=line-chart-memory-by-model]"));
         Assert.NotNull(cut.Find("[data-testid=model-row-m1]"));
     }
@@ -161,15 +102,16 @@ public sealed class NodeSelectorTests
             using var ctx = MonitoringContext(history, [Model("m1", "dgx")], nodes);
             var cut = ctx.Render<Dashboard>();
             Assert.NotNull(cut.Find("[data-testid=model-row-m1]"));
-            return Normalize(cut.Find("[data-testid=host-history] .history-body").InnerHtml);
+            // Without node services the page calls the node "this host"; with them, by its name.
+            return Normalize(cut.Find("[data-testid=host-history]").InnerHtml).Replace("this host", "dgx", StringComparison.Ordinal);
         }
 
-        // The registry adds a node panel (and an attention item: a node the cache never saw is offline), never another history.
+        // The registry adds a node row (and an attention item: a node the cache never saw is offline), never another history.
         Assert.Equal(History(), History(Node("dgx")));
     }
 
     [Fact]
-    public void Monitoring_TwoNodes_ShowsTheRail_AndTheNodeFromTheUrl()
+    public void Monitoring_TwoNodes_ShowsTheScopeControl_AndTheNodeFromTheUrl()
     {
         var history = TwoNodeHistory();
         using var ctx = MonitoringContext(history, [Model("on-dgx", "dgx"), Model("on-pc", "pc"), Model("legacy", null)],
@@ -178,18 +120,24 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("true", cut.Find("[data-testid=node-option-pc]").GetAttribute("aria-pressed"));
-        Assert.Equal("false", cut.Find("[data-testid=node-option-dgx]").GetAttribute("aria-pressed"));
-        Assert.Equal("false", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
+        // The page has no Scope of its own (phase 9, V3): it reads ?node= and says which node it shows.
+        Assert.Equal("Office PC", OverviewScope.Showing(cut));
         Assert.Contains("pc", history.NodeReads);
         Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal); // 32 − 20 on the PC
-        Assert.EndsWith("Office PC", cut.Find("[data-testid=host-section-note]").TextContent, StringComparison.Ordinal);
+        // The history is in the node's own card: its head names the node and the window, once.
+        Assert.Equal("Office PC", cut.Find("[data-testid=node-groups] h2").TextContent);
+        Assert.EndsWith("last 15 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=node-groups] [data-testid=host-history]"));
         // Only the PC's model has a row; the DGX's and the unplaced (DGX) model do not.
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-legacy]"));
-        Assert.Equal("Generation on Office PC", cut.Find("#pulse-title").TextContent);
-        Assert.Equal("20", cut.Find("[data-testid=pulse-total]").TextContent.Trim());
+        Assert.Equal("Figures now, Office PC", cut.Find("[data-testid=figures-now]").GetAttribute("aria-label"));
+        Assert.Equal("Figures, last 15 min, Office PC", cut.Find("[data-testid=figures-window]").GetAttribute("aria-label"));
+        Assert.Equal("20", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
+        // The scoped node's card carries its name, and opens the node.
+        Assert.Equal("Office PC and its history", cut.Find("[data-testid=node-groups]").GetAttribute("aria-label"));
+        Assert.Equal("nodes/pc", cut.Find("[data-testid=nodes-open]").GetAttribute("href"));
     }
 
     [Fact]
@@ -202,33 +150,35 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // Default: All nodes. Picking the bootstrap node shows its own and the unplaced models.
-        Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
-        cut.Find("[data-testid=node-option-dgx]").Click();
+        // Default: All nodes. Scoping to the bootstrap node (the second bar's Scope) shows its own and the unplaced models.
+        Assert.Null(OverviewScope.Showing(cut));
+        OverviewScope.To(cut, "dgx");
         cut.WaitForAssertion(() => Assert.Contains("38", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal)); // 128 − 90
         Assert.Contains("node=dgx", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=model-row-on-dgx]"));
         Assert.NotNull(cut.Find("[data-testid=model-row-legacy]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-pc]"));
 
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
 
         Assert.Contains("node=pc", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
 
-        // Pressing the filtered node again, or "Show all nodes", goes back to every node.
-        cut.Find("[data-testid=node-option-pc]").Click();
+        // "All nodes" in the verdict, or in the Models card, goes back to every node.
+        Assert.NotNull(cut.Find("[data-testid=overview-verdict-all-nodes]"));
+        OverviewScope.To(cut, Dashboard.AllScope);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=host-memory]")));
         Assert.DoesNotContain("node=", new Uri(nav.Uri).Query, StringComparison.Ordinal);
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
+        cut.WaitForAssertion(() => Assert.Equal("Office PC", OverviewScope.Showing(cut)));
         cut.Find("[data-testid=model-table-clear]").Click();
-        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed")));
+        cut.WaitForAssertion(() => Assert.Null(OverviewScope.Showing(cut)));
     }
 
     [Fact]
-    public void Monitoring_TwoNodes_DefaultsToAllNodes_WithACardPerNode_AndEveryReadyModel()
+    public void Monitoring_TwoNodes_DefaultsToAllNodes_WithARowPerNode_AndEveryReadyModel()
     {
         var history = TwoNodeHistory();
         using var ctx = MonitoringContext(history, [Model("on-dgx", "dgx"), Model("on-pc", "pc"), Model("legacy", null)],
@@ -237,29 +187,26 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
-        Assert.Empty(cut.FindAll("[data-testid=host-section-note]"));
+        Assert.Null(OverviewScope.Showing(cut));
+        Assert.Empty(cut.FindAll("[data-testid=host-history]"));
         Assert.Contains("dgx", history.NodeReads);
         Assert.Contains("pc", history.NodeReads);
-        // Each node's own memory, measured: 128 − 90 on the DGX, 32 − 20 on the PC; the ring says it in words too.
-        Assert.Equal("Memory: 30%", cut.Find("[data-testid=node-option-dgx-memory]").GetAttribute("aria-label"));
-        Assert.Contains("38.0 of 128.0 GiB", cut.Find("[data-testid=node-option-dgx]").GetAttribute("title"), StringComparison.Ordinal);
-        Assert.Contains("12.0 of 32.0 GiB", cut.Find("[data-testid=node-option-pc]").GetAttribute("title"), StringComparison.Ordinal);
-        Assert.Equal("Offline", cut.Find("[data-testid=node-option-dgx-state]").TextContent.Trim()); // no status cache: the registry alone
-        // A bead per placed model: the DGX runs its own and the unplaced one.
-        Assert.Equal("2 running", cut.Find("[data-testid=node-option-dgx-count]").TextContent);
-        Assert.Equal("1 running", cut.Find("[data-testid=node-option-pc-count]").TextContent);
-        // Models from both nodes, each saying where it runs; the pulse sums all of them.
+        // Each node's own memory in the window, measured: 128 − 90 on the DGX, 32 − 20 on the PC.
+        Assert.Equal("38.0", cut.Find("[data-testid=node-peak-dgx]").TextContent.Trim());
+        Assert.Equal("12.0", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
+        // The node's row names its state as a word (no status cache here: the registry alone). The second bar's Scope
+        // says the same words (DashboardGroupingTests.SubNavScope).
+        Assert.Contains("Offline", cut.Find("[data-testid=node-group-state-dgx]").TextContent, StringComparison.Ordinal);
+        // Models from both nodes, each saying where it runs; the Generation tile sums all of them.
         Assert.Contains("Office PC · vLLM", cut.Find("[data-testid=model-row-on-pc]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=model-row-on-dgx]"));
-        Assert.Equal("41", cut.Find("[data-testid=pulse-total]").TextContent.Trim()); // 10 + 11 + 20
-        Assert.Equal("3/3", cut.Find("[data-testid=pulse-ready]").TextContent);
+        Assert.Equal("41", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim()); // 10 + 11 + 20
 
-        // A node card narrows the scope and keeps it in the URL; All nodes clears it again.
-        cut.Find("[data-testid=node-option-pc]").Click();
+        // A node narrows the scope and keeps it in the URL; All nodes clears it again.
+        OverviewScope.To(cut, "pc");
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
         Assert.Contains("node=pc", new Uri(nav.Uri).Query, StringComparison.Ordinal);
-        cut.Find("[data-testid=node-option-all]").Click();
+        OverviewScope.To(cut, Dashboard.AllScope);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=host-memory]")));
         Assert.DoesNotContain("node=", new Uri(nav.Uri).Query, StringComparison.Ordinal);
     }
@@ -270,22 +217,28 @@ public sealed class NodeSelectorTests
         var history = new NodeHistory();
         history.Hosts["dgx"] = [new HostSample(DateTimeOffset.UtcNow, new MemorySnapshot(64, 24), null)];
         history.Hosts["pc"] = [];
-        using var ctx = MonitoringContext(history, [], Node("dgx"), Node("pc", "Office PC"));
+        using var ctx = MonitoringContext(history, [Model("idle", "dgx")], Node("dgx"), Node("pc", "Office PC"));
         ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/?node=dgx");
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("Not reported by this node", cut.Find("[data-testid=host-gpu-util-detail]").TextContent.Trim());
-        Assert.Equal("Not reported by this node", cut.Find("[data-testid=host-power-detail]").TextContent.Trim());
+        Assert.Equal("not reported", cut.Find("[data-testid=host-gpu-util-detail]").TextContent.Trim());
+        Assert.Equal("not reported", cut.Find("[data-testid=host-power-detail]").TextContent.Trim());
         Assert.Equal("dgx reports no GPU utilization (no GPU readout on this node)",
             cut.Find("[data-testid=line-chart-gpu-utilization-empty]").TextContent);
-        Assert.Equal("No model was Ready on dgx in the last 15 min, and no node sent a GPU reading.", cut.Find("[data-testid=signal-empty]").TextContent);
+        var empty = cut.Find("[data-testid=signal-empty]");
+        Assert.Equal("not reported", cut.Find("[data-testid=pulse-run-wait]").TextContent); // no engine reports a load: words, not two dashes
+        Assert.Contains("Nothing to plot", empty.TextContent, StringComparison.Ordinal);
+        Assert.Contains("No model was Ready on dgx in the last 15 min, and no node sent a GPU reading.", empty.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(empty.QuerySelector("a[href=models]"));
 
-        cut.Find("[data-testid=node-option-all]").Click();
-        cut.WaitForAssertion(() => Assert.Contains("GPU — · — · —", cut.Find("[data-testid=node-option-dgx]").TextContent, StringComparison.Ordinal));
-        Assert.Contains("No samples in the last 15 min", cut.Find("[data-testid=node-option-pc]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("Memory: —", cut.Find("[data-testid=node-option-pc-memory]").GetAttribute("aria-label"));
-        Assert.Equal("No models placed", cut.Find("[data-testid=node-option-pc-count]").TextContent);
+        // Every node: a row each, and what a node does not report is a dash with the words for it.
+        OverviewScope.To(cut, Dashboard.AllScope);
+        cut.WaitForAssertion(() => Assert.Contains("not reported", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal));
+        Assert.StartsWith("—", cut.Find("[data-testid=node-facts-dgx]").TextContent.Trim(), StringComparison.Ordinal);
+        // A node that is not serving and sent no figure at all is one line, without dashes (phase 9, common change 24).
+        Assert.Equal("true", cut.Find("[data-testid=node-group-pc]").GetAttribute("data-short"));
+        Assert.DoesNotContain("—", cut.Find("[data-testid=node-group-pc]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -299,10 +252,15 @@ public sealed class NodeSelectorTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Contains("No model is Ready on Office PC", cut.Find("[data-testid=monitoring-no-models]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("1 not running", cut.Find("[data-testid=model-table-fold]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("0 running · 1 off", cut.Find("[data-testid=node-option-pc-count]").TextContent);
-        Assert.Equal("—", cut.Find("[data-testid=pulse-total]").TextContent.Trim());
-        Assert.Equal("0/1", cut.Find("[data-testid=pulse-ready]").TextContent);
+        Assert.Contains("Start one below", cut.Find("[data-testid=monitoring-no-models]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Not running · 1", cut.Find("[data-testid=model-table-off]").TextContent);
+        Assert.NotNull(cut.Find("[data-testid=model-off-on-pc]"));
+        // The figures follow the scope: one model on this node, none Ready, so no traffic figures. (Ready has no tile
+        // since phase 9, V3: the verdict counts it for the fleet, and the node's own card says "0 Ready of 1".)
+        Assert.Empty(cut.FindAll("[data-testid=kpi-ready]"));
+        Assert.Contains("0 Ready of 1", cut.Find("[data-testid=node-groups]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("No model is Ready on Office PC", cut.Find("[data-testid=kpi-traffic-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=kpi-gen]"));
     }
 
     [Fact]
@@ -322,24 +280,24 @@ public sealed class NodeSelectorTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.NotNull(cut.Find("[data-testid=host-tiles-discrete]"));
-        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-0-memory-by-model]"));
-        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-1-memory-by-model]"));
+        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-0-memory]"));
+        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-1-memory]"));
         Assert.NotNull(cut.Find("[data-testid=line-chart-host-ram]"));
         Assert.Empty(cut.FindAll("[data-testid=line-chart-memory-by-model]"));
         Assert.Contains("Host RAM used", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal);
         Assert.Equal("40", cut.Find("[data-testid=host-gpu-util-value]").TextContent.Trim()); // (70 + 10) / 2
         Assert.Contains("average of 2 GPUs", cut.Find("[data-testid=host-gpu-util-detail]").TextContent, StringComparison.Ordinal);
-        // The rail card reads VRAM on a discrete node: 12 + 5 of 16 + 16 GiB.
-        Assert.Contains("VRAM, 2 GPUs: 17.0 of 32.0 GiB", cut.Find("[data-testid=node-option-pc]").GetAttribute("title"), StringComparison.Ordinal);
+        // The node's row reads VRAM on a discrete node: the window's peak is 12 + 5 GiB in use on its two GPUs.
+        Assert.Equal("17.0", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
 
         // The unified DGX keeps the single-pool charts.
-        cut.Find("[data-testid=node-option-dgx]").Click();
+        OverviewScope.To(cut, "dgx");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=line-chart-memory-by-model]")));
-        Assert.Empty(cut.FindAll("[data-testid=line-chart-gpu-0-memory-by-model]"));
+        Assert.Empty(cut.FindAll("[data-testid=line-chart-gpu-0-memory]"));
     }
 
     [Fact]
-    public void Overview_TenOrMoreNodes_StayCardsOnOneScrollingRail_WithPageDots()
+    public void Overview_TenOrMoreNodes_AnyOfThemCanBeTheScope()
     {
         var history = TwoNodeHistory();
         NodeRecord[] twelve = [Node("dgx"), Node("pc"), .. Enumerable.Range(3, 10).Select(i => Node($"n{i:00}"))];
@@ -348,18 +306,14 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // No select past eight nodes any more: every node is a card in the one rail, All nodes first.
-        Assert.Empty(cut.FindAll("select"));
-        var track = cut.Find("[data-testid=scope-track]");
-        Assert.Equal(13, track.QuerySelectorAll("button[aria-pressed]").Length);
-        Assert.Equal("node-option-all", track.QuerySelector("button")!.GetAttribute("data-testid"));
-        // The dots are the browser's (js/overview.js builds one per screenful); the page gives them a labelled group.
-        Assert.Equal("Node pages", cut.Find("[data-testid=scope-dots]").GetAttribute("aria-label"));
-        // The deep-linked card is pressed, and the page reads that node.
-        Assert.Equal("true", cut.Find("[data-testid=node-option-n12]").GetAttribute("aria-pressed"));
+        // The Scope control is the second bar's (phase 9, V3: it turns into a select past a few nodes, see
+        // DashboardGroupingTests.SubNavScope); the page has none of its own. The deep-linked node is the one the page
+        // shows and reads.
+        Assert.Empty(cut.FindAll("[data-testid=scope-track]"));
+        Assert.Equal("n12", OverviewScope.Showing(cut));
         Assert.Contains("n12", history.NodeReads);
 
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
     }
 
@@ -461,7 +415,7 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Services>();
 
-        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("checked"));
+        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("selected"));
         Assert.NotNull(cut.Find("[data-testid=service-row-ollama]"));
         Assert.Empty(cut.FindAll("[data-testid=service-row-comfyui]"));
 
@@ -471,11 +425,41 @@ public sealed class NodeSelectorTests
         Assert.Equal(["ollama:Restart"], pc.Runs);
         Assert.Empty(dgx.Runs);
 
-        cut.ChangeAt("[data-testid=node-option-dgx]", true);
+        cut.ChangeAt("[data-testid=services-node-selector]", "dgx");
 
         Assert.Contains("node=dgx", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]")));
         Assert.Empty(cut.FindAll("[data-testid=service-row-ollama]"));
+    }
+
+    [Fact]
+    public void Services_FiveNodes_OneLabelledSelect_NamesTheState_AndKeepsTheOtherParametersInTheUrl()
+    {
+        // Option C has one node control on Services, a labelled select at any node count (the old segmented control
+        // for up to four nodes is gone); a node that is not online says so in its option, and the choice is written
+        // to ?node= without dropping the rest of the link.
+        var perNode = new FakeNodeHostServices();
+        var nodes = Enumerable.Range(1, 5).Select(i => Node($"n{i}", $"Node {i}", hostServices: true)).ToArray();
+        using var ctx = ServicesContext(new ListManager("comfyui"), perNode, nodes);
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("http://localhost/services?node=n1&kind=containers");
+
+        var cut = ctx.Render<Services>();
+
+        var select = cut.Find("[data-testid=services-node-selector]");
+        Assert.Equal("Node whose services are shown", select.GetAttribute("aria-label"));
+        Assert.Empty(cut.FindAll("[data-testid=node-selector-segmented], input[type=radio][data-testid^=node-option-]"));
+        var options = cut.FindAll("[data-testid=services-node-selector] option");
+        Assert.Equal(["n1", "n2", "n3", "n4", "n5"], options.Select(o => o.GetAttribute("value")));
+        Assert.True(options[0].HasAttribute("selected"));
+        Assert.All(options, o => Assert.Matches(@"^Node \d( · [A-Z][a-z, ]+)?$", o.TextContent));
+
+        cut.ChangeAt("[data-testid=services-node-selector]", "n5");
+
+        var query = new Uri(nav.Uri).Query;
+        Assert.Contains("node=n5", query, StringComparison.Ordinal);
+        Assert.Contains("kind=containers", query, StringComparison.Ordinal);
+        Assert.Equal("n5", NodeSelector.FromQuery(nav));
     }
 
     [Fact]
@@ -497,7 +481,7 @@ public sealed class NodeSelectorTests
         Assert.Contains("Services can be managed on dgx", Regex.Replace(cut.Find("[data-testid=services-unsupported-others]").TextContent, @"\s+", " "), StringComparison.Ordinal);
         cut.ClickAt("[data-testid=services-switch-dgx]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]")));
-        Assert.True(cut.Find("[data-testid=node-option-dgx]").HasAttribute("checked"));
+        Assert.True(cut.Find("[data-testid=node-option-dgx]").HasAttribute("selected"));
         Assert.Contains("node=dgx", new Uri(ctx.Services.GetRequiredService<NavigationManager>().Uri).Query, StringComparison.Ordinal);
     }
 
@@ -511,11 +495,12 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Services>();
 
-        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("checked"));
+        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("selected"));
         Assert.NotNull(cut.Find("[data-testid=service-row-ollama]"));
         Assert.Empty(cut.FindAll("[data-testid=services-unsupported]"));
         Assert.Equal(0, dgx.Lists);
-        Assert.Equal("nodes/pc?tab=services", cut.Find("[data-testid=services-node-link]").GetAttribute("href"));
+        // A node's name opens the node (changes.md 0.2).
+        Assert.Equal("nodes/pc", cut.Find("[data-testid=services-node-link]").GetAttribute("href"));
     }
 
     [Fact]
@@ -542,7 +527,7 @@ public sealed class NodeSelectorTests
     }
 
     [Fact]
-    public void NodeDetail_ServicesTab_ManagesThatNodesServices_WithSegmentedTabsUnderTheirOwnQueryKey()
+    public void NodeDetail_ServicesTab_ManagesThatNodesServices_ManagedOnly_AndLinksToTheServicesPage()
     {
         var dgx = new ListManager("comfyui");
         var pc = new ListManager("ollama");
@@ -563,17 +548,49 @@ public sealed class NodeSelectorTests
         Assert.Empty(cut.FindAll("[data-testid=service-row-comfyui]"));
         Assert.Empty(cut.FindAll("[data-testid=services-node-selector]")); // the node is the page's
         Assert.Empty(cut.FindAll("[data-testid=memory-bar]")); // headroom is on Overview
-        Assert.Contains("tabs--segmented", cut.Find("[data-testid=services-tabs]").ClassName, StringComparison.Ordinal);
+        // One home (changes.md 6.30, FL-19): the tab is the Managed table only, no second switch, no Discovered list, no
+        // figures; it links to the Services page for that node.
+        Assert.Empty(cut.FindAll("[data-testid=services-tabs]"));
+        Assert.Empty(cut.FindAll("[data-testid=services-figures]"));
+        Assert.Empty(cut.FindAll("[data-testid=discovered-section]"));
+        // The tab is a growing column, so its card reaches the window's bottom (seen in the browser; the class is the hook).
+        Assert.Contains("c-grow", cut.Find("[data-testid=node-services-tab]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("services?node=pc", cut.Find("[data-testid=services-page-link]").GetAttribute("href"));
+        Assert.Equal("services?node=pc&tab=discovered", cut.Find("[data-testid=services-find-more]").GetAttribute("href"));
 
         cut.ClickAt("[data-testid=restart-ollama]");
         cut.ClickAt("[data-testid=service-dialog-confirm]");
         Assert.Equal(["ollama:Restart"], pc.Runs);
         Assert.Empty(dgx.Runs);
+        Assert.Equal(0, pc.Discovers); // nothing is listed for a tab that shows no Discovered list
+        Assert.Contains("tab=services", new Uri(nav.Uri).Query, StringComparison.Ordinal); // the node's tab stays
+    }
 
-        cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
-        var query = new Uri(nav.Uri).Query;
-        Assert.Contains("tab=services", query, StringComparison.Ordinal); // the node's tab stays
-        Assert.Contains("services=discovered", query, StringComparison.Ordinal);
+    [Fact]
+    public void NodeDetail_TheServicesTab_CountsTheNodesFailedServices_FromEveryTab()
+    {
+        var pc = new ListManager("ollama", "comfyui", "webui");
+        pc.Failed.Add("ollama");
+        var perNode = new FakeNodeHostServices { ["pc"] = pc };
+        using var ctx = ServicesContext(new ListManager(), perNode, Node("dgx", "DGX Spark", hostServices: true), Node("pc", "Office PC", hostServices: true));
+        var registry = new MirbadLLM.UnitTests.Multinode.FakeNodeRegistry();
+        registry.Records["pc"] = Node("pc", "Office PC", hostServices: true);
+        registry.Records["dgx"] = Node("dgx", "DGX Spark", hostServices: false);
+        ctx.Services.AddSingleton<INodeRegistry>(registry);
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/pc");
+
+        // On Overview (the design's "Services · 1 failed"), read through the node's own manager, with no service action.
+        var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "pc"));
+        cut.WaitForAssertion(() => Assert.Equal("1 failed", cut.Find("[data-testid=node-tabs-tab-services-badge]").TextContent.Trim()), TimeSpan.FromSeconds(10));
+        Assert.Contains("c-st--failed", cut.Find("[data-testid=node-tabs-tab-services-badge]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-overview]").GetAttribute("aria-selected"));
+        Assert.Empty(pc.Runs);
+
+        // Nothing failed: no badge. A node whose agent cannot manage services is not asked.
+        pc.Failed.Clear();
+        cut.Render(p => p.Add(x => x.Id, "dgx"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=node-tabs-tab-services-badge]")), TimeSpan.FromSeconds(10));
+        Assert.DoesNotContain("dgx", perNode.Requests);
     }
 
     [Fact]
@@ -606,8 +623,9 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Services>();
 
-        Assert.Contains("32", cut.Find("[data-testid=memory-bar]").TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain("121", cut.Find("[data-testid=memory-bar]").TextContent, StringComparison.Ordinal);
+        // "RAM they hold" names the selected node's host memory, not the master's.
+        Assert.Contains("of 32.0 · 20.0 free", cut.Find("[data-testid=services-figure-ram]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("121", cut.Find("[data-testid=services-figure-ram]").TextContent, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------- default per-node managers (real code)
@@ -740,14 +758,21 @@ public sealed class NodeSelectorTests
 
     /// <summary>Chart and selector ids come from static counters; LiveStamp renders the snapshot time; element references are per render.</summary>
     private static string Normalize(string markup) =>
-        Regex.Replace(Regex.Replace(markup, @"(chart-help-|node-selector-)\d+", "$1N"), @"(datetime|data-live-at|blazor:elementReference)=""[^""]*""", "");
+        Regex.Replace(Regex.Replace(markup, @"(chart-help-|node-selector-|help-tip-)\d+", "$1N"), @"(datetime|data-live-at|blazor:elementReference)=""[^""]*""", "");
 
     private static BunitContext MonitoringContext(NodeHistory history, IReadOnlyList<ModelDefinition> models, params NodeRecord[] nodes)
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(models));
-        ctx.Services.AddSingleton<IModelRuntime>(new FakeModelRuntime());
+        // A model the history has figures for is Ready: the collector samples no other.
+        var runtime = new FakeModelRuntime();
+        foreach (var model in models.Where(m => history.Kpis.ContainsKey(m.Id)))
+        {
+            runtime.SetStatus(new ModelStatus(model.Id, ModelState.Ready));
+        }
+
+        ctx.Services.AddSingleton<IModelRuntime>(runtime);
         ctx.Services.AddSingleton<IRouterStats>(new FakeRouterStats([]));
         ctx.Services.AddSingleton<IMetricsHistory>(history);
         if (nodes.Length > 0)
@@ -822,8 +847,13 @@ public sealed class NodeSelectorTests
             return Task.FromResult(new HostServicesSnapshot([.. names.Select(Status)], true, null));
         }
 
-        public Task<HostServicesDiscovery> DiscoverAsync(CancellationToken ct = default) =>
-            Task.FromResult(new HostServicesDiscovery([], true, null, []));
+        public int Discovers { get; private set; }
+
+        public Task<HostServicesDiscovery> DiscoverAsync(CancellationToken ct = default)
+        {
+            Discovers++;
+            return Task.FromResult(new HostServicesDiscovery([], true, null, []));
+        }
 
         public Task<HostServiceStatus> AddToWhitelistAsync(HostServiceWhitelistAdd request, CancellationToken ct = default) => throw new NotSupportedException();
 
@@ -839,8 +869,12 @@ public sealed class NodeSelectorTests
 
         public Task<HostServiceStatus> SetAutostartAsync(string name, bool enabled, string? confirm = null, CancellationToken ct = default) => throw new NotSupportedException();
 
-        private static HostServiceStatus Status(string name) =>
-            new(name, name, "", HostServiceKind.System, name + ".service", false, null, HostServiceState.Running, "running", true, "enabled", T0, GiB, null);
+        /// <summary>The names whose state reads Failed.</summary>
+        public HashSet<string> Failed { get; } = new(StringComparer.Ordinal);
+
+        private HostServiceStatus Status(string name) =>
+            new(name, name, "", HostServiceKind.System, name + ".service", false, null, Failed.Contains(name) ? HostServiceState.Failed : HostServiceState.Running,
+                Failed.Contains(name) ? "failed" : "running", true, "enabled", T0, GiB, null);
     }
 
     /// <summary>Per-node managers by id; records which nodes were asked for.</summary>

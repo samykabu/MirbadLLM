@@ -1,0 +1,19 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* An action's outcome printed beside its control (changes.md 0.4): icon and sentence in the outcome's tone, read
+   out by screen readers when it appears (a failure at once, the rest when they finish speaking). The element is
+   always in the page, empty until there is an outcome, because a live region must exist before its text arrives. *@
+<span class="@CClass.Join("c-result", Outcome is null ? null : CClass.ToneClass(Outcome.Tone))" role="@(Outcome?.Role ?? "status")" data-testid="@TestId">
+    @if (Outcome is not null)
+    {
+        <Icon Name="@Outcome.Icon" />@Outcome.Text
+    }
+</span>
+
+@code {
+    /// <summary>Null: nothing to say yet.</summary>
+    [Parameter]
+    public Outcome? Outcome { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+}

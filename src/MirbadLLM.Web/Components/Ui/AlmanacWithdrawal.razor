@@ -1,23 +1,61 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
 @inject IServiceProvider Services
-@* Each combination of sharing options is its own publication source, so the check answers for the options selected now. *@
-<button class="btn btn-outline-secondary" disabled="@_busy" title="Checks the publication made with the options selected now" @onclick="CheckAsync">Check publication status</button>
-@if (_id is { } id)
+@* Each combination of sharing options is its own publication source, so the check answers for the options selected now.
+   Every page that uses it is rebuilt, so it draws only option C: Withdraw… opens a confirmation that says the public
+   links stop working for everyone and that a withdrawal cannot be undone (changes.md 4.6, 5.27, review BT-11); every
+   answer is a result line in plain words, never the exception's text (missed.md 34). Given the PublicationId the local ledger recorded, it offers Withdraw… without a status check first. *@
+@if (PublicationId is null || AlwaysCheck)
 {
-    <p>@(AllRevisions ? "Withdraw this publication and every earlier revision? Their links and file downloads will stop working." : "This public record can be withdrawn. Its public link and file downloads will stop working.")</p>
-    <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => WithdrawAsync(id)">@(AllRevisions ? "Withdraw all revisions" : "Confirm withdrawal")</button>
+    <ActionButton Small="true" OnClick="CheckAsync" DisabledReason="@(_busy ? "Asking Model Almanac…" : null)" TestId="@($"{TestId}-check")">Check publication status</ActionButton>
 }
-@if (_message is not null) { <span role="status">@_message</span> }
+@if (Current is not null)
+{
+    <ActionButton Small="true" Kind="ButtonKind.Danger" OnClick="@(() => _asking = true)" aria-haspopup="dialog" Label="@Label" TestId="@TestId">Withdraw…</ActionButton>
+}
+@if (_outcome is not null)
+{
+    <ResultLine Outcome="_outcome" TestId="@($"{TestId}-result")" />
+}
+<ConfirmDialog @bind-Open="_asking" Destructive="true" Title="@(Title ?? "Withdraw this publication?")" ConfirmLabel="Withdraw publication"
+               CancelLabel="Keep it public" Action="WithdrawCAsync" TestId="@($"{TestId}-dialog")">
+    @if (ChildContent is not null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        <p>
+            @(AllRevisions ? "Its public link and every earlier revision's link" : "Its public link") on Model Almanac, and the file downloads,
+            stop working for everyone. What is saved on this installation stays. A withdrawal cannot be undone, and Model Almanac can refuse to publish this run again.
+        </p>
+    }
+</ConfirmDialog>
 @code {
     [Parameter, EditorRequired] public string Source { get; set; } = "";
     [Parameter] public bool AllRevisions { get; set; }
     [Parameter] public EventCallback<Guid?> PublicationChecked { get; set; }
     /// <summary>Raised after the local publication ledger may have changed (a status check or a withdrawal).</summary>
     [Parameter] public EventCallback PublicationChanged { get; set; }
+    /// <summary>Option C: the publication the local ledger recorded for <see cref="Source"/>; Withdraw… is offered without a check.</summary>
+    [Parameter] public Guid? PublicationId { get; set; }
+    /// <summary>Option C: the dialog's title ("Withdraw the published run of 2026-12-02 10:05?").</summary>
+    [Parameter] public string? Title { get; set; }
+    /// <summary>Option C: the accessible name of Withdraw…, when the row around it does not say what it withdraws.</summary>
+    [Parameter] public string? Label { get; set; }
+    /// <summary>Option C: the button's test id; the dialog is "{TestId}-dialog".</summary>
+    [Parameter] public string TestId { get; set; } = "almanac-withdraw";
+    /// <summary>Offer "Check publication status" also when <see cref="PublicationId"/> is given (Saved runs' Publish tab).</summary>
+    [Parameter] public bool AlwaysCheck { get; set; }
+    /// <summary>The withdrawal's consequence, in place of the default sentence (the run's own words on Saved runs).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     private Guid? _id;
-    private bool _busy;
-    private string? _message;
+    private Guid? _withdrawn;
+    private bool _busy, _asking;
+
+    /// <summary>The publication Withdraw acts on: the one a check found, else the ledger's, unless it was just withdrawn here.</summary>
+    private Guid? Current => _id ?? (PublicationId == _withdrawn ? null : PublicationId);
+    private Outcome? _outcome;
     private async Task CheckAsync()
     {
         _busy = true;
@@ -30,30 +68,41 @@
             var applied = await PublicationLedgerUi.ReconcileAsync(Services, Source, _id, checkedSince);
             changed = true;
             await PublicationChecked.InvokeAsync(_id);
-            _message = applied == PublicationReconcile.Superseded
+            string message = applied == PublicationReconcile.Superseded
                 ? "The publication changed while checking. The newer local record was kept; check again to confirm."
                 : _id is null ? "No active publication for the options selected now." : "Published with the options selected now.";
+            _outcome = applied == PublicationReconcile.Superseded ? Outcome.Warn(message) : Outcome.Ok(message);
         }
-        catch (Exception ex) { _message = ex.Message; }
+        catch (Exception ex)
+        {
+            _outcome = Outcome.Fail(AlmanacSubmit.Plain(ex, "Check"));
+        }
         finally { _busy = false; }
         if (changed) await PublicationChanged.InvokeAsync();
     }
-    private async Task WithdrawAsync(Guid id)
+    private async Task<Outcome?> WithdrawCAsync()
     {
-        _busy = true;
-        bool changed = false;
+        if (Current is not { } id)
+        {
+            return Outcome.Fail("There is no publication to withdraw. Check the publication status first.");
+        }
+
         try
         {
             await Publisher.WithdrawAsync(id, AllRevisions);
-            _id = null;
-            changed = true;
-            // Only the publication just withdrawn is marked; a newer one recorded meanwhile stays active.
-            await PublicationLedgerUi.WithdrawnAsync(Services, Source, id);
-            await PublicationChecked.InvokeAsync(null);
-            _message = "Publication withdrawn.";
         }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _busy = false; }
-        if (changed) await PublicationChanged.InvokeAsync();
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException)
+        {
+            return Outcome.Fail(AlmanacSubmit.Plain(ex, "Withdraw"));
+        }
+
+        _id = null;
+        _withdrawn = id;
+        await PublicationLedgerUi.WithdrawnAsync(Services, Source, id);
+        await PublicationChecked.InvokeAsync(null);
+        _outcome = Outcome.Ok("Publication withdrawn.");
+        Services.GetService<Toasts>()?.Ok("Publication withdrawn. Its public link no longer works.");
+        await PublicationChanged.InvokeAsync();
+        return null;
     }
 }

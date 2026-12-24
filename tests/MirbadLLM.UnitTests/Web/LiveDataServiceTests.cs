@@ -87,6 +87,45 @@ public sealed class LiveDataServiceTests
     }
 
     [Fact]
+    public async Task AFailedStateRead_IsToldApartFromNotAsked_AndKeepsTheLastGoodReading()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("m", ModelState.Ready));
+        var services = new ServiceCollection();
+        services.AddSingleton<IModelRegistry>(new FakeModelRegistry([new ModelDefinition { Id = "m", ServedName = "M", ModelPath = "m" }]));
+        services.AddSingleton<IModelRuntime>(runtime);
+        await using var provider = services.BuildServiceProvider();
+        await using var live = new LiveDataService(provider);
+
+        // Nobody asked for the states: null, and not a failed read.
+        var notAsked = await live.GetAsync(LiveNeeds.Models, ct);
+        Assert.Null(notAsked.Statuses);
+        Assert.False(notAsked.StatusesNotRead);
+        Assert.Null(notAsked.LastStatuses);
+
+        using var page = live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses, _ => Task.CompletedTask);
+        var good = await live.RefreshAsync(ct);
+        Assert.False(good.StatusesNotRead);
+        Assert.Same(good.Statuses, good.LastStatuses);
+        Assert.NotNull(good.LastStatusesAt);
+
+        runtime.ListFailure = new InvalidOperationException("docker is down");
+        var failed = await live.RefreshAsync(ct);
+
+        Assert.Null(failed.Statuses);
+        Assert.True(failed.StatusesNotRead);
+        Assert.Equal(ModelState.Ready, failed.LastStatuses!["m"].State); // the reading before the failure, never "Stopped"
+        Assert.Equal(good.LastStatusesAt, failed.LastStatusesAt);
+        Assert.StartsWith("Could not read model states", failed.Error, StringComparison.Ordinal); // the Overview reads these words
+
+        runtime.ListFailure = null;
+        var again = await live.RefreshAsync(ct);
+        Assert.False(again.StatusesNotRead);
+        Assert.NotNull(again.Statuses);
+    }
+
+    [Fact]
     public async Task OnlyRequestedSources_AreRead()
     {
         var (provider, runtime) = Build();

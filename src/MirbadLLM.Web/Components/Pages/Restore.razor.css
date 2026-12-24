@@ -1,0 +1,41 @@
+/* Operate > Restore (option C's "restore"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* Choose (step 3) is 9 of 12 columns for the models and 3 for the other parts, and the models' column heads may wrap,
+   so the placement and checkpoint sentences take few lines: the step stays within 1.25x at 1366 x 768 (KIT rule 1). */
+.c-rs-models th {
+    white-space: normal;
+}
+
+.c-rs-choice {
+    white-space: nowrap;
+}
+
+/* The per-row target node select fills its cell. */
+/* The node column is wide enough that its placement sentence wraps over few lines. */
+th.c-rs-node {
+    min-width: 260px;
+}
+
+.c-rs-node select {
+    width: 100%;
+    min-width: 120px;
+}
+
+/* The passphrase box of a locked file, with Unlock beside it. */
+.c-rs-pp {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+}
+
+/* The other parts, one under the other. */
+.c-rs-opt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.c-rs-group {
+    width: auto;
+}

@@ -21,8 +21,9 @@
             document.documentElement.setAttribute('data-bs-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="@Assets["lib/bootstrap/css/bootstrap.min.css"]" />
+    @* app.css: the tokens and the element base; c.css: option C's classes, every one starting with "c-". *@
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["c.css"]" />
     <link rel="stylesheet" href="@Assets["MirbadLLM.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />
@@ -44,7 +45,10 @@
         });
     </script>
     <script src="@Assets["js/shell.js"]"></script>
+    <script src="@Assets["js/frame.js"]"></script>
     <script src="@Assets["js/tour.js"]"></script>
+    @* Sign in, Admin profile and the Error page: the pause clock, Copy and the password form. *@
+    <script src="@Assets["js/auth.js"]"></script>
 </body>
 
 </html>

@@ -1,0 +1,3 @@
+/* Something went wrong (layout only). An address and a request ID are the request's own text: they wrap inside
+   their box whatever their length. */
+.c-er-address { white-space: normal; overflow-wrap: anywhere; }

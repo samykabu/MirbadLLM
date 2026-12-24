@@ -1,0 +1,207 @@
+/* Overview review mockups (round 4): layout only. Every colour, font, radius and part comes from theme.css and
+   c.css, the design kit's files, copied here unchanged. Sections: shell as built, sub-menu bar, status strip,
+   stacks, Needs you, Models, machine cards, Nodes, Load, Service level, totals, responsive. */
+
+/* ---------- shell as built: status chips left of Find (TopBarLive.razor), Activity keeps its count ---------- */
+.chips { display: flex; align-items: center; gap: 6px; }
+.chips a { text-decoration: none; }
+.topbar .actbtn { width: var(--ss-control-h); padding: 0; }
+.topbar .actbtn .dot { display: block; }
+.topbar .menu { display: inline-flex; }
+.topbar .searchbtn { min-width: 0; } .topbar .searchbtn .lbl { display: none; }
+/* the built bar gives up the readouts and the first chips' words before it scrolls (js/frame.js); same result here */
+@media (max-width: 1700px) { .readouts { display: none; } .chips:not(.chips--fit) a:not(:last-child) .lbl { display: none; } .chips:not(.chips--fit) a:not(:last-child) { padding: 2px 6px; } }  /* --fit: the calm bar has room for both chips' words, as built */
+@media (max-width: 1700px) { .chips--fit ~ .searchbtn kbd { display: none; } }
+@media (max-width: 900px) { .chips .lbl { display: none; } .chips a { padding: 2px 6px; } }
+
+/* ---------- sub-menu bar: the page's tab on the left, Overview's controls on the right (spec rule 6) ---------- */
+.subnav .ov-tabs { display: flex; height: 100%; flex: none; }
+.subnav .ov-bar { margin-left: auto; display: flex; align-items: center; gap: 4px 8px; flex: none; padding-left: 12px; }
+.subnav .ov-bar a { height: 26px; padding: 3px 9px; border: 1px solid transparent; border-radius: var(--ss-radius); font: 500 var(--ss-fs-100)/1 var(--ss-font-sans); color: var(--ss-text-muted); }
+.subnav .ov-bar a:hover { color: var(--ss-text); background: var(--ss-hover); }
+.subnav .ov-bar a.btn--primary { background: var(--ss-accent); border-color: var(--ss-accent); color: var(--ss-text-on-accent); font-weight: 600; }
+.subnav .ov-bar a.btn--primary:hover { background: var(--ss-accent-hover); }
+.ov-scope { display: inline-flex; align-items: center; gap: 8px; }
+.ov-sel.input { width: auto; min-height: 26px; padding: 2px 6px; font-size: var(--ss-fs-100); }
+.subnav .stamp { padding: 0 4px; }
+
+/* ---------- status strip: the verdict row, then the figure tiles in two groups (rules 1 to 5, 20 to 22) ---------- */
+.ov-strip { background: var(--ss-panel); border: 1px solid var(--ss-panel-edge); box-shadow: var(--ss-panel-shadow); border-radius: var(--ss-radius-lg); overflow: hidden; display: flex; flex-direction: column; }
+.ov-verdict { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; padding: 10px var(--c-pad); }
+.ov-verdict > .icon { width: 22px; height: 22px; margin-top: 2px; grid-row: span 2; }
+.ov-verdict--bad { background: var(--ss-failed-subtle); } .ov-verdict--bad > .icon, .ov-verdict--bad .ov-vh { color: var(--ss-failed); }
+.ov-verdict--ok { background: var(--ss-ready-subtle); } .ov-verdict--ok > .icon, .ov-verdict--ok .ov-vh { color: var(--ss-ready); }
+/* a node is picked (V2): the strip names it first; "whole fleet" tags mark what does not follow the scope (rule 8) */
+.ov-scoperow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px var(--c-pad); background: var(--ss-accent-subtle); border-bottom: 1px solid var(--ss-border); }
+.ov-scoperow > .icon { color: var(--ss-accent-text); }
+.ov-v2 > .tag, .ov-here { margin-right: 6px; } .ov-here { margin-left: 8px; }
+.card > .ch .ov-cnt b { color: var(--ss-text); }
+.card > .ch .ov-quiet { font-weight: 600; white-space: nowrap; }
+.seg button[disabled] { opacity: .5; cursor: not-allowed; }   /* a choice this static page cannot honour */
+.ov-vh { font: 700 var(--ss-fs-400)/1.3 var(--ss-font-display); letter-spacing: -0.01em; margin-right: 6px; }
+.ov-v1, .ov-v2 { grid-column: 2; min-width: 0; }
+.ov-v2 { color: var(--ss-text-muted); }
+.ov-v2 b { color: var(--ss-text); font: 600 var(--ss-fs-200)/1 var(--ss-font-mono); font-feature-settings: "tnum" 1; }
+.ov-v2 .ov-n { color: var(--ss-text); }
+.ov-verdict > .btns { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+.ov-figs { display: grid; grid-template-columns: 4fr 2fr; gap: 1px; background: var(--ss-border); border-top: 1px solid var(--ss-border); }
+.ov-grp { display: flex; flex-direction: column; background: var(--ss-panel); min-width: 0; }
+.ov-grph { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px var(--c-pad); border-bottom: 1px solid var(--ss-border); }
+.ov-grph .seg { margin-left: auto; }
+.ov-grpt { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 1px; background: var(--ss-border); flex: 1; }
+.ov-grpt .kpi .d { white-space: normal; overflow: visible; }
+.ov-grpt .spark { width: 40px; margin-left: 8px; }
+.seg--sm { padding: 1px; } .seg--sm button { height: 22px; padding: 0 8px; }
+.card > .cb--flush > .ov-figs { border-top: 0; border-bottom: 1px solid var(--ss-border); }
+.ov-figs--tight .spark { display: none; }
+.ov-figs--tight .kpi { padding-left: 10px; padding-right: 10px; }
+.ov-grpt .kpi .k { white-space: normal; overflow: visible; }
+.ov-figs--tight .kpi .k { letter-spacing: .04em; }
+
+/* ---------- stacks: each column ends with its own content; no card is stretched (rule 28) ---------- */
+.ov-stack { display: flex; flex-direction: column; gap: var(--c-gap); min-width: 0; }
+.ov-stack > .card { flex: none; }
+.page > .card { flex: none; }
+
+/* ---------- Needs you: title, the cause's first sentence whole, the buttons (rules 10 to 12) ---------- */
+.todo li .t small { overflow-wrap: anywhere; }
+.todo li > .btns { flex-wrap: nowrap; gap: 4px; }
+.todo--full li { padding-top: 6px; padding-bottom: 6px; }
+.todo--line li .t small { display: inline; margin-left: 8px; }                       /* V2: one line per item */
+.todo--stack li { grid-template-columns: 16px minmax(0, 1fr); align-items: start; padding-top: 6px; padding-bottom: 6px; } /* V3: 4 columns */
+.todo--stack li > .icon { margin-top: 3px; }
+.todo--stack li > .btns { grid-column: 2; justify-self: start; }
+.ov-clamp { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.todo li.ov-prog { background: var(--ss-sunken); }
+.ov-none { padding: 6px var(--c-pad) 8px; border-top: 1px solid var(--ss-border); }
+
+/* ---------- Models: two groups, the stopped rows in a closed, counted section (rules 15 to 18) ---------- */
+.ov-lb .spark { width: 40px; }
+/* a long served name wraps only when the table has no room for it (the product's own rule) */
+.ov-lb .ov-nmw { display: grid; grid-template-columns: minmax(0, max-content); }
+.ov-lb .name { white-space: normal; overflow-wrap: break-word; }
+.ov-lb td.ov-st { white-space: normal; }
+.ov-lb td.ov-st .ov-pol { font-family: var(--ss-font-sans); margin-left: 8px; }
+.ov-flag { margin-left: 6px; white-space: normal; height: auto; min-height: 20px; }
+.ov-u { display: none; }
+.tbl tr.ov-moretr td { padding: 0; height: auto; background: var(--ss-sunken); }
+.tbl tbody tr.ov-moretr:hover td { background: var(--ss-sunken); }
+.ov-morebtn { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 36px; padding: 4px var(--c-pad); border: 0; background: none; color: var(--ss-text); font: 500 var(--ss-fs-200)/1.3 var(--ss-font-sans); cursor: pointer; text-align: left; }
+.ov-morebtn:hover { background: var(--ss-hover); }
+.ov-morebtn > .icon { color: var(--ss-text-muted); transition: transform var(--ss-dur) var(--ss-ease); }
+.ov-morebtn[aria-expanded=true] > .icon { transform: rotate(90deg); }
+.ov-morebtn [data-word] { margin-left: auto; color: var(--ss-accent-text); font-size: var(--ss-fs-100); }
+.card > .ov-morebtn { border-radius: var(--ss-radius-lg); min-height: 40px; }           /* V2: the whole card is the closed section */
+.card > .ov-morebtn h2 { font: 600 var(--ss-fs-100)/1.2 var(--ss-font-sans); letter-spacing: .08em; text-transform: uppercase; }
+.card > .ov-morebtn .note { font-size: var(--ss-fs-100); color: var(--ss-text-muted); }
+.ov-cmp { border-top: 1px solid var(--ss-border); display: flex; flex-direction: column; }
+.ov-cmp > .ch { display: flex; align-items: center; gap: var(--ss-sp-2); min-height: 36px; padding: 4px var(--c-pad); border-bottom: 1px solid var(--ss-border); }
+.ov-cmp > .ch .btns { margin-left: auto; flex-wrap: nowrap; gap: 4px; }
+.ov-cmp > .ch .note { font-size: var(--ss-fs-100); color: var(--ss-text-muted); }
+
+/* ---------- machine cards (V2) and the compact node list (V1) ---------- */
+.ov-mrows li { align-items: center; }
+.ov-mrows li > .dot8 { justify-self: center; }
+.ov-mrows li .t small .st { display: inline; font-size: inherit; }
+.ov-mrows li .t small .st .icon { vertical-align: -2px; margin-right: 4px; }
+.card > .ch h2 a { color: inherit; text-decoration: none; } .card > .ch h2 a:hover { text-decoration: underline; }
+.ov-mrows li.ov-moreli { display: block; padding: 0; background: var(--ss-sunken); }
+.ov-cap { display: flex; flex-direction: column; gap: 4px; padding: 8px var(--c-pad); border-bottom: 1px solid var(--ss-border); }
+.ov-mem { display: grid; grid-template-columns: max-content minmax(36px, 1fr) max-content; gap: 3px 8px; align-items: center; }
+.ov-nodel { list-style: none; margin: 0; padding: 0; }
+.ov-nodel > li { display: flex; flex-direction: column; gap: 4px; padding: 7px var(--c-pad); border-bottom: 1px solid var(--ss-border); }
+.ov-nodel > li:last-child { border-bottom: 0; }
+.ov-nodel .name, .ov-short .name { font-weight: 600; color: var(--ss-text); text-decoration: none; }
+.ov-nodel .name:hover, .ov-short .name:hover { text-decoration: underline; }
+.ov-wide { display: none; }
+@media (min-width: 1700px) { .ov-wide { display: inline; } }
+.ov-short { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ov-short .push { margin-left: auto; }
+.card--short > .ch { border-bottom: 0; }
+.ov-nodes .c-node { width: 34%; } .ov-nodes .c-mem { width: 30%; }
+.ov-nodes td { vertical-align: top; padding-top: 6px; padding-bottom: 6px; }
+.ov-hist { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px 16px; }
+.ov-ch .plot { min-height: 44px; height: 44px; flex: none; }
+.figs > .kpi .d { white-space: normal; }
+
+/* ---------- Load: fixed plot height, full scale, where readings begin, GPU strips on the same time axis (rule 25) ---------- */
+.ov-plot { flex: none; grid-template-rows: var(--h, 200px) auto; gap: 3px 6px; }
+.ov-plot .ax { align-items: flex-end; }
+.ov-plotbox { position: relative; min-width: 0; }
+.ov-begin { position: absolute; top: 2px; transform: translateX(-100%); padding-right: 6px; font: 400 var(--ss-fs-100)/1.2 var(--ss-font-mono); color: var(--ss-text-muted); white-space: nowrap; }
+.chart .ov-mark { stroke: var(--ss-border-control); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.chart .l-c2, .chart .l-c4, .chart .l-c5, .chart .l-c6 { fill: none; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.chart .f-c2 { fill: color-mix(in srgb, var(--ss-cat-2) 38%, transparent); } .chart .l-c2 { stroke: var(--ss-cat-2); }
+.chart .f-c4 { fill: color-mix(in srgb, var(--ss-cat-4) 38%, transparent); } .chart .l-c4 { stroke: var(--ss-cat-4); }
+.chart .f-c5 { fill: color-mix(in srgb, var(--ss-cat-5) 38%, transparent); } .chart .l-c5 { stroke: var(--ss-cat-5); }
+.chart .f-c6 { fill: color-mix(in srgb, var(--ss-cat-6) 38%, transparent); } .chart .l-c6 { stroke: var(--ss-cat-6); }
+.spark.l-c2 path { stroke: var(--ss-cat-2); } .spark.l-c4 path { stroke: var(--ss-cat-4); } .spark.l-c5 path { stroke: var(--ss-cat-5); } .spark.l-c6 path { stroke: var(--ss-cat-6); }
+.ov-hl { font: 400 var(--ss-fs-100)/1.3 var(--ss-font-mono); color: var(--ss-text-muted); text-align: right; white-space: nowrap; align-self: center; }
+.ov-cells { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; height: 8px; align-self: center; }
+.ov-cells i { background: color-mix(in srgb, var(--ss-series-1) calc(var(--p, 0) * 1%), var(--ss-sunken)); }
+.ov-leg { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, max-content); gap: 1px 14px; }
+.ov-legs { display: flex; flex-wrap: wrap; gap: 6px 40px; align-items: flex-start; }
+.ov-legs > .ov-leg { flex: 1 1 280px; max-width: 460px; }
+.ov-facts { gap: 6px 8px; flex-wrap: wrap; }
+.ov-facts b + .muted { margin-left: 10px; }
+
+/* ---------- Service level and Fleet totals ---------- */
+.ov-slo { grid-template-columns: minmax(40px, 1fr) max-content max-content; gap: 2px 10px; }
+.ov-slo .ov-l { grid-column: 1 / -1; margin-top: 4px; }
+.ov-slo .ov-l:first-child { margin-top: 0; }
+.card > .ch.ov-totrow { border-bottom: 0; flex-wrap: wrap; gap: 4px 22px; padding-top: 6px; padding-bottom: 6px; }
+.ov-tot { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.ov-tot .k { font: 500 var(--ss-fs-100)/1.2 var(--ss-font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ss-text-muted); }
+.ov-ro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.page > .aid { align-self: flex-start; flex-wrap: wrap; margin-top: var(--ss-sp-2); }
+.page > .aid a[aria-current] { color: var(--ss-text); font-weight: 600; text-decoration: none; }
+
+/* ---------- responsive: one column under 1100; the order the frozen spec gives for 400 px (rule 32) ---------- */
+@media (max-width: 1100px) {
+  .g > .ov-stack { grid-column: span 12; }
+  .ov-2col > .ov-stack { display: contents; }
+  .ov-2col > .ov-stack > * { grid-column: span 12; }
+  .ov-o1 { order: 1; } .ov-o2 { order: 2; } .ov-o3 { order: 3; } .ov-o4 { order: 4; } .ov-o5 { order: 5; } .ov-o6 { order: 6; }
+  .subnav { height: auto; min-height: var(--c-sub); flex-wrap: wrap; overflow: visible; }
+  .subnav .ov-tabs { height: var(--c-sub); }
+  .subnav .ov-bar { flex-wrap: wrap; flex: 1 1 auto; justify-content: flex-end; padding: 4px 0; }
+}
+@media (max-width: 760px) {
+  .subnav .ov-bar { margin-left: 0; padding-left: 0; justify-content: flex-start; flex-basis: 100%; }
+  /* phones: verdict, then Needs you and In progress, then the figures (round 5). The strip's rows become cards of their own. */
+  .ov-strip, .g.ov-flat { display: contents; }
+  .page > * { order: 9; }
+  .ov-scoperow, .ov-verdict { order: 0; } .ov-o1, .page > .ov-first { order: 1; } .ov-o2 { order: 2; } .ov-figs { order: 3; }
+  .ov-o3 { order: 4; } .ov-o4 { order: 5; } .ov-o5 { order: 6; } .ov-o6 { order: 7; }
+  .page > .aid { order: 10; }
+  .ov-scoperow, .ov-verdict, .ov-strip > .ov-figs { border: 1px solid var(--ss-panel-edge); border-radius: var(--ss-radius-lg); box-shadow: var(--ss-panel-shadow); overflow: hidden; }
+  .ov-verdict { grid-template-columns: 22px minmax(0, 1fr); }
+  .ov-verdict > .btns { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 4px; }
+  .ov-figs { grid-template-columns: minmax(0, 1fr); }
+  .ov-grpt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .todo--line li .t small { display: block; margin-left: 0; }
+  .ov-plot { grid-template-rows: 120px auto; }
+  .card > .ch .btns, .ov-cmp > .ch .btns { flex-wrap: wrap; margin-left: 0; } .ch .pager { margin-left: 0; }
+  .ov-ro, .ov-hist { grid-template-columns: minmax(0, 1fr); }
+  /* Models at phone width: each row is a two-line item, the name with its action, then state, speed and place */
+  .ov-lb, .ov-lb tbody { display: block; }
+  .ov-lb thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ov-lb tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px var(--c-pad); border-bottom: 1px solid var(--ss-border); }
+  .ov-lb tr[hidden], .ov-lb tbody[hidden] { display: none; }
+  .ov-lb tr::before { content: ""; order: 3; flex-basis: 100%; height: 0; }
+  .ov-lb td { display: block; height: auto; padding: 0 !important; border: 0; position: static !important; background: none !important; }
+  .ov-lb td.ov-nm { display: contents; }
+  .ov-lb td.ov-nm > .ov-nmw { order: 1; flex: 1 1 0; min-width: 0; }
+  .ov-lb td.act { order: 2; width: auto; }
+  .ov-lb td.ov-st { order: 4; }
+  .ov-lb td.ov-spd { order: 5; }
+  .ov-lb td.ov-nm > .sub { order: 6; }
+  .ov-lb td.ov-spd .spark { display: none; }
+  .ov-u { display: inline; font: 400 var(--ss-fs-100) var(--ss-font-sans); color: var(--ss-text-muted); }
+  .ov-lb tr.group, .ov-lb tr.ov-moretr { padding: 0; }
+  .ov-lb tr.group td { padding: 6px var(--c-pad) !important; flex: 1; background: var(--ss-sunken) !important; }
+  .ov-lb tr.group::before, .ov-lb tr.ov-moretr::before { content: none; }
+  .ov-lb tr.ov-moretr td { flex: 1; }
+  .ov-lb tr.bad { background: color-mix(in srgb, var(--ss-failed-subtle) 55%, transparent); }
+  .ov-nodes thead { display: none; }
+}

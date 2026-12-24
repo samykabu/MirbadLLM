@@ -1,0 +1,7 @@
+/* Needs you (phase 9, V3): layout only, the look is c.css's .c-todo. The buttons sit under the cause, in the text's
+   column; a cause longer than two lines is clamped to two and followed by "more". */
+.c-nyc li { grid-template-columns: 16px minmax(0, 1fr); align-items: start; padding-top: 6px; padding-bottom: 6px; }
+.c-nyc li > .c-btns { grid-column: 2; justify-self: start; }
+.c-nyc .c-t small { overflow-wrap: anywhere; }
+.c-nyc .c-nyc-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.c-nyc .c-nyc-here { margin-left: 6px; }

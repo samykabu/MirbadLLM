@@ -1,0 +1,18 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* One pair of a KeyValues list. Numeric: the value is a figure (tabular mono); give its unit in the value. *@
+<dt>@Label</dt>
+<dd class="@(Numeric ? "c-num" : null)" data-testid="@TestId">@ChildContent</dd>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public bool Numeric { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+}

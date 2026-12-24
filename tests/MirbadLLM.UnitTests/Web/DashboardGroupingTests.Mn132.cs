@@ -33,12 +33,14 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Models>();
         cut.ClickAt("[data-testid=start-coder]");
+        cut.ClickAt("[data-testid=ask-start-dialog-confirm]");
 
         Assert.Equal(
-            "coder needs 6.0 GiB on GPU 1 (RTX 4060 Ti) on pc, but only 3.5 GiB is free after the 2.0 GiB reserve " +
+            "Does not fit. coder needs 6.0 GiB on GPU 1 (RTX 4060 Ti) on pc; 3.5 GiB is free after the 2.0 GiB reserve " +
             "(5.5 GiB free in total, 1.5 GiB held by other starts).",
-            Squash(cut.Find("[data-testid=force-start-numbers]").TextContent));
-        cut.ClickAt("[data-testid=force-start-dialog-confirm]");
+            Squash(cut.Find("[data-testid=ask-start-numbers]").TextContent));
+        Assert.Equal("Start anyway", cut.Find("[data-testid=ask-start-dialog-confirm]").TextContent.Trim());
+        cut.ClickAt("[data-testid=ask-start-dialog-confirm]");
         Assert.Contains(("coder", true), runtime.StartCalls);
     }
 
@@ -54,19 +56,20 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Models>();
         cut.ClickAt("[data-testid=start-big]");
+        cut.ClickAt("[data-testid=ask-start-dialog-confirm]");
 
-        // The agent's numbers (not the page's re-read of 80.5 GiB), in the words the page always used: no node is named.
+        // The agent's numbers (not the page's re-read of 80.5 GiB); on a single node no node is named.
         Assert.Equal(
-            "big needs 36.0 GiB, but only 10.0 GiB is free after the 8.0 GiB reserve (18.0 GiB free in total).",
-            Squash(cut.Find("[data-testid=force-start-numbers]").TextContent));
+            "Does not fit. big needs 36.0 GiB; 10.0 GiB is free after the 8.0 GiB reserve (18.0 GiB free in total).",
+            Squash(cut.Find("[data-testid=ask-start-numbers]").TextContent));
     }
 
     [Theory]
-    [InlineData("start", OwnershipKind.Job, "Couldn't start qwen: a benchmark on node dgx is running on it. Wait for it to finish, or stop it from the banner at the top of the page.")]
-    [InlineData("stop", OwnershipKind.Job, "Couldn't stop qwen: a benchmark on node dgx is running on it. Wait for it to finish, or stop it from the banner at the top of the page.")]
-    [InlineData("stop", OwnershipKind.Move, "Couldn't stop qwen: a move to node pc (stage downloading) is running on it. Wait for the move to finish, or cancel it in the model's editor.")]
-    [InlineData("start", OwnershipKind.Restore, "Couldn't start qwen: a restore (configuration import) is running on it. Wait for the restore to finish; the Backup page shows its progress.")]
-    public void StartOrStop_OfAHeldModel_NamesTheHolder_AndNothingIsSent(string action, OwnershipKind kind, string expected)
+    [InlineData("start", OwnershipKind.Job, "A job holds it")]
+    [InlineData("stop", OwnershipKind.Job, "A job holds it")]
+    [InlineData("stop", OwnershipKind.Move, "A move holds it")]
+    [InlineData("start", OwnershipKind.Restore, "A restore holds it")]
+    public void StartOrStop_OfAHeldModel_IsOff_WithTheHolderBesideIt(string action, OwnershipKind kind, string reason)
     {
         var runtime = new FakeModelRuntime();
         if (action == "stop")
@@ -78,9 +81,35 @@ public sealed partial class DashboardGroupingTests
         ctx.Services.AddSingleton<IOwnershipStore>(new OneRecordStore(Holder(kind, "qwen")));
 
         var cut = ctx.Render<Models>();
-        cut.ClickAt($"[data-testid={action}-qwen]");
 
-        Assert.Equal(expected, cut.Find("[data-testid=models-error]").TextContent.Trim());
+        var button = cut.Find($"[data-testid={action}-qwen]");
+        Assert.True(button.HasAttribute("disabled"));
+        Assert.Equal(reason, cut.Find($"#{button.GetAttribute("aria-describedby")}").TextContent.Trim());
+    }
+
+    [Theory]
+    [InlineData("start", OwnershipKind.Job, "Couldn't start qwen: a benchmark on node dgx is running on it. Wait for it to finish, or stop it from the banner at the top of the page.")]
+    [InlineData("stop", OwnershipKind.Job, "Couldn't stop qwen: a benchmark on node dgx is running on it. Wait for it to finish, or stop it from the banner at the top of the page.")]
+    [InlineData("stop", OwnershipKind.Move, "Couldn't stop qwen: a move to node pc (stage downloading) is running on it. Wait for the move to finish, or cancel it in the model's editor.")]
+    [InlineData("start", OwnershipKind.Restore, "Couldn't start qwen: a restore (configuration import) is running on it. Wait for the restore to finish; the Backup page shows its progress.")]
+    public void StartOrStop_OfAModelHeldSinceThePageRead_NamesTheHolderInTheDialog_AndNothingIsSent(string action, OwnershipKind kind, string expected)
+    {
+        var runtime = new FakeModelRuntime();
+        if (action == "stop")
+        {
+            runtime.SetStatus(new ModelStatus("qwen", ModelState.Ready, HostPort: 8101));
+        }
+
+        using var ctx = Context([Model("qwen", "dgx")], runtime);
+        var store = new OneRecordStore(Holder(kind, "qwen")) { Hidden = true };
+        ctx.Services.AddSingleton<IOwnershipStore>(store);
+
+        var cut = ctx.Render<Models>();
+        store.Hidden = false; // the hold begins after the page read the fleet: the control is still on
+        cut.ClickAt($"[data-testid={action}-qwen]");
+        cut.ClickAt($"[data-testid=ask-{action}-dialog-confirm]");
+
+        Assert.Equal(expected, cut.Find("[data-testid=ask-refusal]").TextContent.Trim());
         Assert.Empty(runtime.StartCalls);
         Assert.Empty(runtime.StopCalls);
     }
@@ -116,10 +145,13 @@ public sealed partial class DashboardGroupingTests
     /// <summary>An ownership store holding one record (the guard only reads it).</summary>
     internal sealed class OneRecordStore(OwnershipRecord record) : IOwnershipStore
     {
-        public Task<IReadOnlyList<OwnershipRecord>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<OwnershipRecord>>([record]);
+        /// <summary>The record is not there yet (a hold that begins later).</summary>
+        public bool Hidden { get; set; }
+
+        public Task<IReadOnlyList<OwnershipRecord>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<OwnershipRecord>>(Hidden ? [] : [record]);
 
         public Task<OwnershipRecord?> GetForModelAsync(string modelId, CancellationToken ct = default) =>
-            Task.FromResult(record.ModelId == modelId ? record : null);
+            Task.FromResult(!Hidden && record.ModelId == modelId ? record : null);
 
         public Task<OwnershipAcquireResult> TryAcquireAsync(OwnershipRecord record, CancellationToken ct = default) => throw new NotSupportedException();
 

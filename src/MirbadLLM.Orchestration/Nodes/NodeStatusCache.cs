@@ -701,7 +701,15 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         {
             if (_entries.TryGetValue(nodeId, out NodeEntry? entry))
             {
-                entry.LastError = Describe(failure);
+                // Logged once per distinct raw cause (two causes can read the same in plain words); the record keeps the plain words (XC-05).
+                string raw = failure.GetType().FullName + ": " + failure.Message;
+                if (!string.Equals(entry.LastRawError, raw, StringComparison.Ordinal))
+                {
+                    NodeStatusCacheLog.CallFailed(_logger, nodeId, failure);
+                }
+
+                entry.LastRawError = raw;
+                entry.LastError = Describe(nodeId, failure);
                 PublishLocked(entry, _time.GetUtcNow());
             }
         }
@@ -902,13 +910,10 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         return null;
     }
 
-    private static string Describe(Exception failure) => failure switch
-    {
-        AgentException agent => $"{agent.Code}: {agent.Message}",
-        AgentUnreachableException { Http2NotNegotiated: true } unreachable => $"{HealthReasonCodes.Http2NotNegotiated}: {unreachable.Message}",
-        KeyNotFoundException missing => $"No agent client: {missing.Message}",
-        _ => failure.Message,
-    };
+    /// <summary>The node's last error in plain words (XC-05): the node, the cause, the next step. The exception goes to the log.</summary>
+    internal static string Describe(string nodeId, Exception failure) => failure is AgentException
+        ? $"The agent of {nodeId} refused the last request. {FailureText.Of(failure)}"
+        : $"{nodeId} did not answer. {FailureText.Of(failure)}";
 
     private static bool RecordChanged(NodeRecord a, NodeRecord b) =>
         a.Approved != b.Approved ||
@@ -974,6 +979,7 @@ public sealed partial class NodeStatusCache : INodeStatusCache
     {
         entry.LastContact = now;
         entry.LastError = null;
+        entry.LastRawError = null;
     }
 
     /// <summary>Must hold <see cref="_gate"/>.</summary>
@@ -1334,6 +1340,9 @@ public sealed partial class NodeStatusCache : INodeStatusCache
 
         public string? LastError { get; set; }
 
+        /// <summary>The raw cause behind <see cref="LastError"/> (type and message), for the log only.</summary>
+        public string? LastRawError { get; set; }
+
         public DateTimeOffset? LastContact { get; set; }
 
         public string? BootId { get; set; }
@@ -1388,6 +1397,9 @@ public sealed partial class NodeStatusCache : INodeStatusCache
 
     private static partial class NodeStatusCacheLog
     {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Node {NodeId}: a call to its agent failed.")]
+        public static partial void CallFailed(ILogger logger, string nodeId, Exception exception);
+
         [LoggerMessage(Level = LogLevel.Information, Message = "Node {NodeId}: {Previous} -> {Current}. {Reasons}")]
         public static partial void StateChanged(ILogger logger, string nodeId, NodeState previous, NodeState current, IReadOnlyList<string> reasons);
 

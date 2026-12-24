@@ -30,6 +30,12 @@ public sealed partial class BenchmarkStore
 
 public sealed partial class ModelJobService
 {
+    /// <summary>
+    /// Job id prefix of the maintenance window held while a scenario job's serving restoration is unresolved; the job's
+    /// id in "N" format follows it.
+    /// </summary>
+    public const string ScenarioRecoveryWindowPrefix = "recover-";
+
     private readonly Dictionary<Guid, CancellationTokenSource> _scenarioJobs = [];
     private readonly HashSet<Guid> _scenarioRecovering = [];
 
@@ -53,7 +59,7 @@ public sealed partial class ModelJobService
             }
             if (scenarioAdmissions?.StartInProgress(group.Key) == true)
                 preview = preview with { Blocker = $"A model start is in progress on {group.Key}. Check serving impact again after it settles." };
-            if ((await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).Any(b => b.NodeId == group.Key && b.Roster is not null))
+            if (await RecoveryHoldingAsync(group.Key, ct).ConfigureAwait(false) is not null)
                 preview = preview with { Blocker = $"A job on {group.Key} is awaiting serving restoration." };
             result.Add(preview);
         }
@@ -322,11 +328,12 @@ public sealed partial class ModelJobService
                 catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested)
                 {
                     // Nothing was touched on this node: record its deployments and go on to the next node.
+                    JobLog.StepFailed(logger, ex, node, "start");
                     partial = true;
                     batch = WithScenarioResult(batch with
                     {
                         Outcomes = [.. batch.Outcomes ?? [], .. group.Select(m => new ScenarioModelOutcome(m.Id, m.ServedName, "Failed",
-                            $"The job could not start on {node}. {ex.Message}", $"Nothing was loaded on {node}. Clear the cause, then run the suite again for this node."))]
+                            $"The job could not start on {node}. {BenchmarkJobResults.PlainCause(ex)}", $"Nothing was loaded on {node}. Clear the cause, then run the suite again for this node."))]
                     }, last, partial);
                     await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
                     continue;
@@ -479,7 +486,8 @@ public sealed partial class ModelJobService
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException and not ScenarioUnloadException && !trialToken.IsCancellationRequested)
                         {
-                            failure = ex.Message;
+                            JobLog.StepFailed(logger, ex, model.Id, "run");
+                            failure = BenchmarkJobResults.PlainCause(ex);
                         }
 
                         partial |= modelPartial || failure is not null;
@@ -500,7 +508,7 @@ public sealed partial class ModelJobService
                     batch = WithScenarioResult(batch, last, partial);
                 }
                 catch (OperationCanceledException) { batch = batch with { Evaluation = "Cancelled", ActiveModel = null }; }
-                catch (Exception ex) { batch = batch with { Evaluation = "Failed", Note = ex.Message, ActiveModel = null }; }
+                catch (Exception ex) { JobLog.StepFailed(logger, ex, node, "run"); batch = batch with { Evaluation = "Failed", Note = BenchmarkJobResults.PlainCause(ex), ActiveModel = null }; }
                 finally
                 {
                     try
@@ -528,7 +536,7 @@ public sealed partial class ModelJobService
             }
         }
         catch (OperationCanceledException) { batch = batch with { Evaluation = "Cancelled" }; }
-        catch (Exception ex) { batch = batch with { Evaluation = "Failed", Note = ex.Message }; }
+        catch (Exception ex) { JobLog.StepFailed(logger, ex, batch.Id.ToString("N"), "run"); batch = batch with { Evaluation = "Failed", Note = BenchmarkJobResults.PlainCause(ex) }; }
         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
     }
 
@@ -559,7 +567,8 @@ public sealed partial class ModelJobService
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            return new(model.Id, window, null, ex.Message, target.MeasuredProvenance);
+            JobLog.StepFailed(logger, ex, model.Id, "baseline");
+            return new(model.Id, window, null, BenchmarkJobResults.PlainCause(ex), target.MeasuredProvenance);
         }
     }
 
@@ -634,7 +643,8 @@ public sealed partial class ModelJobService
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not ScenarioUnloadException)
         {
-            throw new ScenarioUnloadException($"{model.ServedName} could not be stopped, so the remaining deployments were not started. {ex.Message}");
+            JobLog.StepFailed(logger, ex, model.Id, "stop");
+            throw new ScenarioUnloadException($"{model.ServedName} could not be stopped, so the remaining deployments were not started. {BenchmarkJobResults.PlainCause(ex)}");
         }
     }
 
@@ -754,7 +764,8 @@ public sealed partial class ModelJobService
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
-                    failures[model.Id] = $"{model.ServedName}: {ex.Message}";
+                    JobLog.StepFailed(logger, ex, model.Id, "serving restoration");
+                    failures[model.Id] = $"{model.ServedName}: {BenchmarkJobResults.PlainCause(ex)}";
                 }
             }
 
@@ -786,10 +797,11 @@ public sealed partial class ModelJobService
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
+                    JobLog.StepFailed(logger, ex, original.Id, "serving restoration");
                     if (controlled.Contains(original.Id))
-                        failures[original.Id] = $"{original.ServedName}: {ex.Message}";
+                        failures[original.Id] = $"{original.ServedName}: {BenchmarkJobResults.PlainCause(ex)}";
                     else
-                        observations.Add($"{original.ServedName}: {ex.Message}");
+                        observations.Add($"{original.ServedName}: {BenchmarkJobResults.PlainCause(ex)}");
                 }
             }
 
@@ -812,7 +824,8 @@ public sealed partial class ModelJobService
         }
         catch (Exception ex)
         {
-            batch = batch with { Restoration = "Recovery required", RecoveryNote = ex.Message };
+            JobLog.StepFailed(logger, ex, batch.NodeId ?? batch.Id.ToString("N"), "serving restoration");
+            batch = batch with { Restoration = "Recovery required", RecoveryNote = BenchmarkJobResults.PlainCause(ex) };
         }
 
         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
@@ -822,7 +835,7 @@ public sealed partial class ModelJobService
 
     private void HoldScenarioRecoveryWindow(ScenarioJob batch)
     {
-        string window = "recover-" + batch.Id.ToString("N");
+        string window = ScenarioRecoveryWindowPrefix + batch.Id.ToString("N");
         var unresolved = batch.Roster?.Unverified ?? batch.Roster?.Touched;
         if (unresolved is not { Count: > 0 })
         {
@@ -889,6 +902,15 @@ public sealed partial class ModelJobService
     public bool IsScenarioPlanRunning(Guid id)
     {
         lock (_gate) return _scenarioJobs.ContainsKey(id);
+    }
+
+    /// <summary>How many scenario jobs have a live runner now, queued ones included: the jobs the Evidence Board shows as running.</summary>
+    public int ScenarioPlansRunning
+    {
+        get
+        {
+            lock (_gate) return _scenarioJobs.Count;
+        }
     }
 
     internal async Task RecoverScenarioBatchesAsync(string? node, CancellationToken ct)

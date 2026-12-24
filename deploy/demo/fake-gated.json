@@ -1,0 +1,10 @@
+{
+  "id": "fake-gated", "servedName": "demo/gated-sglang", "modelPath": "fake-model", "maxModelLen": 8192, "maxNumSeqs": 4, "memoryBudgetGiB": 8,
+  "runtime": "sglang",
+  "container": {
+    "image": "lmsysorg/sglang:v0.5.4", "imageDigest": "sha256:36632e3a37ce2151c67708341d500a998c1ff1137bf2ab9f4c4fb585dacdac3f",
+    "secretEnv": { "HF_TOKEN": "huggingface" }
+  },
+  "autoStart": false, "tags": [ "demo-access" ],
+  "placement": { "nodeId": "demo-dgx" }
+}

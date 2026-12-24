@@ -1,0 +1,84 @@
+{
+  "Id": "new-sglang",
+  "ServedName": "New sglang",
+  "AlmanacFamily": "Family B",
+  "DefaultReasoningEffort": "high",
+  "ThinkingOff": "lowestEffort",
+  "AdvertisedContext": 131072,
+  "ModelPath": "par-sglang-v2",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 32768,
+  "MaxNumSeqs": 16,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 48.5,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": {"method":"EAGLE3","model":"/models/draft-sg","num_speculative_tokens":4},
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-v2",
+      "Folder": "par-sglang-v2",
+      "Revision": "rev-b",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json"
+      ]
+    },
+    {
+      "RepoId": "org/extra-3",
+      "Folder": "extra-3",
+      "Revision": "r3",
+      "AllowPatterns": [
+        "*.txt"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  },
+  "Runtime": "sglang",
+  "Container": {
+    "Image": "lmsysorg/sglang:v2",
+    "ImageDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ExtraArgs": [
+      "--log-level",
+      "debug",
+      "--trust-remote-code"
+    ],
+    "Env": {
+      "HF_HOME": "/cache",
+      "LOG_LEVEL": "debug"
+    },
+    "SecretEnv": {
+      "HF_TOKEN": "hf token"
+    },
+    "RegistryLogin": {
+      "Host": "docker.io",
+      "Username": "parity-bot",
+      "TokenName": "registry token"
+    }
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}
