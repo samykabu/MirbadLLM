@@ -1,34 +1,55 @@
 @namespace MirbadLLM.Web.Components.Widgets
 @using System.Globalization
 @using MirbadLLM.Web.Components.Ui
-@* The Overview's Signal chart: generation tok/s per model stacked over the window (the top edge is the total), the
-   figures of each model under it (now, average, peak), and a GPU-use strip, one row per node (per GPU on a discrete
-   node), where a cell above 80 % is marked and an empty cell is a moment without a reading. Drawn as SVG and CSS on
-   the server, so it needs no script and follows both themes; the page hands over the window's series on every
-   refresh. A long window is drawn in at most MaxPoints steps; the figures under the chart use every sample. *@
+@* The Overview's Load chart (phase 9 common change 25): generation tok/s per model stacked over the window (the top
+   edge is the total) on the full scale of the window, a dashed mark where readings begin when the window reaches back
+   before the first sample, and the GPU-use strips on the same time axis (one row per node, per GPU on a discrete node;
+   a cell above 80 % is marked and an empty cell is a moment without a reading). Under it the legend with now, average
+   and peak per model and per GPU row, and the same figures as a table for a screen reader. Drawn as SVG and CSS on the
+   server, so it needs no script and follows both themes; the page hands over the window's series on every refresh. A
+   long window is drawn in at most MaxPoints steps; the figures use every sample. The plot's height is the page's
+   (Dashboard.razor.css). *@
 <div class="c-ov-signal" data-testid="signal">
     @if (Data.Models.Count > 0)
     {
+        var begin = BeginFraction;
         <div class="c-plot c-ov-plot">
             <div class="c-ax"><span data-testid="signal-max">@UiFormat.Number(Data.Max)</span><span>@UiFormat.Number(Data.Max / 2)</span><span>0</span></div>
-            <svg class="c-chart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" data-testid="signal-chart"
-                 aria-label="@($"Generated tokens per second, stacked per model, last {WindowLabel}. The figures are in the list under the chart.")">
-                <line class="c-gl" x1="0" y1="0.5" x2="300" y2="0.5" /><line class="c-gl" x1="0" y1="50" x2="300" y2="50" /><line class="c-gl" x1="0" y1="99.5" x2="300" y2="99.5" />
-                @foreach (var shape in Shapes())
+            <div class="c-ov-plotbox">
+                <svg class="c-chart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" data-testid="signal-chart"
+                     aria-label="@($"Generated tokens per second, stacked per model, last {WindowLabel}, on the full scale of the window.{(begin is null ? "" : " Readings begin part way through the window.")} The figures are in the list under the chart.")">
+                    <line class="c-gl" x1="0" y1="0.5" x2="300" y2="0.5" /><line class="c-gl" x1="0" y1="50" x2="300" y2="50" /><line class="c-gl" x1="0" y1="99.5" x2="300" y2="99.5" />
+                    @foreach (var shape in Shapes())
+                    {
+                        <path d="@shape.Area" style="@($"fill:color-mix(in srgb, {shape.Color} 30%, transparent)")" />
+                        <path d="@shape.Edge" style="@($"fill:none;stroke:{shape.Color};stroke-width:1.75;vector-effect:non-scaling-stroke")" />
+                    }
+                    @if (begin is double at)
+                    {
+                        string x = (at * 300).ToString("0.#", CultureInfo.InvariantCulture);
+                        <line x1="@x" y1="0" x2="@x" y2="100" data-testid="signal-begin-mark"
+                              style="stroke:var(--ss-border-control);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke" />
+                    }
+                </svg>
+                @if (begin is double left)
                 {
-                    <path d="@shape.Area" style="@($"fill:color-mix(in srgb, {shape.Color} 30%, transparent)")" />
-                    <path d="@shape.Edge" style="@($"fill:none;stroke:{shape.Color};stroke-width:1.75;vector-effect:non-scaling-stroke")" />
+                    <span class="c-ov-begin c-small c-muted" aria-hidden="true" data-testid="signal-begin"
+                          style="@($"left:{(left * 100).ToString("0.##", CultureInfo.InvariantCulture)}%")">readings begin</span>
                 }
-            </svg>
-            <div class="c-xa"><span>−@WindowLabel</span><span>stacked</span><span>@EndLabel</span></div>
+            </div>
+            <div class="c-xa"><span>−@WindowLabel</span><span>tok/s, stacked</span><span>@EndLabel</span></div>
+            @Heat("c-ov-heat")
         </div>
-        <div class="c-ov-leg c-small" data-testid="signal-legend">
-            <span class="c-muted">tok/s</span><span class="c-muted c-r">now</span><span class="c-muted c-r">avg</span><span class="c-muted c-r">peak</span>
-            @foreach (var series in Data.Models)
-            {
-                <span class="c-clip" title="@series.Name"><span class="c-sw c-ov-sw" style="@($"color:{series.Color}")"></span>@series.Name</span>
-                <b class="c-num c-r">@Last(series.Values)</b><span class="c-num c-r">@Average(series.Values)</span><span class="c-num c-r">@Peak(series.Values)</span>
-            }
+        <div class="c-ov-legs">
+            <div class="c-ov-leg c-small" data-testid="signal-legend">
+                <span class="c-muted">tok/s</span><span class="c-muted c-r">now</span><span class="c-muted c-r">avg</span><span class="c-muted c-r">peak</span>
+                @foreach (var series in Data.Models)
+                {
+                    <span class="c-clip" title="@series.Name"><span class="c-sw c-ov-sw" style="@($"color:{series.Color}")"></span>@series.Name</span>
+                    <b class="c-num c-r">@Last(series.Values)</b><span class="c-num c-r">@Average(series.Values)</span><span class="c-num c-r">@Peak(series.Values)</span>
+                }
+            </div>
+            @GpuLegend()
         </div>
     }
     else
@@ -37,28 +58,8 @@
             <ChildContent>@EmptyText</ChildContent>
             <Actions><ActionButton Href="@EmptyHref">@EmptyAction</ActionButton></Actions>
         </EmptyState>
-    }
-    @if (Data.Heat.Count > 0)
-    {
-        <div class="c-heat" role="img" aria-label="@HeatLabel" data-testid="signal-heat">
-            @foreach (var row in Data.Heat)
-            {
-                <span>@row.Label</span>
-                <span class="c-cells">
-                    @foreach (double? cell in Cells(row.Values))
-                    {
-                        if (cell is > HotPercent)
-                        {
-                            <i class="c-hot"></i>
-                        }
-                        else
-                        {
-                            <i style="@($"--p:{Math.Clamp(cell ?? 0, 0, 100).ToString("0", CultureInfo.InvariantCulture)}")"></i>
-                        }
-                    }
-                </span>
-            }
-        </div>
+        @Heat(null)
+        @GpuLegend()
     }
     @if (Data.Models.Count > 0 || Data.Heat.Count > 0)
     {
@@ -83,6 +84,76 @@
 </div>
 
 @code {
+    /// <summary>The GPU-use strips: inside the plot (Class "c-ov-heat", on the chart's time axis) or on their own.</summary>
+    private RenderFragment Heat(string? cls) => __builder =>
+    {
+        if (Data.Heat.Count > 0)
+        {
+            <div class="@CClass.Join("c-heat", cls)" role="img" aria-label="@HeatLabel" data-testid="signal-heat">
+                @foreach (var row in Data.Heat)
+                {
+                    <span>@row.Label</span>
+                    <span class="c-cells">
+                        @foreach (double? cell in Cells(row.Values))
+                        {
+                            if (cell is > HotPercent)
+                            {
+                                <i class="c-hot"></i>
+                            }
+                            else
+                            {
+                                <i style="@($"--p:{Math.Clamp(cell ?? 0, 0, 100).ToString("0", CultureInfo.InvariantCulture)}")"></i>
+                            }
+                        }
+                    </span>
+                }
+            </div>
+        }
+    };
+
+    /// <summary>GPU use with now, average and peak per strip, beside the models' legend.</summary>
+    private RenderFragment GpuLegend() => __builder =>
+    {
+        if (Data.Heat.Count > 0)
+        {
+            <div class="c-ov-leg c-small" data-testid="signal-gpu-legend">
+                <span class="c-muted">GPU use</span><span class="c-muted c-r">now</span><span class="c-muted c-r">avg</span><span class="c-muted c-r">peak</span>
+                @foreach (var row in Data.Heat)
+                {
+                    <span class="c-clip" title="@row.Label"><span class="c-sw c-ov-sw" style="color:var(--ss-series-1)"></span>@row.Label</span>
+                    <b class="c-num c-r">@Percent(Last(row.Values))</b><span class="c-num c-r">@Percent(Average(row.Values))</span><span class="c-num c-r">@Percent(Peak(row.Values))</span>
+                }
+            </div>
+        }
+    };
+
+    private static string Percent(string figure) => figure == UiFormat.Missing ? figure : $"{figure} %";
+
+    /// <summary>
+    /// Where readings begin, as a share of the axis (0 to 1), when the window reaches back before the first reading of
+    /// any model or GPU; null when readings fill the window from its left edge.
+    /// </summary>
+    public double? BeginFraction
+    {
+        get
+        {
+            int first = Data.Columns;
+            foreach (var values in Data.Models.Select(m => m.Values).Concat(Data.Heat.Select(h => h.Values)))
+            {
+                for (int c = 0; c < Math.Min(first, values.Count); c++)
+                {
+                    if (UiFormat.HasValue(values[c]))
+                    {
+                        first = c;
+                        break;
+                    }
+                }
+            }
+
+            return first <= 0 || first >= Data.Columns ? null : first / (double)(Data.Columns - 1);
+        }
+    }
+
     /// <summary>The chart's data.</summary>
     /// <param name="Columns">Time buckets across the window, oldest first.</param>
     /// <param name="Max">The stacked area's top, tok/s (a round number above the highest total).</param>

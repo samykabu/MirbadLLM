@@ -59,11 +59,10 @@ public sealed class DashboardTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Empty(cut.FindAll("article.model-card"));
-        Assert.Equal("models", cut.Find("[data-testid=all-models]").GetAttribute("href"));
-        Assert.Equal("models/new", cut.Find("[data-testid=add-model]").GetAttribute("href"));
-        // Add model is the one primary button of the page, and the tour's anchors are kept.
-        Assert.Single(cut.FindAll("a.c-btn--primary"));
-        Assert.Equal("add-model", cut.Find("[data-testid=add-model]").GetAttribute("data-tour"));
+        // "All models" once, in the Models card's head (phase 9, V3). Add model, the one primary button, and its tour
+        // anchor are in the second bar (DashboardGroupingTests.SubNavScope): the page itself has no primary button.
+        Assert.Equal(["models"], cut.FindAll("a").Where(a => a.TextContent.Trim() == "All models").Select(a => a.GetAttribute("href")));
+        Assert.Empty(cut.FindAll("a.c-btn--primary"));
         Assert.NotNull(cut.Find("[data-tour=overview-headroom] [data-testid=memory-bar]"));
     }
 
@@ -125,13 +124,13 @@ public sealed class DashboardTests
         Assert.Equal("12", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
         // No finished requests yet: an honest dash, not 0 %, and the tile says what it would count.
         Assert.Equal("—", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Equal("none finished in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Equal("none finished in 15 min · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=kpi-traffic]"));
         // Each request figure says what it counts, and the slowest model is named.
         Assert.Equal("finished · engine counters", cut.Find("[data-testid=kpi-req-detail]").TextContent);
         var slowest = cut.Find("[data-testid=kpi-ttft-detail]");
-        Assert.Equal("slowest Ready: ready-model", slowest.TextContent);
-        Assert.Equal(slowest.TextContent, slowest.GetAttribute("title")); // a name may be cut; its full text is the title
+        Assert.Equal("slowest: ready-model · target under 1 s", slowest.TextContent);
+        Assert.DoesNotContain("c-clip", slowest.ClassList); // the detail wraps in the tile (phase 9, V3): nothing is cut
     }
 
     [Fact]
@@ -245,7 +244,7 @@ public sealed class DashboardTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Equal("40", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Equal("engine finish reasons", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Equal("engine finish reasons · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
 
         var trend = cut.Find("[data-testid=kpi-errors-trend]");
         Assert.Contains("low 20", trend.GetAttribute("aria-label"), StringComparison.Ordinal);
@@ -272,9 +271,12 @@ public sealed class DashboardTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // Ready but idle: no traffic is said once, not as four tiles of dashes and zeros; memory and GPU stay.
-        Assert.Empty(cut.FindAll("[data-testid=kpi-errors]"));
-        Assert.Empty(cut.FindAll("[data-testid=kpi-gen]"));
+        // Ready but idle: no traffic now is said once, not as two tiles of dashes and zeros; memory and GPU stay. The
+        // window's two figures stay (phase 9, V3): the window may hold traffic the latest reading does not, and with
+        // none they are an honest dash that says what it would count.
+        Assert.Empty(cut.FindAll("[data-testid=kpi-gen], [data-testid=kpi-req]"));
+        Assert.Equal("—", cut.Find("[data-testid=kpi-errors-value]").TextContent);
+        Assert.StartsWith("none finished in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent, StringComparison.Ordinal);
         Assert.Contains("1 Ready model has served nothing", cut.Find("[data-testid=kpi-traffic-detail]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=kpi-memory]"));
         Assert.NotNull(cut.Find("[data-testid=kpi-gpu]"));

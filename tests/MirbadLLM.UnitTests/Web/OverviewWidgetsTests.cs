@@ -145,6 +145,32 @@ public sealed class OverviewWidgetsTests
         Assert.NotNull(cut.Find("[data-testid=signal-heat]"));
     }
 
+    [Fact]
+    public void SignalChart_MarksWhereReadingsBegin_OnTheFullScaleOfTheWindow_AndListsTheGpusUnderThePlot()
+    {
+        using var ctx = Context();
+        // Five columns; the first reading of any series is in the third (the master started part way through the window).
+        var data = SignalChart.Build(5, [new("chat", "var(--ss-cat-1)", [null, null, 30, 40, 50])], [new("demo-pc · GPU 0", [null, null, 20, 30, 40])]);
+
+        var cut = ctx.Render<SignalChart>(p => p.Add(x => x.Data, data).Add(x => x.WindowLabel, "15 min").Add(x => x.ColumnSeconds, 5));
+
+        Assert.Equal(0.5, cut.Instance.BeginFraction);
+        Assert.Equal("150", cut.Find("[data-testid=signal-begin-mark]").GetAttribute("x1"));
+        var label = cut.Find("[data-testid=signal-begin]");
+        Assert.Equal("readings begin", label.TextContent);
+        Assert.Equal("left:50%", label.GetAttribute("style"));
+        Assert.Contains("on the full scale of the window. Readings begin part way through the window.", cut.Find("[data-testid=signal-chart]").GetAttribute("aria-label"), StringComparison.Ordinal);
+        // The GPU strips sit in the plot, on the chart's time axis, and their figures are listed beside the models'.
+        Assert.NotNull(cut.Find(".c-ov-plot [data-testid=signal-heat]"));
+        Assert.Equal(["40 %", "30 %", "40 %"], cut.FindAll("[data-testid=signal-gpu-legend] .c-num").Select(n => n.TextContent));
+
+        // Readings from the window's left edge: no mark.
+        var full = SignalChart.Build(3, [new("chat", "var(--ss-cat-1)", [10, 20, 30])], []);
+        var whole = ctx.Render<SignalChart>(p => p.Add(x => x.Data, full).Add(x => x.WindowLabel, "15 min"));
+        Assert.Null(whole.Instance.BeginFraction);
+        Assert.Empty(whole.FindAll("[data-testid=signal-begin-mark], [data-testid=signal-begin], [data-testid=signal-gpu-legend]"));
+    }
+
     [Theory]
     [InlineData(0, 10)]
     [InlineData(7, 10)]
@@ -359,6 +385,10 @@ public sealed class OverviewWidgetsTests
         Assert.Contains("not reported", cut.Find("[data-testid=stamina-embed-small]").TextContent, StringComparison.Ordinal);
         Assert.Contains("97 % left", cut.Find("[data-testid=stamina-embed-small]").TextContent, StringComparison.Ordinal); // 30 ms against 1 s
         Assert.Equal("12 / 30 ms", cut.Find("[data-testid=kpi-ttft-embed-small]").TextContent);
+        // The page's words (phase 9): First token and Running · queued, never TTFT or "waiting".
+        Assert.Equal("Running · queued", cut.Find("[data-testid=readout-load] .c-k").TextContent);
+        Assert.DoesNotContain("TTFT", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("waiting", string.Concat(cut.Nodes.Select(n => n.TextContent)), StringComparison.Ordinal);
         Assert.Equal("stop 13 · length 1 /min", cut.Find("[data-testid=kpi-finish-embed-small]").TextContent);
         // A latency the engine did not measure is said in words, never as a pair of dashes (missed.md 20).
         Assert.Equal(3, cut.FindAll("dd").Count(d => d.TextContent == "not measured")); // inter-token, end to end, queue

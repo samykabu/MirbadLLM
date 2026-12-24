@@ -85,7 +85,7 @@
         },
         overview: {
             title: 'Overview',
-            text: 'Pick the time window here and a node under Scope; press Readout on a leaderboard row. History is kept for one hour.'
+            text: 'Pick the time window (5, 15 or 60 min) and a node under Scope; press Readout on a model. History is kept for one hour.'
         }
     };
 

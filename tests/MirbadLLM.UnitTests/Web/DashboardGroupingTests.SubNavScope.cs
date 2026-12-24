@@ -114,17 +114,17 @@ public sealed partial class DashboardGroupingTests
         {
             var nav = ctx.Services.GetRequiredService<NavigationManager>();
             var cut = ctx.Render<Dashboard>();
-            Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
+            Assert.Null(OverviewScope.Showing(cut));
+            Assert.Empty(cut.FindAll("[data-testid^=node-option-]")); // the page has no Scope of its own (phase 9, V3)
 
             // What SubNav's Scope does: it changes ?node= and nothing else.
             nav.NavigateTo("?node=pc", replace: true);
-            cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=node-option-pc]").GetAttribute("aria-pressed")));
+            cut.WaitForAssertion(() => Assert.Equal("Office PC", OverviewScope.Showing(cut)));
             Assert.Equal("Showing Office PC All nodes", Words(cut.Find("[data-testid=overview-verdict-scope]").TextContent));
             Assert.Empty(cut.FindAll("[data-testid=model-row-qwen]"));
 
             nav.NavigateTo("?node=all", replace: true);
-            cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed")));
-            Assert.Empty(cut.FindAll("[data-testid=overview-verdict-scope]"));
+            cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=overview-verdict-scope]")));
         }
     }
 }

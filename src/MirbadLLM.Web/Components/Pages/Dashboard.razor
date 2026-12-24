@@ -9,48 +9,24 @@
 
 <PageTitle>Overview · MirbadLLM</PageTitle>
 
-@* The Overview (option C, redesign changes.md Overview items 18 to 32): the page head, one Scope control that every
-   card follows, the figure strip, then two rows of cards: Needs you and Fleet totals beside the Leaderboard, and
-   Signal, Nodes and Service level. A model's readout opens as a side panel. ?node= scopes the page, ?model= opens a
-   readout, ?added= shows the "model added" notice; all three survive the old /monitoring links, which redirect
-   here. The states of the page come from the data: loading until the first reading, the first-run page while no
-   model is added, a notice that keeps the last reading when one fails, and the cards that need history saying so
-   when monitoring is not running. Local layout rules are in Dashboard.razor.css under ".c-ov". *@
+@* The Overview as V3 "Load first" (phase 9; redesign/option-c/phase9/r3-fable.md B.2 with NOTES.md round 5): the
+   verdict row; Load (the six figures in two groups, the window, the chart) beside Needs you; Models across the page;
+   Nodes beside Service level; Fleet totals as the foot. Calm (nothing needs you): Service level moves up under the one
+   line of Needs you and Nodes takes the whole width. Each column is its own stack, so no card is stretched to a
+   neighbour. The Scope control and the links are in the second bar (Layout/SubNav); ?node= scopes the page, ?model=
+   opens a readout, ?added= shows the "model added" notice; all three survive the old /monitoring links, which redirect
+   here. The states of the page come from the data: loading until the first reading, the first-run page while no model
+   is added, a notice that keeps the last reading when one fails, and the cards that need history saying so when
+   monitoring is not running. Local layout rules are in Dashboard.razor.css under ".c-ov". *@
 <CPage TestId="overview">
 <div class="c-ov">
-    <PageHeader Title="Overview">
-        <Stamp>
-            @* Takes the focus when a notice is dismissed (FocusHeadAsync). *@
-            <span tabindex="-1" @ref="_head" data-testid="overview-stamp">
-            @if (Loading)
-            {
-                <span data-testid="overview-reading">reading…</span>
-            }
-            else
-            {
-                if (_allRows.Count > 0)
-                {
-                    <span data-testid="overview-node-count">@_allRows.Count @(_allRows.Count == 1 ? "node" : "nodes") · </span>
-                }
-                if (_readProblem is not null && _good is { } kept)
-                {
-                    <span data-testid="overview-kept">reading from @UiFormat.ClockTimeUtc(kept.At) · </span>
-                }
-                <LiveStamp At="_loadedAt" TestId="dashboard-updated" />
-            }
-            </span>
-        </Stamp>
-        <Actions>
-            <ActionButton Href="models" Icon="layers" Kind="ButtonKind.Ghost" TestId="all-models">All models</ActionButton>
-            <ActionButton Href="models/new" Icon="plus" Kind="ButtonKind.Primary" TestId="add-model" data-tour="add-model">Add model</ActionButton>
-        </Actions>
-    </PageHeader>
+    @* The page's one H1. The design draws no page head (the second bar names the page), so it is for assistive
+       technology; it takes the focus when a notice is dismissed (FocusHeadAsync). *@
+    <h1 class="c-sr" tabindex="-1" @ref="_head" data-testid="overview-title">Overview</h1>
 
-    @* Phase 9 shell package: the verdict, placed at its simplest until the page package lays out V3. It carries the
-       maintenance notice, which the banner no longer draws on this page. *@
     @if (!Loading)
     {
-        <OverviewVerdict Fleet="_fleet" Snapshot="_snapshot" ScopeName="@(Scoped ? SelectedNodeName : null)" />
+        <OverviewVerdict Fleet="_fleet" Snapshot="_snapshot" ScopeName="@(Scoped ? SelectedNodeName : null)" Short="true" />
     }
 
     @if (_readProblem is { } problem)
@@ -61,6 +37,10 @@
                 @(_good is { } last
                     ? $"The figures that depend on it are the reading from {UiFormat.ClockTimeUtc(last.At)}; the page tries again every {(int)LiveDataService.RefreshInterval.TotalSeconds} s."
                     : $"Nothing was read yet; the page tries again every {(int)LiveDataService.RefreshInterval.TotalSeconds} s.")
+                @if (_good is { } kept)
+                {
+                    <span class="c-sr" data-testid="overview-kept">reading from @UiFormat.ClockTimeUtc(kept.At)</span>
+                }
             </ChildContent>
             <Actions>
                 <ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="dashboard-read-again">Read again</ActionButton>
@@ -72,7 +52,7 @@
     {
         <Callout Tone="Tone.Busy" Announce="true" TestId="monitoring-unavailable" Title="Monitoring isn't running on this host, so there is no history.">
             <ChildContent>
-                <span id="@WindowWhyId">No trends, Signal chart, leaderboard, readouts or node history, and no time window to pick; live state still reads.</span>
+                <span id="@WindowWhyId">No trends, Load chart, model speeds, readouts or node history, and no time window to pick; live state still reads.</span>
             </ChildContent>
             <Actions>
                 <ActionButton Small="true" Href="services">Open Services</ActionButton>
@@ -105,31 +85,40 @@
 
     @if (Loading)
     {
-        @* Until the first reading: the page's own shape, with nothing invented in it. *@
-        <Kpis Label="Figures, reading" TestId="overview-loading">
-            @foreach (string label in new[] { "Ready", "Generation", "Requests", "TTFT p95", "Failed requests", "Memory free", "GPU use" })
-            {
-                <StatTile Label="@label" Value="…" Detail="reading" TestId="@($"kpi-loading-{label.Replace(' ', '-').ToLowerInvariant()}")" />
-            }
-        </Kpis>
-        <GridRow>
-            <Card Span="4" Wide="3" Title="Needs you" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading what needs you…" /></Card>
-            <Card Span="8" Wide="9" Title="Leaderboard" Note="reading models and their live state…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="8" LoadingLabel="Reading models and their live state…" /></Card>
-        </GridRow>
-        <GridRow Fill="true">
-            <Card Span="3" Wide="4" Title="Signal" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the history…" /></Card>
-            <Card Span="6" Wide="5" Title="Nodes" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the nodes…" /></Card>
-            <Card Span="3" Title="Service level" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the service levels…" /></Card>
-        </GridRow>
+        @* Until the first reading: V3's shape, with nothing invented in it. *@
+        <div class="c-ov-v3" data-testid="overview-v3">
+            <div class="c-ov-stack c-ov-l">
+                <Card Span="0" Title="Load" Flush="true" Busy="true" Class="c-ov-o2">
+                    <NoteContent><span data-testid="overview-reading">reading…</span></NoteContent>
+                    <ChildContent>
+                        <Kpis Inline="true" Columns="6" Label="Figures, reading" Class="c-ov-loadfigs" TestId="overview-loading">
+                            @foreach (string label in new[] { "Generation", "Requests", "Busiest GPU", "For a new model", "Failed requests", "First token p95" })
+                            {
+                                <StatTile Label="@label" Value="…" Detail="reading" TestId="@($"kpi-loading-{label.Replace(' ', '-').ToLowerInvariant()}")" />
+                            }
+                        </Kpis>
+                        <Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the history…" />
+                    </ChildContent>
+                </Card>
+            </div>
+            <div class="c-ov-stack c-ov-r">
+                <Card Span="0" Title="Needs you" Note="reading…" Flush="true" Busy="true" Class="c-ov-o1"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading what needs you…" /></Card>
+            </div>
+            <div class="c-ov-full c-ov-o3">
+                <Card Span="0" Title="Models" Note="reading models and their live state…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="8" LoadingLabel="Reading models and their live state…" /></Card>
+            </div>
+            <div class="c-ov-stack c-ov-l">
+                <Card Span="0" Title="Nodes" Note="reading…" Flush="true" Busy="true" Class="c-ov-o4"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the nodes…" /></Card>
+            </div>
+            <div class="c-ov-stack c-ov-r">
+                <Card Span="0" Title="Service level" Note="reading…" Flush="true" Busy="true" Class="c-ov-o5"><Region Status="RegionStatus.Loading" LoadingLines="3" LoadingLabel="Reading the service levels…" /></Card>
+            </div>
+        </div>
     }
     else if (FirstRun)
     {
-        @* No model yet: the page leads with the next step (review FL-03). *@
-        @if (MultiNode)
-        {
-            @* Several nodes and no model yet: the Scope control stays, so a node's history can still be opened. *@
-            @ScopeRow()
-        }
+        @* No model yet: the page leads with the next step (review FL-03). Scope stays in the second bar, so a node's
+           history can still be opened. *@
         <GridRow Fill="true" TestId="overview-first-run">
             @* Half and half under 1700 px: the Nodes table needs 570 px, as in the row it has on the full page. *@
             <Card Span="6" Wide="8" Title="Start here" Note="no model is added yet" Label="No models yet">
@@ -171,124 +160,41 @@
     }
     else
     {
-        @ScopeRow()
-
-        <div class="c-ov-kwrap" data-testid="kpi-strip" data-tour="kpis">
-            <Kpis Label="@($"Figures for {ScopeWords}, last {FormatWindow(_window)}")" Class="c-ov-k">
-                <StatTile Label="Ready" TestId="kpi-ready" Value="@UiFormat.Whole(_scopeCounts.Ready)" Unit="@($"of {UiFormat.Whole(_scopeCounts.Total)}")"
-                          Tone="@(_scopeCounts.Ready > 0 ? Tone.Ready : Tone.Idle)" Detail="@ReadyDetail" Href="models" />
-                @if (HasTraffic)
+        bool calm = Calm;
+        <div class="@CClass.Join("c-ov-v3", calm ? "c-ov-v3--calm" : null)" data-testid="overview-v3" data-layout="@(calm ? "calm" : "busy")">
+            <div class="c-ov-stack c-ov-l">
+                <div class="c-ov-o2">@LoadCard()</div>
+            </div>
+            <div class="c-ov-stack c-ov-r">
+                <div class="c-ov-o1">
+                    <NeedsYouCard Items="_fleet.Attention" NodeId="@(Scoped ? _nodeId : null)" NodeName="@(Scoped ? SelectedNodeName : null)"
+                                  Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now" />
+                </div>
+                @if (calm)
                 {
-                    <StatTile Label="Generation" TestId="kpi-gen" Value="@UiFormat.Number(_fleetGen)" Unit="tok/s" Accent="true" Detail="@GenerationDetail">
-                        <Spark><TrendLine Values="_genTrend" Label="@($"Generation trend, {TrendLabel}")" TestId="kpi-gen-trend" /></Spark>
-                    </StatTile>
-                    <StatTile Label="Requests" TestId="kpi-req" Value="@UiFormat.Number(_fleetReq)" Unit="req/min" Detail="finished · engine counters">
-                        <Spark><TrendLine Values="_reqTrend" Label="@($"Requests trend, {TrendLabel}")" TestId="kpi-req-trend" /></Spark>
-                    </StatTile>
-                    <StatTile Label="TTFT p95" TestId="kpi-ttft" Value="@UiFormat.Latency(_fleetTtft).Value" Unit="@UiFormat.Latency(_fleetTtft).Unit"
-                              Detail="@(UiFormat.HasValue(_fleetTtft) ? $"slowest Ready: {_slowestName}" : "nothing finished yet")" DetailIsName="@UiFormat.HasValue(_fleetTtft)">
-                        <Spark><TrendLine Values="_ttftTrend" Label="@($"TTFT trend, {TrendLabel}")" TestId="kpi-ttft-trend" /></Spark>
-                    </StatTile>
-                    <StatTile Label="Failed requests" TestId="kpi-errors" Value="@UiFormat.Number(FailedPercent)" Unit="%" Detail="@FailedDetail"
-                              Tone="@(FailedPercent > ModelTable.ErrorWarnPercent ? Tone.Busy : Tone.Idle)">
-                        <Spark><TrendLine Values="_errTrend" Label="@($"Failed requests trend, {TrendLabel}")" TestId="kpi-errors-trend" /></Spark>
-                    </StatTile>
+                    <div class="c-ov-o5"><ServiceLevelPanel Bars="_serviceBars" Note="@ServiceNote" Help="@ServiceHelp" /></div>
                 }
-                else
-                {
-                    <div class="c-kpi c-ov-traffic" role="group" aria-labelledby="kpi-traffic-label" data-testid="kpi-traffic">
-                        <span class="c-k" id="kpi-traffic-label">Traffic</span>
-                        <span class="c-v">No requests</span>
-                        <span class="c-d c-ov-wrap" data-testid="kpi-traffic-detail">@NoTrafficDetail</span>
-                    </div>
-                }
-                <StatTile Label="Memory free" TestId="kpi-memory" Value="@MemoryFreeValue" Unit="GiB" Detail="@MemoryDetail">
-                    <Spark><TrendLine Values="_freeTrend" Label="@($"Free memory trend, {TrendLabel}")" TestId="kpi-memory-trend" /></Spark>
-                </StatTile>
-                <StatTile Label="GPU use" TestId="kpi-gpu" Value="@UiFormat.Number(GpuValue)" Unit="%" Detail="@GpuDetail" DetailIsName="@(_nodeTiles && !Scoped && _busiestNode is not null)">
-                    <Spark><TrendLine Values="_gpuTrend" Label="@($"GPU use trend, {TrendLabel}")" TestId="kpi-gpu-trend" /></Spark>
-                </StatTile>
-            </Kpis>
-        </div>
-
-        <GridRow>
-            <div class="c-ov-cell c-s4 c-w3">
-                <NeedsYouCard Items="_fleet.Attention" NodeId="@(Scoped ? _nodeId : null)" NodeName="@(Scoped ? SelectedNodeName : null)"
-                              Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now" />
+            </div>
+            <div class="c-ov-full c-ov-o3">@ModelsCard()</div>
+            @if (calm)
+            {
+                <div class="c-ov-full c-ov-o4">@NodesCard()</div>
+            }
+            else
+            {
+                <div class="c-ov-stack c-ov-l">
+                    <div class="c-ov-o4">@NodesCard()</div>
+                </div>
+                <div class="c-ov-stack c-ov-r">
+                    <div class="c-ov-o5"><ServiceLevelPanel Bars="_serviceBars" Note="@ServiceNote" Help="@ServiceHelp" /></div>
+                </div>
+            }
+            <div class="c-ov-full c-ov-o6">
                 <FleetStatsPanel Requests="_stats?.Requests" TokensToday="TokensToday" CrashFree="CrashFree" CrashedEver="@(_stats?.LastCrashAt is not null)"
                                  CountingSince="_stats?.StartedAt" Routed="_fleetRouted" Failed="_fleetRouterFailed" Now="_now"
                                  Note="@(MultiNode ? "whole fleet · never scoped" : "since counting began")" />
             </div>
-            <div class="c-ov-cell c-s8 c-w9">
-                @if (_history is null)
-                {
-                    <Card Span="0" Title="Leaderboard" Note="needs monitoring history" Label="Leaderboard, no history" TestId="model-table">
-                        <Actions><ActionButton Small="true" Href="models" Icon="layers">All models</ActionButton></Actions>
-                        <ChildContent>
-                            <EmptyState Title="No leaderboard without history" Icon="activity" TestId="leaderboard-no-history">
-                                <ChildContent>Speed, Run · wait, KV cache and TTFT come from the samples monitoring keeps. State, memory and the router counts of every model are on Models.</ChildContent>
-                                <Actions>
-                                    <ActionButton Href="models">Open Models</ActionButton>
-                                    <ActionButton Href="services">Open Services</ActionButton>
-                                </Actions>
-                            </EmptyState>
-                        </ChildContent>
-                    </Card>
-                }
-                else if (ScopedPending)
-                {
-                    <Card Span="0" Title="Leaderboard" Note="@LeaderboardNote" Label="@($"Leaderboard, {SelectedNodeName}")" TestId="model-table">
-                        <Actions><ActionButton Small="true" Href="models" Icon="layers">All models</ActionButton></Actions>
-                        <ChildContent>
-                            <EmptyState Title="@($"No model is placed on {SelectedNodeName}")" TestId="leaderboard-pending">
-                                <ChildContent>@SelectedNodeName waits for approval. A pending node cannot take a model.</ChildContent>
-                                <Actions><ActionButton Href="@ObjectLinks.Node(_nodeId)">Review @SelectedNodeName</ActionButton></Actions>
-                            </EmptyState>
-                        </ChildContent>
-                    </Card>
-                }
-                else
-                {
-                    <ModelTable @ref="_table" Rows="_tableRows" NotRunning="_off" SelectedId="@_selectedModelId" SelectedIdChanged="OnModelSelected"
-                                OnStart="OpenStartAsync" OnCancelStart="CancelStart" Note="@(Scoped ? SelectedNodeName : MultiNode ? "every node" : "this host")" WindowLabel="@TrendLabel" ShowNode="MultiNode" Now="_now"
-                                EmptyText="@(Scoped ? $"No model is Ready on {SelectedNodeName}." : MultiNode ? "No model is Ready on any node." : "No model is Ready.")" />
-                }
-            </div>
-        </GridRow>
-
-        <GridRow Fill="true">
-            <div class="c-ov-cell c-s3 c-w4">
-                <Card Span="0" Title="Signal" Note="@(_history is null ? "needs monitoring history" : $"generation · GPU use · {FormatWindow(_window)}")"
-                      Label="@($"Signal, {ScopeWords}")" BodyClass="c-ov-sigcb" TestId="fleet-pulse">
-                    <Actions>
-                        <HelpTip Topic="Signal chart" Right="true" TestId="signal-help">@ThroughputHelp @HeatHelp</HelpTip>
-                    </Actions>
-                    <ChildContent>
-                        @if (_history is null)
-                        {
-                            <EmptyState Title="Monitoring isn't running on this host" Icon="activity" TestId="signal-empty">
-                                <ChildContent>The chart of generation per model and the GPU strip are drawn from its samples.</ChildContent>
-                                <Actions><ActionButton Href="services">Open Services</ActionButton></Actions>
-                            </EmptyState>
-                        }
-                        else
-                        {
-                            <div class="c-row c-small c-row--wrap c-ov-facts">
-                                <span class="c-muted">Run · wait</span><b class="c-num" data-testid="pulse-run-wait">@PulseLoad</b>
-                                <span class="c-muted">In flight at router</span><b class="c-num" data-testid="pulse-in-flight">@UiFormat.Whole(_pulse.InFlight)</b>
-                            </div>
-                            <SignalChart Data="_signal" WindowLabel="@FormatWindow(_window)" EndLabel="@_signalEnd" ColumnSeconds="_bucketWidth.TotalSeconds"
-                                         EmptyTitle="@(SignalPoolingOnly ? "No generation to plot" : "Nothing to plot")" EmptyText="@SignalEmptyText"
-                                         EmptyAction="@(ScopedPending ? $"Review {SelectedNodeName}" : "Open Models")" EmptyHref="@(ScopedPending ? ObjectLinks.Node(_nodeId) : "models")" />
-                        }
-                    </ChildContent>
-                </Card>
-            </div>
-            <div class="c-ov-cell c-s6 c-w5">@NodesCard()</div>
-            <div class="c-ov-cell c-s3">
-                <ServiceLevelPanel Bars="_serviceBars" Note="@ServiceNote" Help="@ServiceHelp" />
-            </div>
-        </GridRow>
+        </div>
     }
 
     <ModelReadout Model="_readout" WindowLabel="@FormatWindow(_window)" TtftTargetMs="_targets.TtftTargetMs" TtftTargetText="@TargetText" OnClose="@(() => OnModelSelected(null))">
@@ -296,8 +202,8 @@
             @if (_readout is { Kpis: not null } open)
             {
                 <LineChart Title="@(open.Pooling ? "Input" : "Generation")" Unit="tok/s" Series="RateSeries(open.Id, open.Pooling)" EmptyText="@NoModelSamples" />
-                <LineChart Title="Running · waiting" Unit="requests" Series="RunningWaitingSeries(open.Id)" EmptyText="@NoModelSamples" />
-                <LineChart Title="TTFT p95" Unit="s" Series="TtftP95Series(open.Id)" EmptyText="@($"No requests finished in the last {FormatWindow(_window)}")" />
+                <LineChart Title="Running · queued" Unit="requests" Series="RunningWaitingSeries(open.Id)" EmptyText="@NoModelSamples" />
+                <LineChart Title="First token p95" Unit="s" Series="TtftP95Series(open.Id)" EmptyText="@($"No requests finished in the last {FormatWindow(_window)}")" />
                 <LineChart Title="KV cache" Unit="%" Series="KvCacheSeries(open.Id)" EmptyText="@NoModelSamples" />
             }
         </Charts>
@@ -323,7 +229,7 @@
 </CPage>
 
 @code {
-    /// <summary>Why a Ready model in the leaderboard has no figures.</summary>
+    /// <summary>Why a Ready model in the Models card has no figures.</summary>
     private static string NoMetricsReason(ModelDefinition model) => model.Runtime switch
     {
         RuntimeKind.Mlx => "mlx_lm.server has no metrics endpoint.",
@@ -335,7 +241,7 @@
 
     private static readonly TimeSpan[] Windows = [TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)];
 
-    /// <summary>Signal heat rows (nodes, or GPUs of discrete nodes) shown before the rest are left out.</summary>
+    /// <summary>Load heat rows (nodes, or GPUs of discrete nodes) shown before the rest are left out.</summary>
     private const int MaxHeatRows = 12;
 
     /// <summary>The query parameter of the open model readout.</summary>
@@ -355,12 +261,13 @@
 
     public const string ThroughputHelp =
         "Generated tokens per second per model, stacked, so the top edge is the total; each model keeps the colour of its " +
-        "row in the leaderboard. From each model's counters (the difference between two scrapes, 2 seconds apart). Embedding and " +
-        "reranking models generate none, so they are left out here; the leaderboard shows their input (prompt) tokens per second, " +
+        "row in Models. From each model's counters (the difference between two scrapes, 2 seconds apart). The scale is the full " +
+        "scale of the window, so a spike shows at its real size; the dashed line is where readings begin. Embedding and " +
+        "reranking models generate none, so they are left out here; Models shows their input (prompt) tokens per second, " +
         "marked \"in\". A gap means the model wasn't Ready, or it is the first sample after a start.";
 
     public const string HeatHelp =
-        "The strip below is GPU utilization per node (per GPU on a node with discrete GPUs), from the well colour at 0% " +
+        "The strips under the chart are GPU utilization per node (per GPU on a node with discrete GPUs), from the well colour at 0% " +
         "to amber, turning orange above 80%. An empty cell is a moment without a reading.";
 
     public const string GpuMemoryHelp =
@@ -387,7 +294,7 @@
 
     private sealed record Row(ModelDefinition Definition, ModelStatus Status);
 
-    /// <summary>The Signal card's facts for the scope, and the failed share of the window.</summary>
+    /// <summary>The Load card's facts for the scope, and the failed share of the window.</summary>
     private sealed record Pulse(double? Total, int Ready, int Registered, double Running, double Waiting, double? InFlight, double? ErrorPercent, long Finished, long Failed);
 
     /// <summary>The fit check shown before a start: its tone and the sentence.</summary>
@@ -463,6 +370,11 @@
     private double? _fleetReq;
     private double? _fleetTtft;
     private string? _slowestName;
+    private double? _windowTtft;
+    private string? _windowTtftName;
+    private int _gpuNodes;
+    private (double GiB, string Where)? _forNewModel;
+    private List<string> _charted = [];
     private double? _errorPct;
     private double? _measuredErrorPct;
     private long _routerTotal;
@@ -486,7 +398,7 @@
     private IReadOnlyList<double?> _freeTrend = [];
     private IReadOnlyList<double?> _gpuTrend = [];
 
-    // Signal, leaderboard, readout, history.
+    // Load, Models card, readout, history.
     private SignalChart.Payload _signal = SignalChart.Empty(2);
     private string _signalEnd = "now";
     private Pulse _pulse = new(null, 0, 0, 0, 0, null, null, 0, 0);
@@ -499,7 +411,7 @@
     private IReadOnlyList<HostSample> _hostSamples = [];
     private IReadOnlyList<MonitoringSeries.GpuInWindow>? _gpus;
 
-    // Starting a model from the leaderboard: the fit check first, then the product's own start (ModelLifecycle).
+    // Starting a model from the Models card: the fit check first, then the product's own start (ModelLifecycle).
     private ModelLifecycle? _lifecycle;
     private bool _startOpen;
     private string? _startId;
@@ -559,8 +471,18 @@
 
     private string TrendLabel => $"last {FormatWindow(_window)}";
 
-    private string LeaderboardNote =>
+    /// <summary>The Models card's note while it shows a placeholder: the scope words and the window.</summary>
+    private string ModelsNote =>
         $"{(Scoped ? SelectedNodeName : MultiNode ? "every node" : "this host")} · last {FormatWindow(_window)}";
+
+    /// <summary>
+    /// Nothing needs the operator (no attention item, no maintenance window): the calm layout, where Service level sits
+    /// under the one line of Needs you and Nodes takes the whole width (v3-calm.html).
+    /// </summary>
+    private bool Calm => _fleet.AttentionCount == 0 && (_snapshot?.Windows.Count ?? 0) == 0;
+
+    /// <summary>The verdict is green: only then may the one-time tip show (common change 9).</summary>
+    private bool TipMayShow => VerdictWords.Level(_fleet, _snapshot?.Windows ?? []) == VerdictLevel.Calm;
 
     /// <summary>
     /// Anything served in the window: tokens, requests or finished requests (errors count). The router's totals run since
@@ -576,40 +498,14 @@
         || _reqTrend.Any(v => v is > 0);
 
     private string NoTrafficDetail => _scopeReady == 0
-        ? $"No model is Ready{OnScope}, so there is no generation, request rate, latency or error rate to show."
-        : $"{_scopeReady} Ready {(_scopeReady == 1 ? "model has" : "models have")} served nothing in the last {FormatWindow(_window)}; generation, requests, TTFT and failures show once requests arrive.";
-
-    /// <summary>The models of the scope that are not Ready, each state named apart (never "stopped" for a failed one).</summary>
-    private string ReadyDetail
-    {
-        get
-        {
-            var counts = _scopeCounts;
-            if (counts.Total == 0)
-            {
-                return Scoped ? "no model placed" : "no model added";
-            }
-
-            if (counts.Ready == counts.Total)
-            {
-                return "every model is Ready";
-            }
-
-            // The tile has one short line: what needs a look is named; "stopped" is said only when it is all there is.
-            var parts = new List<string>(4);
-            if (counts.Failed > 0) { parts.Add($"{counts.Failed} failed"); }
-            if (counts.Starting > 0) { parts.Add($"{counts.Starting} starting"); }
-            if (counts.Stopping > 0) { parts.Add($"{counts.Stopping} stopping"); }
-            if (counts.Unknown > 0) { parts.Add($"{counts.Unknown} not reported"); }
-            return parts.Count > 0 ? string.Join(" · ", parts) : $"{counts.Stopped} stopped";
-        }
-    }
+        ? $"No model is Ready{OnScope}, so there is no generation or request rate to show."
+        : $"{_scopeReady} Ready {(_scopeReady == 1 ? "model has" : "models have")} served nothing in the last {FormatWindow(_window)}; generation and requests show once requests arrive.";
 
     private string GenerationDetail => _scopeReady == 0
         ? "no model is Ready"
         : _generationCount == 0
             ? "no generation model here"
-            : $"{_generationCount} {(_generationCount == 1 ? "model" : "models")} · last {FormatSeconds(_bucketWidth)} sample";
+            : $"{_generationCount} {(_generationCount == 1 ? "model" : "models")} · last {FormatSeconds(_bucketWidth)}";
 
     /// <summary>
     /// The failed share of the requests that finished in the window, as the router counted them. While the router has
@@ -618,38 +514,15 @@
     /// </summary>
     private double? FailedPercent => _pulse.Finished > 0 ? _pulse.ErrorPercent : _measuredErrorPct;
 
-    private string FailedDetail => _pulse.Finished > 0
-        ? $"{UiFormat.Whole(_pulse.Failed)} of {UiFormat.Whole(_pulse.Finished)} in {FormatWindow(_window)}"
+    private string FailedDetail => (_pulse.Finished > 0
+        ? $"{UiFormat.Whole(_pulse.Failed)} of {UiFormat.Whole(_pulse.Finished)}"
         : _measuredErrorPct is not null
             ? "engine finish reasons"
-            : $"none finished in {FormatWindow(_window)}";
+            : $"none finished in {FormatWindow(_window)}") + $" · target under {UiFormat.Number(_targets.ErrorBudgetPercent)} %";
 
-    private string MemoryFreeValue => _nodeTiles
-        ? UiFormat.Decimal1(_fleetFree)
-        : UiFormat.Decimal1(_memory.TotalGiB > 0 ? _memory.AvailableGiB : null);
+    private string FirstTokenDetail => (UiFormat.HasValue(_windowTtft) ? $"slowest: {_windowTtftName}" : "no latency samples") + $" · target under {TargetText}";
 
-    private string MemoryDetail
-    {
-        get
-        {
-            if (!_nodeTiles)
-            {
-                return _memory.TotalGiB > 0
-                    ? $"of {UiFormat.Decimal1(_memory.TotalGiB)} · {UiFormat.Decimal1(_memory.TotalGiB - _memory.AvailableGiB)} used"
-                    : "no memory reading yet";
-            }
-
-            if (_fleetMemoryNodes == 0)
-            {
-                return Scoped ? "no memory reading yet" : "no node has sent a memory reading";
-            }
-
-            return Scoped
-                ? $"of {UiFormat.Decimal1(_fleetTotal)} · {UiFormat.Decimal1(_fleetTotal - _fleetFree)} used"
-                : $"of {UiFormat.Decimal1(_fleetTotal)} · {_fleetMemoryNodes} of {_scopeNodeCount} nodes";
-        }
-    }
-
+    /// <summary>Busiest GPU: the fleet's busiest node; one node (or a scoped one) shows its own GPU.</summary>
     private double? GpuValue => _nodeTiles ? _busiestGpu : _gpu?.UtilizationPercent;
 
     private string GpuDetail
@@ -658,7 +531,9 @@
         {
             if (_nodeTiles && !Scoped)
             {
-                return _busiestNode is null ? "no GPU reading yet" : $"busiest: {_busiestNode}";
+                return _busiestNode is null ? "no GPU reading yet"
+                    : _gpuNodes == 1 ? $"{_busiestNode} · the only node reporting GPU use"
+                    : $"{_busiestNode} · {_gpuNodes} of {_scopeNodeCount} nodes report GPU use";
             }
 
             var gpu = _nodeTiles ? _busiestGpuSnapshot : _gpu;
@@ -682,6 +557,62 @@
         }
     }
 
+    /// <summary>
+    /// "For a new model" (common change 21): the largest amount after the reserve on one node (or one GPU of a discrete
+    /// node) of the scope, with its place; total free and how many nodes report memory are its small line.
+    /// </summary>
+    private string ForNewModelDetail
+    {
+        get
+        {
+            if (_forNewModel is not { } best)
+            {
+                return _nodeTiles && !Scoped ? VerdictWords.MemoryCoverage(_fleetMemoryNodes, _scopeNodeCount) : "no memory reading yet";
+            }
+
+            string free = _nodeTiles && !Scoped
+                ? $"{UiFormat.Number(_fleetFree)} GiB free on {_fleetMemoryNodes} of {_scopeNodeCount} {(_scopeNodeCount == 1 ? "node" : "nodes")}"
+                : _nodeTiles
+                    ? $"{UiFormat.Number(_fleetFree)} GiB free of {UiFormat.Number(_fleetTotal)}"
+                    : $"{UiFormat.Number(_memory.AvailableGiB)} GiB free of {UiFormat.Number(_memory.TotalGiB)}";
+            return $"on {best.Where}, after reserve · {free}";
+        }
+    }
+
+    /// <summary>The largest amount a new model can get on one node or GPU, after the reserve, and where; null without a reading.</summary>
+    public static (double GiB, string Where)? LargestForNewModel(IEnumerable<NodeGroupView> nodes)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        (double GiB, string Where)? best = null;
+        foreach (var node in nodes.Where(n => !n.IsStale))
+        {
+            if (node.Gpus.Count > 0)
+            {
+                foreach (var gpu in node.Gpus.Where(g => g.TotalGiB is > 0 && g.AvailableGiB is not null))
+                {
+                    Consider(Admittable(gpu.TotalGiB!.Value, gpu.AvailableGiB!.Value, gpu.ReserveGiB), $"{node.Name} GPU {gpu.Index}");
+                }
+            }
+            else if (node.TotalGiB is > 0 && node.AvailableGiB is { } available)
+            {
+                Consider(Admittable(node.TotalGiB.Value, available, node.ReserveGiB), node.Name);
+            }
+        }
+
+        return best;
+
+        void Consider(double gib, string where)
+        {
+            if (best is null || gib > best.Value.GiB)
+            {
+                best = (gib, where);
+            }
+        }
+
+        // The rule of the Nodes card's bar (NodeTable.BarMath.Admittable): free, capped at the total, less the reserve.
+        static double Admittable(double total, double available, double reserve) => Math.Max(0, Math.Clamp(available, 0, total) - reserve);
+    }
+
     /// <summary>Running · waiting over the scope's Ready models; "not reported" when no engine reports a load (never two bare dashes).</summary>
     private string PulseLoad => !_latestKpis.Values.Any(k => UiFormat.HasValue(k.Load.RunningRequests) || UiFormat.HasValue(k.Load.WaitingRequests))
         ? "not reported"
@@ -698,15 +629,15 @@
 
     private TimeSpan? CrashFree => _stats is { } stats ? _now - (stats.LastCrashAt ?? stats.StartedAt) : null;
 
-    /// <summary>The TTFT target as people say it: "1 s", "750 ms".</summary>
+    /// <summary>The first-token target as people say it: "1 s", "750 ms".</summary>
     private string TargetText => _targets.TtftTargetMs >= 1000 && _targets.TtftTargetMs % 1000 == 0
         ? $"{UiFormat.Whole(_targets.TtftTargetMs / 1000)} s"
         : $"{UiFormat.Whole(_targets.TtftTargetMs)} ms";
 
     private string ServiceNote => _scopeShouldRun == 0
-        // "here", not the node's name: the Scope control names it, and a name does not fit in this card's head at 1366 px.
+        // "here", not the node's name: the second bar's Scope names it, and a name does not fit in this card's head at 1366 px.
         ? $"nothing should run {(Scoped ? "here" : "yet")}"
-        : _errorStreak is null ? FormatWindow(_window) : $"{FormatWindow(_window)} · {_errorStreak}";
+        : $"{(Scoped ? $"{SelectedNodeName} · " : "")}last {FormatWindow(_window)}{(_errorStreak is null ? "" : $" · {_errorStreak}")}";
 
     private string ServiceHelp => ServiceLevelPanel.HelpFor(_targets.ErrorBudgetPercent, _targets.TtftTargetMs);
 
@@ -1127,6 +1058,17 @@
             .FirstOrDefault();
         _fleetTtft = slowest.P95;
         _slowestName = slowest.ServedName;
+        // First token p95 of the window (common change 20): the highest p95 any sample of the scope's models reported in
+        // the window (each sample's p95 covers its own interval; the engines keep no histogram of the window), or the
+        // latest one when the history holds none.
+        var worst = _modelSamples
+            .SelectMany(kv => kv.Value.Select(x => (Name: _servedNameById.GetValueOrDefault(kv.Key, kv.Key), P95: x.Kpis.TimeToFirstToken?.P95)))
+            .Append((Name: _slowestName ?? "", P95: _fleetTtft))
+            .Where(x => UiFormat.HasValue(x.P95))
+            .OrderByDescending(x => x.P95)
+            .FirstOrDefault();
+        _windowTtft = worst.P95;
+        _windowTtftName = worst.Name;
 
         var all = bucketed.Values.SelectMany(x => x).GroupBy(x => x.At).ToDictionary(g => g.Key, g => g.ToList());
         _genTrend = _times.Select(t => all.TryGetValue(t, out var g) ? FiniteSum(g.Select(x => x.Kpis.Load.GenerationTokensPerSecond)) : null).ToList();
@@ -1165,9 +1107,9 @@
         // call each model's own port), the measured engine finish reasons stand in rather than a dash while errors happen.
         _errorPct = _routerTotal == 0 ? _measuredErrorPct : (double)_routerFailed / _routerTotal * 100;
 
-        // ---- leaderboard and Signal ----
+        // ---- Models card and Load ----
         _stats = _statsStore?.Snapshot();
-        // A Ready model belongs on the leaderboard even without figures: MLX has no engine metrics, and SGLang needs a restart to start them.
+        // A Ready model belongs on the Models card even without figures: MLX has no engine metrics, and SGLang needs a restart to start them.
         // A model whose state is known and is not Ready never does: its last sample counts as fresh for a minute after it
         // stops or fails, and its row read "Ready" beside a Ready tile that already counted it out.
         bool OnBoard(ModelDefinition d) => _statusById.GetValueOrDefault(d.Id) is { } known ? known.State == ModelState.Ready : _latestKpis.ContainsKey(d.Id);
@@ -1225,6 +1167,7 @@
             ];
         }
 
+        _forNewModel = LargestForNewModel(_lines.Select(l => l.View));
         ComputeServiceLevels();
     }
 
@@ -1266,19 +1209,22 @@
     {
         _errorBudgetLeft = ServiceLevels.ErrorBudgetLeft(_errorPct, _targets.ErrorBudgetPercent);
 
-        _serviceBars = [.. ServiceLevelPanel.BarsFor(_scopeReady, _scopeShouldRun, _errorBudgetLeft, _targets.ErrorBudgetPercent, _fleetTtft, _targets.TtftTargetMs)];
+        _serviceBars = [.. ServiceLevelPanel.BarsFor(_scopeReady, _scopeShouldRun, _errorBudgetLeft, _targets.ErrorBudgetPercent, _windowTtft, _targets.TtftTargetMs)];
 
         // The streaks are figures that already exist (changes.md Overview item 32): the zero-error streak is this card's
         // note, crash-free is in Fleet totals, Ready is the first tile.
         _errorStreak = ZeroErrorStreak();
     }
 
-    /// <summary>"no failure for 47 min" from the failed-requests trend; "no failure in the window" for a clean window; null without traffic.</summary>
+    /// <summary>
+    /// "no failure for 47 min" from the failed-requests trend; "no failure in the window" for a clean window, from the
+    /// trend or, when no engine reports finish reasons, from the router's finished requests in the window; null without traffic.
+    /// </summary>
     private string? ZeroErrorStreak()
     {
         if (!_errTrend.Any(v => v is not null))
         {
-            return null;
+            return _pulse.Finished > 0 && _pulse.Failed == 0 ? "no failure in the window" : null;
         }
 
         for (int i = _errTrend.Count - 1; i >= 0; i--)
@@ -1483,7 +1429,7 @@
         StateHasChanged();
     }
 
-    // ================================================================ leaderboard rows
+    // ================================================================ Models card rows
 
     private string ServedNameFor(string modelId) => _servedNameById.GetValueOrDefault(modelId, modelId);
 
@@ -1566,8 +1512,9 @@
                 routed,
             }.Where(p => p is not null)),
         };
-        // A model a window paused explicitly (a job that took it out of service): its clients get 503 until the job puts it back.
-        var pausedBy = _snapshot?.Windows.FirstOrDefault(w => w.PausedModelIds?.Contains(model.Id, StringComparer.Ordinal) == true);
+        // A stopped model an open window pauses: its clients get 503 until the job ends or puts it back. The verdict counts
+        // "paused" with the same rule (VerdictWords.PausedBy).
+        var pausedBy = state == ModelState.Stopped ? VerdictWords.PausedBy(_snapshot?.Windows ?? [], model) : null;
         return new ModelTable.Off(model.Id, model.ServedName, state, WhereFor(model.Id))
         {
             Color = _modelColors.GetValueOrDefault(model.Id, "var(--ss-series-other)"),
@@ -1665,7 +1612,7 @@
     /// <summary>The benchmark or tuning run on this model, when one is running.</summary>
     private MaintenanceState? JobFor(string modelId) => _snapshot?.JobOn(modelId);
 
-    /// <summary>A Ready model's state as text, icon and tone, for its leaderboard row and its readout.</summary>
+    /// <summary>A Ready model's state as text, icon and tone, for its Models card row and its readout.</summary>
     private (string Text, string Icon, string Tone) ModelBadge(string modelId)
     {
         var status = _statusById.GetValueOrDefault(modelId);
@@ -1679,14 +1626,15 @@
                     : ("Ready", "state-ready", "ready");
     }
 
-    // ================================================================ Signal
+    // ================================================================ Load
 
     /// <summary>
-    /// The Signal chart's columns: one per sampling interval across the window, the latest sample of each model (and node)
+    /// The Load chart's columns: one per sampling interval across the window, the latest sample of each model (and node)
     /// in each. Models are the scope's generation models; heat rows are the scope's nodes, one per GPU on a discrete node.
     /// </summary>
     private SignalChart.Payload BuildSignal(List<ModelDefinition> scopeModels, List<Nodes.NodeRow> scopeRows, Dictionary<string, IReadOnlyList<HostSample>> scopeSeries)
     {
+        _charted = [];
         if (_history is null)
         {
             return SignalChart.Empty(2);
@@ -1719,6 +1667,7 @@
             }
 
             models.Add(new(definition.ServedName, _modelColors.GetValueOrDefault(definition.Id, "var(--ss-series-other)"), values));
+            _charted.Add(definition.Id);
         }
 
         var heat = new List<SignalChart.HeatRow>();
@@ -1805,14 +1754,18 @@
         _busiestGpu = null;
         _busiestNode = null;
         _busiestGpuSnapshot = null;
+        _gpuNodes = 0;
         foreach (var node in scopeRows)
         {
-            if (scopeSeries.TryGetValue(node.Id, out var list) && list.Count > 0 && UtilizationOf(list[^1]) is { } util
-                && (_busiestGpu is null || util > _busiestGpu))
+            if (scopeSeries.TryGetValue(node.Id, out var list) && list.Count > 0 && UtilizationOf(list[^1]) is { } util)
             {
-                _busiestGpu = util;
-                _busiestNode = node.Name;
-                _busiestGpuSnapshot = list[^1].Gpu;
+                _gpuNodes++;
+                if (_busiestGpu is null || util > _busiestGpu)
+                {
+                    _busiestGpu = util;
+                    _busiestNode = node.Name;
+                    _busiestGpuSnapshot = list[^1].Gpu;
+                }
             }
         }
     }
@@ -1924,12 +1877,12 @@
     private List<LineChartSeries> RunningWaitingSeries(string modelId) =>
     [
         new LineChartSeries("Running", "var(--ss-series-1)", ModelPoints(modelId, k => k.Load.RunningRequests)),
-        new LineChartSeries("Waiting", "var(--ss-series-2)", ModelPoints(modelId, k => k.Load.WaitingRequests)),
+        new LineChartSeries("Queued", "var(--ss-series-2)", ModelPoints(modelId, k => k.Load.WaitingRequests)),
     ];
 
     private List<LineChartSeries> TtftP95Series(string modelId) =>
     [
-        new LineChartSeries("TTFT p95", "var(--ss-series-1)", ModelPoints(modelId, k => k.TimeToFirstToken?.P95)),
+        new LineChartSeries("First token p95", "var(--ss-series-1)", ModelPoints(modelId, k => k.TimeToFirstToken?.P95)),
     ];
 
     private List<LineChartSeries> KvCacheSeries(string modelId) =>
@@ -1944,41 +1897,153 @@
 
     // ================================================================ nodes
 
-    /// <summary>The Scope row: the node scope (several nodes), the time window, and the three Next links.</summary>
-    private RenderFragment ScopeRow() => __builder =>
+    /// <summary>
+    /// The Load card (V3, common changes 20 to 22 and 25): the six figures in two groups ("Now" and the window, which the
+    /// 5/15/60 control heads), then "Running · queued" and "In flight at router", the chart and its legend.
+    /// </summary>
+    private RenderFragment LoadCard() => __builder =>
     {
-        <div class="c-ov-scope" data-testid="scope-row">
-            @if (MultiNode)
-            {
-                <span class="c-h3">Scope</span>
-                <div class="c-seg c-ov-nodes" role="group" aria-label="Scope the page to a node" data-testid="scope-track">
-                    <button type="button" aria-pressed="@(Scoped ? "false" : "true")" data-testid="@($"node-option-{AllScope}")" @onclick="() => OnScopeSelected(AllScope)">All nodes · @_scopeNodes.Count</button>
-                    @foreach (var node in _scopeNodes)
-                    {
-                        var look = StateBadge.NodeLook(node.State, node.Draining);
-                        <button type="button" aria-pressed="@(Scoped && node.Id == _nodeId ? "true" : "false")" data-testid="@($"node-option-{node.Id}")"
-                                data-state="@look.Slug" @key="node.Id" @onclick="() => OnScopeSelected(node.Id)"><Icon Name="@look.Icon" />@node.Name · @look.Label</button>
-                    }
-                </div>
-            }
-            <div class="c-seg" role="group" aria-label="@(_history is null ? "Time window, off without history" : "Time window")" data-testid="window-selector" data-tip="overview">
-                @foreach (var window in Windows)
+        <Card Span="0" Title="Load" Label="@($"Load, {ScopeWords}")" Flush="true" TestId="fleet-pulse" Class="c-ov-load">
+            <NoteContent>@(_history is null ? "needs monitoring history" : $"generation · GPU use · last {FormatWindow(_window)}")@if (Scoped)
                 {
-                    int minutes = (int)window.TotalMinutes;
-                    if (_history is null)
+                    <span class="c-tag c-ov-tag" data-testid="load-scope">@SelectedNodeName</span>
+                }</NoteContent>
+            <Actions>
+                <HelpTip Topic="Load chart" Right="true" TestId="signal-help">@ThroughputHelp @HeatHelp</HelpTip>
+            </Actions>
+            <ChildContent>
+                @Figures()
+                <div class="c-ov-loadcb">
+                    @if (_history is null)
                     {
-                        <button type="button" disabled aria-describedby="@WindowWhyId" data-testid="@($"window-{minutes}")">@FormatWindow(window)</button>
+                        <EmptyState Title="Monitoring isn't running on this host" Icon="activity" TestId="signal-empty">
+                            <ChildContent>The chart of generation per model and the GPU strips are drawn from its samples.</ChildContent>
+                            <Actions><ActionButton Href="services">Open Services</ActionButton></Actions>
+                        </EmptyState>
                     }
                     else
                     {
-                        <button type="button" aria-pressed="@(window == _window ? "true" : "false")" data-testid="@($"window-{minutes}")" @onclick="() => SelectWindow(window)">@FormatWindow(window)</button>
+                        <div class="c-row c-small c-row--wrap c-ov-facts">
+                            <span class="c-muted">Running · queued</span><b class="c-num" data-testid="pulse-run-wait">@PulseLoad</b>
+                            <span class="c-muted">In flight at router</span><b class="c-num" data-testid="pulse-in-flight">@UiFormat.Whole(_pulse.InFlight)</b>
+                        </div>
+                        <SignalChart Data="_signal" WindowLabel="@FormatWindow(_window)" EndLabel="@_signalEnd" ColumnSeconds="_bucketWidth.TotalSeconds"
+                                     EmptyTitle="@(SignalPoolingOnly ? "No generation to plot" : "Nothing to plot")" EmptyText="@SignalEmptyText"
+                                     EmptyAction="@(ScopedPending ? $"Review {SelectedNodeName}" : "Open Models")" EmptyHref="@(ScopedPending ? ObjectLinks.Node(_nodeId) : "models")" />
                     }
-                }
-            </div>
-            <span class="c-row c-small c-ov-nextl" data-testid="overview-next">
-                <span class="c-muted">Next</span><a href="chat">Try a model</a><span class="c-muted">·</span><a href="access">Connect a client</a><span class="c-muted">·</span><a href="models" data-testid="next-models">Run a model</a>
-            </span>
+                </div>
+            </ChildContent>
+        </Card>
+    };
+
+    /// <summary>
+    /// The six figures: "Now" (the latest reading; the window does not change them) and the window's two. Today's
+    /// trend lines stay inside the values (second priority: shown from 1700 px, where the tiles have room; the Load
+    /// chart is the generation trend and its strips the GPU trend at every width).
+    /// </summary>
+    private RenderFragment Figures() => __builder =>
+    {
+        <div class="c-ov-fg" data-testid="kpi-strip" data-tour="kpis">
+            <section class="c-ov-grp" aria-label="@($"Figures now, {ScopeWords}")" data-testid="figures-now">
+                <div class="c-ov-grph"><span class="c-h3">Now</span><span class="c-small c-muted">latest reading</span></div>
+                <div class="c-figs c-ov-grpt" style="--n:4">
+                    @if (HasTraffic)
+                    {
+                        <StatTile Label="Generation" TestId="kpi-gen" Value="@UiFormat.Number(_fleetGen)" Unit="tok/s" Accent="true" Detail="@GenerationDetail">
+                            <Spark><TrendLine Values="_genTrend" Label="@($"Generation trend, {TrendLabel}")" TestId="kpi-gen-trend" /></Spark>
+                        </StatTile>
+                        <StatTile Label="Requests" TestId="kpi-req" Value="@UiFormat.Number(_fleetReq)" Unit="req/min" Detail="finished · engine counters">
+                            <Spark><TrendLine Values="_reqTrend" Label="@($"Requests trend, {TrendLabel}")" TestId="kpi-req-trend" /></Spark>
+                        </StatTile>
+                    }
+                    else
+                    {
+                        <div class="c-kpi c-ov-traffic" role="group" aria-labelledby="kpi-traffic-label" data-testid="kpi-traffic">
+                            <span class="c-k" id="kpi-traffic-label">Traffic</span>
+                            <span class="c-v">No requests</span>
+                            <span class="c-d c-ov-wrap" data-testid="kpi-traffic-detail">@NoTrafficDetail</span>
+                        </div>
+                    }
+                    <StatTile Label="Busiest GPU" TestId="kpi-gpu" Value="@UiFormat.Number(GpuValue)" Unit="%" Detail="@GpuDetail">
+                        <Spark><TrendLine Values="_gpuTrend" Label="@($"GPU use trend, {TrendLabel}")" TestId="kpi-gpu-trend" /></Spark>
+                    </StatTile>
+                    <StatTile Label="For a new model" TestId="kpi-memory" Value="@UiFormat.Number(_forNewModel?.GiB)" Unit="GiB" Detail="@ForNewModelDetail">
+                        <Spark><TrendLine Values="_freeTrend" Label="@($"Free memory trend, {TrendLabel}")" TestId="kpi-memory-trend" /></Spark>
+                    </StatTile>
+                </div>
+            </section>
+            <section class="c-ov-grp" aria-label="@($"Figures, last {FormatWindow(_window)}, {ScopeWords}")" data-testid="figures-window">
+                <div class="c-ov-grph"><span class="c-h3">Last @FormatWindow(_window)</span>@WindowControl()</div>
+                <div class="c-figs c-ov-grpt" style="--n:2">
+                    <StatTile Label="Failed requests" TestId="kpi-errors" Value="@UiFormat.Number(FailedPercent)" Unit="%" Detail="@FailedDetail"
+                              Tone="@(FailedPercent > ModelTable.ErrorWarnPercent ? Tone.Busy : Tone.Idle)">
+                        <Spark><TrendLine Values="_errTrend" Label="@($"Failed requests trend, {TrendLabel}")" TestId="kpi-errors-trend" /></Spark>
+                    </StatTile>
+                    <StatTile Label="First token p95" TestId="kpi-ttft" Value="@UiFormat.Latency(_windowTtft).Value" Unit="@UiFormat.Latency(_windowTtft).Unit" Detail="@FirstTokenDetail">
+                        <Spark><TrendLine Values="_ttftTrend" Label="@($"First token trend, {TrendLabel}")" TestId="kpi-ttft-trend" /></Spark>
+                    </StatTile>
+                </div>
+            </section>
         </div>
+    };
+
+    /// <summary>
+    /// The time window: the windowed figures, the chart, the speeds' trends and Service level follow it (the history
+    /// keeps one hour). Off without history, pointing at the notice that says why. It carries the one-time tip only while
+    /// the verdict is green (common change 9).
+    /// </summary>
+    private RenderFragment WindowControl() => __builder =>
+    {
+        <div class="c-seg c-ov-win" role="group" aria-label="@(_history is null ? "Time window, off without history" : "Time window")" data-testid="window-selector"
+             data-tip="@(TipMayShow ? "overview" : null)">
+            @foreach (var window in Windows)
+            {
+                int minutes = (int)window.TotalMinutes;
+                if (_history is null)
+                {
+                    <button type="button" disabled aria-describedby="@WindowWhyId" data-testid="@($"window-{minutes}")">@FormatWindow(window)</button>
+                }
+                else
+                {
+                    <button type="button" aria-pressed="@(window == _window ? "true" : "false")" data-testid="@($"window-{minutes}")" @onclick="() => SelectWindow(window)">@FormatWindow(window)</button>
+                }
+            }
+        </div>
+    };
+
+    /// <summary>The Models card (lists package's ModelTable), or what it needs: history, or a node that is approved.</summary>
+    private RenderFragment ModelsCard() => __builder =>
+    {
+        if (_history is null)
+        {
+            <Card Span="0" Title="Models" Note="needs monitoring history" Label="Models, no history" TestId="model-table">
+                <Actions><ActionButton Small="true" Href="models" Icon="layers" TestId="model-table-all">All models</ActionButton></Actions>
+                <ChildContent>
+                    <EmptyState Title="No speeds without history" Icon="activity" TestId="leaderboard-no-history">
+                        <ChildContent>Speed, Running · queued, KV cache and First token come from the samples monitoring keeps. State, memory and the router counts of every model are on All models.</ChildContent>
+                        <Actions><ActionButton Href="services">Open Services</ActionButton></Actions>
+                    </EmptyState>
+                </ChildContent>
+            </Card>
+        }
+        else if (ScopedPending)
+        {
+            <Card Span="0" Title="Models" Note="@ModelsNote" Label="@($"Models, {SelectedNodeName}")" TestId="model-table">
+                <Actions><ActionButton Small="true" Href="models" Icon="layers" TestId="model-table-all">All models</ActionButton></Actions>
+                <ChildContent>
+                    <EmptyState Title="@($"No model is placed on {SelectedNodeName}")" TestId="leaderboard-pending">
+                        <ChildContent>@SelectedNodeName waits for approval. A pending node cannot take a model.</ChildContent>
+                        <Actions><ActionButton Href="@ObjectLinks.Node(_nodeId)">Review @SelectedNodeName</ActionButton></Actions>
+                    </EmptyState>
+                </ChildContent>
+            </Card>
+        }
+        else
+        {
+            <ModelTable @ref="_table" Rows="_tableRows" NotRunning="_off" SelectedId="@_selectedModelId" SelectedIdChanged="OnModelSelected" Charted="_charted"
+                        OnStart="OpenStartAsync" OnCancelStart="CancelStart" Note="@(Scoped ? SelectedNodeName : MultiNode ? "every node" : "this host")" WindowLabel="@TrendLabel" ShowNode="MultiNode" Now="_now"
+                        EmptyText="@(Scoped ? $"No model is Ready on {SelectedNodeName}." : MultiNode ? "No model is Ready on any node." : "No model is Ready.")" />
+        }
     };
 
     /// <summary>The Nodes card: every node as a row, or the scoped (or only) node with its history under the row.</summary>
@@ -1989,7 +2054,8 @@
         string? platform = only is null ? null : string.Join(" · ", new[] { only.Os, only.MemoryModel?.ToString().ToLowerInvariant() }.Where(p => !string.IsNullOrEmpty(p)));
         string title = !one ? "Nodes" : only is { Known: true } ? only.Name : "This host";
         string note = !one
-            ? $"{_fleet.Nodes.Count(n => n.IsServing)} of {_allRows.Count} online · scope a node for its history"
+            // The one node sentence and the telemetry label (common change 4), as the verdict words them.
+            ? $"{VerdictWords.NodeSentence(_fleet)} · {VerdictWords.MemoryCoverage(_fleetMemoryNodes, _scopeNodeCount)} · scope a node for its history"
             : string.Join(" · ", new[] { platform, FirstRun && !Scoped ? null : $"last {FormatWindow(_window)}" }.Where(p => !string.IsNullOrEmpty(p)));
         <NodeTable Lines="_lines" Title="@title" Note="@note" Label="@(one ? $"{title} and its history" : "Nodes")" Full="one" Now="_now">
             <Actions>
