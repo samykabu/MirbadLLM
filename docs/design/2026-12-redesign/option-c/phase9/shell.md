@@ -51,8 +51,8 @@ page's own copies of what the bar now holds (section 5).
 | `Heading(VerdictLevel, FleetStatus)` | "Serving interrupted", "1 needs you" / "5 need you", "Model states not read", or `CalmHeading` |
 | `CalmHeading(ModelCounts)` | "All 4 models Ready", "1 model Ready", "3 of 4 models Ready" (one starting), "No model is running", "No models yet" |
 | `CountParts(ModelCounts, paused, blocked)` / `CountSentence(...)` | "4 Ready · 1 failed · 1 starting · 12 stopped (1 paused, 1 start blocked)"; also "stopping" and "not reported" when there are any |
-| `StoppedHeld(LiveSnapshot?)` | `(Paused, Blocked)`: stopped models an open window pauses (`MaintenanceScope.WindowFor`), stopped models with `ImageChanged` |
-| `NodeSentence(FleetStatus)` | "4 online · 1 offline · 1 awaiting approval" (degraded, draining, incompatible, pending takeover named too); "Nodes not read"; "no node yet" |
+| `StoppedHeld(LiveSnapshot?)` | `(Paused, Blocked)`: stopped models an open window lists in `PausedModelIds` (`PausedBy`), stopped models with `ImageChanged` |
+| `NodeSentence(FleetStatus)` | "4 online · 1 offline · 1 awaiting approval" (degraded, draining, incompatible, pending takeover named too); "Nodes not read"; "no node yet" (the amber and red verdict leave the node part out when there is no node and none pending, as green does: a single-box install) |
 | `NodeLine(FleetStatus)` | "2 nodes online" when every node is online and none waits, else "Nodes: " + `NodeSentence` |
 | `MemoryCoverage(reporting, enrolled)` | "4 of 5 nodes report memory", "1 of 1 node reports memory", "no node reports memory" |
 | `Showing(name)` | "Showing demo-dgx" |
@@ -89,7 +89,7 @@ flex row that wraps. Give it a full-width place (`c-s12`, or outside a grid in t
   `span.c-seg[data-testid=subnav-scope]` with `subnav-scope-all` ("All nodes · N") and `subnav-scope-{nodeId}`
   (pressing the scoped node again clears the scope); above four `select[data-testid=subnav-scope-select]`
   ("All nodes · 6", "demo-dgx · Online", …) and, while scoped, `button[data-testid=subnav-scope-reset]` ("All nodes").
-- `subnav-updated` (a `LiveStamp` on `ShellStatus.At`), `subnav-chat`, `subnav-connect`, `subnav-run`,
+- `subnav-updated` (a `LiveStamp` on the last `ShellStatus` reading without an error), `subnav-chat`, `subnav-connect`, `subnav-run`,
   `subnav-add-model` (`c-btn--primary`, `data-tour="add-model"`).
 - **Hook the page must keep:** Scope only changes the address (`?node=<id>`, removed for All nodes; other query keys
   kept; the history entry is replaced, as the page's own control did). `Dashboard` follows it through
@@ -126,7 +126,9 @@ layout's address; on the Overview the banner draws nothing (null shows it).
   there are any ("12 stopped · 2 nodes online · Nothing needs you"); the calm demo reads exactly "All 4 models Ready ·
   2 nodes online · Nothing needs you".
 - **Paused and start blocked** are not FleetStatus counts. `VerdictWords.StoppedHeld` reads them from the same snapshot
-  with the product's rules (`MaintenanceScope.WindowFor`, `ModelStatus.ImageChanged`), among Stopped models only. If
+  with two rules, among Stopped models only: paused is a model a window lists in `PausedModelIds` (`VerdictWords.PausedBy`,
+  the same rule as the Models row; a global or node window pauses nothing it does not list), start blocked is
+  `ModelStatus.ImageChanged`. If
   the lists package wants them in `FleetStatus` (its file), the verdict can take them from there.
 - **Node words:** "awaiting approval" for a pending node (the spec's word; `StateBadge` says "Pending approval").
 - **Scope's segmented buttons** print the state word only for a node that is not Online (`NodeSelector.StateSuffix`,
@@ -137,12 +139,16 @@ layout's address; on the Overview the banner draws nothing (null shows it).
   200 px select "All nodes · 6" with its caret, 26 px tall, then the clock and "Updated 2s ago". The built one is the
   same (`shell-overview-busy-1366.png`); the select is `c-input` at the bar's 26 px.
 - **The bar wraps below 1101 px**, as the mockup's does: three rows at 400 px (Scope; Updated, Try a model, Connect a
-  client; Run a model, Add model), the order of the mockup at 400. From 641 to 1100 px the wrapped bar scrolls away
-  with the page (it is not sticky there) and `--c-bars` is the top bar alone, so nothing fixed sits under a bar of
-  unknown height. From 1101 px it is one sticky row of 36 px, as every other bar. Four nodes with long names can wrap it
-  above 1100 px; the demo never does.
+  client; Run a model, Add model), the order of the mockup at 400. From 641 to 1100 px the bar scrolls away with the
+  page (it is not sticky there) and `--c-bars` is the top bar alone. This is intended (review fix 12): the bar's height
+  there depends on what it holds (busy demo: 102 px at 700, 36 px at 1000; three rows with more nodes), CSS cannot know
+  it, and `--c-bars` places the fixed connection banner, so a pinned bar would need a script to measure it after every
+  change. Pinned, it would also keep 146 px of a 700 px wide window covered (top bar 44 + bar 102). From 1101 px it is
+  one sticky row of 36 px, as every other bar. Four nodes with long names can wrap it above 1100 px; the demo never
+  does.
 - **Updated** is the shell's own reading time (`ShellStatus.At`, the circuit's shared 5 s reading), drawn by
-  `LiveStamp` like the page's stamp.
+  `LiveStamp` like the page's stamp. A reading that failed (`LiveSnapshot.Error`) does not move it: it keeps the time of
+  the last whole reading (review fix 3).
 - **Service level:** Availability has no "target" word (as the mockup); Error budget and Latency say "target under …".
   The help now gives the three thresholds and says "first token p95". The latency value is "—" with "no latency
   samples" beside it (the mockup's form; no dash stands alone).
@@ -150,7 +156,8 @@ layout's address; on the Overview the banner draws nothing (null shows it).
   smaller value. A smaller value needs a font rule in `c.css` (section 5). The label "whole fleet · never scoped" is the
   page's `Note`, as today.
 - **Timing of the notice on the Overview:** the banner reads the windows every 2 s; the verdict shows them from the
-  page's 5 s reading, and not before the first reading (the loading skeleton). On every other page nothing changed.
+  page's 5 s reading. Before the first reading (the loading skeleton) the verdict is drawn only when a window is open,
+  from `IMaintenanceMode.Active`, with its notice and no counts (review fix 2). On every other page nothing changed.
 
 ## 4. Coverage
 

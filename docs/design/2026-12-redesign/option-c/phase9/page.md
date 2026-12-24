@@ -32,7 +32,11 @@ The page now, top to bottom (1366 px):
   Load; Nodes takes 12 columns. `data-layout="calm|busy"` on `overview-v3` says which.
 - **1100 px and narrower**: one column in the order verdict, Needs you, Load, Models, Nodes, Service level, Fleet
   totals. **760 px and narrower**: the figures go two by two, the chart is 120 px.
-- Every column is its own stack (`align-items: start` on the grid); no card is stretched to its neighbour.
+- **Markup order is that reading order** (review fix 4): the cards are flat cells of one 12-column grid, `c-ov-o1` to
+  `c-ov-o6` (Needs you, Load, Models, Nodes, Service level, Fleet totals), in the loaded page and in the skeleton. From
+  1101 px each cell has an explicit `grid-column` and `grid-row`; calm uses `grid-template-rows: auto 1fr` so Load spans
+  rows 1 and 2 and Service level sits right under Needs you. No CSS `order` is left. 1366 and 1920 px look as before.
+- Every cell is its own stack (`align-items: start` on the grid); no card is stretched to its neighbour.
 
 Measured (Playwright, `document.documentElement.scrollHeight`):
 
@@ -65,8 +69,10 @@ legend's first lines, and all five Needs you items with In progress starting at 
   `dashboard-updated`, `all-models`, `add-model` (the second bar has `subnav-add-model`), `scope-row`, `scope-track`,
   `node-option-*` (on the Overview), `overview-next`, `next-models`, `kpi-ready`.
 - **`Dashboard.LargestForNewModel(IEnumerable<NodeGroupView>)`** (public static): the largest single place after its
-  reserve, `(GiB, "node" or "node GPU i")`, skipping nodes that are not live; the Nodes card's bar rule.
+  reserve, `(GiB, "node" or "node GPU i")`, skipping nodes that are not live; the Nodes card's bar rule. A Discrete
+  node that reports no GPU is skipped (review fix 8): its host RAM is not where a model runs.
 - **`VerdictWords.PausedBy(windows, model)`**: the one paused rule (section 3).
+- **`NodeTable.NeedsYouShown`**, **`ModelTable.FocusStartedAsync`**, `model-off-act-{id}`: lists.md.
 - **`MaintenanceNotice.Short`** and **`OverviewVerdict.Short`** (bool): one sentence per window, same buttons.
 - **`SignalChart.BeginFraction`** (double?): where readings begin on the axis, null when they fill it.
 - **Test helper** `tests/.../Web/OverviewScope.cs`: `OverviewScope.To(cut, node)` scopes the page the way the second
@@ -76,13 +82,12 @@ legend's first lines, and all five Needs you items with In progress starting at 
 
 Decisions:
 
-- **One paused rule** (item 4): `VerdictWords.PausedBy` is the router's own rule (`MaintenanceScope.WindowFor`: the
-  models a window lists, else a global window, the model under test, or a non-exempt model on the window's node). The
-  verdict's "(N paused)" and the Models card's "paused, clients get 503" both use it, for stopped models. The verdict
-  used this rule already; the Models row used only a window's explicit list. Consequences: a stopped model under test
-  shows "paused" and Open job in place of a disabled Start ("A job is measuring it"); during a global window
-  (benchmark of P1 kind, or recovery mode) every stopped model is paused and leaves the closed Stopped section. Test:
-  `OnePausedRule_TheVerdictCountsWhatTheModelsCardFlags`, `TheVerdict_TellsARestorationInOneSentence_…`.
+- **One paused rule** (item 4, changed by review fix 1): paused is a stopped model a window lists in
+  `PausedModelIds`, the models the job stopped (`VerdictWords.PausedBy`). The verdict's "(N paused)" and the Models
+  card's "paused, clients get 503" both use it. A global or node window pauses nothing it does not list, so ordinary
+  stopped models stay in the closed section with Start; a stopped model under test keeps a disabled Start with "A job
+  is measuring it" (the router's `MaintenanceScope.WindowFor` still decides who gets 503 while a model runs). Tests:
+  `OnePausedRule_TheVerdictCountsWhatTheModelsCardFlags`, `ModelsThatAreNotRunning_…` (global window).
 - **First token p95 for the window**: engines keep no histogram per window, so the figure is the highest per-sample
   p95 of any model in the window (and the latest), with that model's name.
 - **The window** changes the two windowed figures, the chart, the strips and Service level. The "Now" figures keep
@@ -90,7 +95,8 @@ Decisions:
   card's Requests stay "since start".
 - **No traffic**: the Now group shows one "Traffic · No requests" figure (two columns wide) in place of Generation and
   Requests; the window's two figures stay with a dash and what they count, because the window can hold traffic the
-  latest reading does not.
+  latest reading does not. The choice reads the latest reading only (generation, requests, a measured error rate), so
+  the 5 / 15 / 60 control never swaps the Now tiles (review fix 7).
 - **Service level's note** says "no failure in the window" from the router's finished requests when no engine reports
   finish reasons (the fake engines do not), as the mockup shows.
 - **All models once**: the head of the Models card in every state; the "No history" empty state lost its own "Open
@@ -104,7 +110,8 @@ Differences from `v3.html` / `v3-calm.html`, each with its reason:
 1. The 5 / 15 / 60 control heads the "Last 15 min" group, not the Load card's head: the task says the control heads
    the windowed group, and it keeps the control beside the figures it changes.
 2. The figures are two sunken `c-figs` groups (the house component), not one bordered strip of six cells.
-3. The GPU legend has one row per GPU; the mockup joins rows with the same figures ("demo-pc GPU 0, GPU 1").
+3. The GPU legend has one row per GPU, name and figures with no colour swatch (the strips have no series colour;
+   review fix 11); the mockup joins rows with the same figures ("demo-pc GPU 0, GPU 1").
 4. Nodes card note: "4 online · 1 offline · 1 awaiting approval · 4 of 5 nodes report memory · scope a node for its
    history"; the mockup has the coverage only. The task (item 9) asks for `NodeSentence` and `MemoryCoverage` there.
 5. Node order in the Nodes card and the cause texts in Needs you are the lists package's (pending node first, then
@@ -245,8 +252,8 @@ Seen in the browser (Playwright screenshots, compared side by side with `shots/v
   was sent.
 - `/?added=fake-coder`: the notice under the verdict with Go to Models, Tune it, Benchmark.
 - First run (`DEMO_STATES=empty`) at 1366 and 400.
-- Keyboard at 1366: after the bars, Tab reaches the verdict's link and buttons, the Load card's (i), the three window
-  buttons, then Needs you, in that order; every stop has a visible focus ring.
+- Keyboard at 1366: after the bars, Tab reaches the verdict's link and buttons, then Needs you, then the Load card's
+  (i) and the three window buttons (markup order since review fix 4); every stop has a visible focus ring.
 
 Not seen in a browser (the demo cannot produce them), by test only: the loading state, a failed read (red notice),
 no monitoring history, a start error, a stopped model under test.
