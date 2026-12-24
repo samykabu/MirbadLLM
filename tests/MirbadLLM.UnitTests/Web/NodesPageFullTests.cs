@@ -192,7 +192,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
 
-        _auth!.SetNotAuthorized();
+        await _ctx.Services.GetRequiredService<UserAccounts>().ChangePasswordAsync(TestAdmin.User, TestAdmin.Password, "another-password"); // ends every session
         cut.ClickAt("[data-testid=add-node-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", Text(cut, "add-node-error"), StringComparison.Ordinal), Wait);

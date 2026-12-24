@@ -300,7 +300,7 @@ public sealed class BackupPageTests : IDisposable
         var cut = ctx.Render<Backup>();
 
         cut.ClickAt($"[data-testid='delete-{written.FileName}']");
-        page.Auth.SetNotAuthorized(); // the session ends with the dialog open
+        page.Reauth.SessionEnded = true; // with the dialog open
         cut.ClickAt("[data-testid=delete-file-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=delete-file-dialog-refusal]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
@@ -662,7 +662,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("mounts //192.0.2.200/backups/mirbadllm at /srv/mirbadllm/backups on dgx", plan, StringComparison.Ordinal);
         Assert.Contains("Existing local backups stay on the local disk underneath", plan, StringComparison.Ordinal);
         Assert.False(cut.Find("[data-testid=destination-save-confirm]").HasAttribute("disabled"));
-        if (!signedIn) page.Auth.SetNotAuthorized(); // the session ends with the dialog open
+        reauth.SessionEnded = !signedIn; // with the dialog open
         cut.ClickAt("[data-testid=destination-save-confirm]");
         if (!signedIn)
         {

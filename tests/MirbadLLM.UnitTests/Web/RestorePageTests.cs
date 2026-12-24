@@ -201,7 +201,7 @@ public sealed class RestorePageTests : IDisposable
 
         cut.ClickAt("[data-testid=restore-button]");
         Assert.False(cut.Find("[data-testid=confirm-restore]").HasAttribute("disabled"));
-        if (!signedIn) page.Auth.SetNotAuthorized(); // the session ends with the dialog open
+        reauth.SessionEnded = !signedIn; // with the dialog open
         cut.ClickAt("[data-testid=confirm-restore]");
         if (!signedIn)
         {

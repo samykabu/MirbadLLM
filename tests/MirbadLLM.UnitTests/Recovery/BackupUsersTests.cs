@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
+using MirbadLLM.Pki;
 using MirbadLLM.Orchestration.Recovery;
 using MirbadLLM.UnitTests.Downloads.Fakes;
 using MirbadLLM.UnitTests.Router.Fakes;
@@ -72,7 +73,9 @@ public sealed class BackupUsersTests : IDisposable
         using var recovery = new FleetRecovery(At(data), Options.Create(new RecoveryOptions()), Options.Create(new MasterPkiOptions()),
             TimeProvider.System, NullLogger<FleetRecovery>.Instance, bootstrapNodeId: "dgx");
 
-        var result = await recovery.InstallAsync(backup with { Nodes = [], Master = new BackupMasterInfo(Guid.NewGuid().ToString("N"), 1) }, BackupService.DecryptSecrets(backup, Passphrase));
+        using var ca = CertificateAuthority.Create(TimeProvider.System);
+        var secrets = BackupService.DecryptSecrets(backup, Passphrase)! with { Pki = new BackupPkiSecrets { CaCertPem = ca.CertificatePem, CaKeyPem = ca.ExportPrivateKeyPem() } };
+        var result = await recovery.InstallAsync(backup with { Nodes = [], Master = new BackupMasterInfo(Guid.NewGuid().ToString("N"), 1) }, secrets);
 
         Assert.Contains(result.Notes, n => n.StartsWith("Console users restored: 3.", StringComparison.Ordinal));
         var accounts = TestAdmin.Accounts(adminPassword: null, data); // this master has no admin password

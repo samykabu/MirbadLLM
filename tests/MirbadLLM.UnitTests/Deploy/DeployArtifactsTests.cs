@@ -336,6 +336,7 @@ public sealed partial class DeployArtifactsTests
             ("MirbadLLM__Almanac__", [typeof(MirbadLLM.Orchestration.Benchmarking.AlmanacOptions)]),
             ("MirbadLLM__Backup__", [typeof(BackupOptions)]),
             ("MirbadLLM__Enrollment__", [typeof(EnrollmentOptions)]),
+            ("MirbadLLM__Mail__", [typeof(MirbadLLM.Web.MailOptions)]),
             ("MirbadLLM__Nodes__", [typeof(RegistryMigrationOptions.NodesSettings)]),
             ("MirbadLLM__Pki__", [typeof(MasterPkiOptions)]),
             ("MirbadLLM__", [typeof(MirbadLLMOptions), typeof(AuthOptions)]),

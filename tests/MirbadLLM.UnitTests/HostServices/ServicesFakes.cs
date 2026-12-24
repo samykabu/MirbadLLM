@@ -272,6 +272,9 @@ internal sealed class FakeReauth : IAdminReauthenticator
 
     public bool Exhausted { get; set; }
 
+    /// <summary>The user signed out, or their role or password changed, while the page was open.</summary>
+    public bool SessionEnded { get; set; }
+
     public int Calls { get; private set; }
 
     public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user)
@@ -287,6 +290,6 @@ internal sealed class FakeReauth : IAdminReauthenticator
             return AdminReauthOutcome.RateLimited;
         }
 
-        return user?.Identity?.IsAuthenticated == true ? AdminReauthOutcome.Verified : AdminReauthOutcome.LoginRequired;
+        return !SessionEnded && user?.Identity?.IsAuthenticated == true ? AdminReauthOutcome.Verified : AdminReauthOutcome.LoginRequired;
     }
 }

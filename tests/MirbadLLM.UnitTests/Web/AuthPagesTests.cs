@@ -44,7 +44,8 @@ public sealed class AuthPagesTests
         using var factory = new AuthWebFactory();
         using var client = factory.CreateClient();
 
-        var cut = new BunitContext().Render(builder => builder.AddMarkupContent(0, client.GetStringAsync("/login", Ct).GetAwaiter().GetResult()));
+        string login = await client.GetStringAsync("/login", Ct);
+        var cut = new BunitContext().Render(builder => builder.AddMarkupContent(0, login));
         Assert.Equal("forgot-password", cut.Find("[data-testid=login-forgot]").GetAttribute("href"));
 
         string html = await client.GetStringAsync("/forgot-password", Ct);

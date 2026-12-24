@@ -129,7 +129,7 @@ public sealed class AuditExitTests
         Assert.Equal(actor, Line(AuditActions.NodeUndrain, "pc", AuditResults.Succeeded).Actor);
         string actor2 = Line(AuditActions.FencingTakeover, null, AuditResults.Succeeded).Actor;
         Assert.StartsWith("user:", actor2, StringComparison.Ordinal);
-        Assert.NotEqual(actor, actor2); // one actor per session (D81)
+        Assert.Equal(actor, actor2); // the same user in another session
         Line(AuditActions.Restore, null, AuditResults.Succeeded);
         Assert.Equal(AuditActors.Config, Line(AuditActions.PkiCaRotation, null, AuditResults.Succeeded, l => l.Detail?.Contains("started", StringComparison.Ordinal) == true).Actor);
         Line(AuditActions.PkiCaRotation, null, AuditResults.Succeeded, l => l.Target == rotation.RotationId && l.Actor == AuditActors.SystemPki);

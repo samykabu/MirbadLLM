@@ -287,6 +287,8 @@ def main(argv):
                                 except Exception:
                                     note(route, key, "dead", [f"opener #{i} could not be pressed (covered or off screen)"])
                                     open_route(page, opt["url"], route)
+                    if page.locator("[data-testid=needs-role]").count():
+                        errs[:] = [e for e in errs if "403 (Forbidden)" not in e]  # the page's own answer to this role
                     note(route, key, "error", list(dict.fromkeys(errs)))
                 if theme == "dark" and w == 1366:
                     for route in others:

@@ -181,7 +181,7 @@ sign_in() {
     cat <&3
   } 3<>"/dev/tcp/127.0.0.1/$PORT")"
   COOKIE="$(sed -n 's/^[Ss]et-[Cc]ookie: \(.AspNetCore.Cookies=[^;]*\);.*/\1/p' <<<"$reply" | head -n 1)"
-  [[ -n "$COOKIE" ]] && http GET /api/status >/dev/null
+  [[ -n "$COOKIE" ]] && http GET /api/nodes >/dev/null
 }
 
 wait_until() { # <seconds> <what> <command...>
