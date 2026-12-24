@@ -385,6 +385,10 @@ public sealed class OverviewWidgetsTests
         Assert.Contains("not reported", cut.Find("[data-testid=stamina-embed-small]").TextContent, StringComparison.Ordinal);
         Assert.Contains("97 % left", cut.Find("[data-testid=stamina-embed-small]").TextContent, StringComparison.Ordinal); // 30 ms against 1 s
         Assert.Equal("12 / 30 ms", cut.Find("[data-testid=kpi-ttft-embed-small]").TextContent);
+        // The page's words (phase 9): First token and Running · queued, never TTFT or "waiting".
+        Assert.Equal("Running · queued", cut.Find("[data-testid=readout-load] .c-k").TextContent);
+        Assert.DoesNotContain("TTFT", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("waiting", string.Concat(cut.Nodes.Select(n => n.TextContent)), StringComparison.Ordinal);
         Assert.Equal("stop 13 · length 1 /min", cut.Find("[data-testid=kpi-finish-embed-small]").TextContent);
         // A latency the engine did not measure is said in words, never as a pair of dashes (missed.md 20).
         Assert.Equal(3, cut.FindAll("dd").Count(d => d.TextContent == "not measured")); // inter-token, end to end, queue
