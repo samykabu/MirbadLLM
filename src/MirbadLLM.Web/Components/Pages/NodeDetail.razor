@@ -484,7 +484,7 @@ else
                 {
                     <EmptyState Title="No model is placed on this node" Icon="layers" TestId="node-models-empty">
                         <ChildContent>Add a model on @row.Id, or choose this node in a model's placement.</ChildContent>
-                        <Actions><ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)">Add model on this node</ActionButton></Actions>
+                        <Actions><ActionButton Needs="UserRole.Operator" Kind="ButtonKind.Primary" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)">Add model on this node</ActionButton></Actions>
                     </EmptyState>
                 }
                 else

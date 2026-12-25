@@ -141,7 +141,9 @@ public sealed class ConsoleRequirementHandler(UserAccounts accounts) : Authoriza
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ConsoleRequirement requirement)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (accounts.RoleOf(context.User) is { } role && role >= Needed(context.Resource as HttpContext))
+        var http = context.Resource as HttpContext;
+        // Blazor's script asks for its list of start-up modules on the sign-in pages too; a redirect there is a script error.
+        if ((accounts.RoleOf(context.User) is { } role && role >= Needed(http)) || http?.Request.Path == "/_blazor/initializers")
         {
             context.Succeed(requirement);
         }

@@ -46,6 +46,12 @@ public sealed partial class UserFormsTests
         using var factory = new AuthWebFactory { AdminPassword = null, SeedUsers = false };
         using var client = Client(factory);
         Assert.Equal(HttpStatusCode.Unauthorized, await ApiAsync(client));
+        Assert.StartsWith("[", await client.GetStringAsync("/_blazor/initializers", Ct), StringComparison.Ordinal); // the sign-in pages load Blazor's script
+        using (var circuit = await client.PostAsync("/_blazor/negotiate?negotiateVersion=1", null, Ct))
+        {
+            Assert.NotEqual(HttpStatusCode.OK, circuit.StatusCode);
+        }
+
         using (var login = await client.GetAsync("/login", Ct))
         {
             Assert.EndsWith("/first-admin", login.Headers.Location!.OriginalString, StringComparison.Ordinal);

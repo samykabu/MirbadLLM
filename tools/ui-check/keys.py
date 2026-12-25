@@ -29,7 +29,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-from signin import sign_in
+from signin import USER, sign_in
 
 import contrast
 
@@ -204,8 +204,9 @@ def check_find(run):
     s = run.state()
     run.ok("find", "Ctrl K opens Find with the focus in its field", s["find"] and s["focus"] == "find-input", str(s))
     options_ = page.locator("[data-find-list] [role=option]")
-    run.ok("find", "it lists pages, models, nodes and actions",
-           all(page.locator(f"[data-find-in={g}]").count() > 0 for g in ("go", "models", "nodes", "actions")))
+    run.ok("find", "it lists pages, models and nodes",
+           all(page.locator(f"[data-find-in={g}]").count() > 0 for g in ("go", "models", "nodes")))
+    run.ok("find", "it lists the actions of the role; a Viewer has none on the Overview", (page.locator("[data-find-in=actions]").count() > 0) == (USER != "viewer"))
     first = options_.first.get_attribute("id")
     run.ok("find", "the first line is the current one", page.locator("#find-input").get_attribute("aria-activedescendant") == first)
     run.press("ArrowDown")

@@ -119,7 +119,9 @@ JS = r"""(rebuilt) => {
   }
   // no dead ends: an empty state and a failed reading offer the next step
   for (const el of all('.c-empty, [data-region=error]')) {
-    if (vis(el) && !el.querySelector('a[href], button:not([disabled])'))
+    // a role that may not take the step reads which one may ("Needs the Operator role"): that is its next step
+    const asks = [...el.querySelectorAll('[aria-describedby]')].some(b => b.getAttribute('aria-describedby').split(' ').some(id => /^Needs the \w+ role/.test(document.getElementById(id)?.textContent.trim() ?? '')));
+    if (vis(el) && !asks && !el.querySelector('a[href], button:not([disabled])'))
       out.dead.push(`no next step in ${el.matches('.c-empty') ? 'the empty state' : 'the error state'}: "${el.textContent.trim().slice(0, 40)}"`);
   }
   // sideways scrolling inside a card at desktop widths hides columns (XC-11)
@@ -139,7 +141,7 @@ JS = r"""(rebuilt) => {
 
 KINDS = ("wide", "align", "clip", "dead")
 SWITCHES = "[role=tab]:visible:not([disabled]), .c-seg button:visible:not([disabled])"  # a switch that is off says why (the dead rule) and cannot be pressed
-OPENERS = "[aria-haspopup=dialog]:visible:not([disabled])"  # an opener that is off is checked by "dead" (its reason), not pressed
+OPENERS = "[aria-haspopup=dialog]:visible:not(:disabled)"  # an opener that is off is checked by "dead" (its reason), not pressed
 OPENED = "dialog[open], .c-drawer.c-open"
 
 
@@ -270,6 +272,9 @@ def main(argv):
                                 loc = page.locator(OPENERS).nth(i)
                                 try:
                                     label = (loc.get_attribute("aria-label") or loc.text_content() or "").strip()[:24]
+                                    if loc.get_attribute("data-password-ask") is not None:
+                                        for n, field in enumerate(page.locator("input[type=password]:visible").all()):
+                                            field.fill("not-sent-current" if n == 0 else "not-sent-password")  # it asks only when the fields are filled; Esc below sends nothing
                                     loc.click(timeout=2000)
                                     page.wait_for_timeout(300)
                                     if page.locator(OPENED).count() == 0:
