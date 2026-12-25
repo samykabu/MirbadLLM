@@ -1374,7 +1374,7 @@ public sealed class ProcessRuntimeDriverTests
         }
 
         var watch = Stopwatch.StartNew();
-        while (!File.Exists(path + ".1") && watch.Elapsed < Wait)
+        while ((!File.Exists(path + ".1") || new FileInfo(path).Length >= 4096) && watch.Elapsed < Wait) // the truncation ends the rotation
         {
             await Task.Delay(20);
         }
