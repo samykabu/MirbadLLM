@@ -45,7 +45,7 @@ public sealed partial class MirbadMcpTools(
     public const string PlanningGuide =
         "Planning a model deployment. Check mirbad_list_recipes first. For a matching recipe, preview its target with mirbad_preview_recipe, then use mirbad_install_recipe. " +
         "(1) Call mirbad_list_node_runtimes first: a node only runs the runtimes it reports, and a node with discrete GPUs needs gpuIndices. " +
-        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. thinkingOff lowestEffort (what a request that turns thinking off sends) works on vllm, llamacpp, sglang and basalt. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching works on vllm. " +
+        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. thinkingOff lowestEffort (what a request that turns thinking off sends) works on vllm, llamacpp, sglang and basalt. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching and reasoningParser work on vllm. " +
         "Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold. " +
         "sglang needs a speculativeMethod such as DFLASH, EAGLE3, STANDALONE or NGRAM. llamacpp takes a draft GGUF with draftFolder and draftFile and reads the method from that file. " +
         "tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter. TensorFold reads draft depth from the checkpoint. " +
@@ -281,6 +281,7 @@ public sealed partial class MirbadMcpTools(
         [Description(ThinkingOffHelp)] string? thinkingOff = null,
         [Description(SpecDepthHelp)] int? specDepth = null,
         [Description("Hugging Face revision for draftRepoId. Omit to use that repository’s default revision.")] string? draftRevision = null,
+        [Description(ReasoningParserHelp + " Omit for qwen3.")] string? reasoningParser = null,
         CancellationToken ct = default)
     {
         RequireOperator();
@@ -304,7 +305,8 @@ public sealed partial class MirbadMcpTools(
         if (draftRepoId is not null && (draftFolder is null || !RepoIdRegex().IsMatch(draftRepoId)))
             throw new McpException("draftRepoId must be a Hugging Face owner/repository identifier and needs draftFolder.");
         ValidateSettings(image, imageDigest, extraArgs, kvCacheDtype, speculativeMethod);
-        RefuseIgnoredSettings(runtime, modelFile, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput, reasoningEffort, specDepth);
+        RefuseIgnoredSettings(runtime, modelFile, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput, reasoningEffort, specDepth, reasoningParser);
+        RefuseTwoReasoningParsers(reasoningParser, extraArgs);
         if (await models.GetAsync(modelId, ct).ConfigureAwait(false) is not null)
             throw new McpException($"Model '{modelId}' already exists; choose another id.");
 
@@ -385,6 +387,7 @@ public sealed partial class MirbadMcpTools(
             _ => model with
             {
                 ExtraArgs = extraArgs ?? [],
+                ReasoningParser = ReasoningParserOf(reasoningParser, model.ReasoningParser),
                 KvCacheDtype = kvCacheDtype ?? model.KvCacheDtype,
                 EnablePrefixCaching = enablePrefixCaching ?? model.EnablePrefixCaching,
                 Image = image,
@@ -460,6 +463,7 @@ public sealed partial class MirbadMcpTools(
         [Description(EffortHelp + " Omit to keep the saved value.")] string? reasoningEffort = null,
         [Description(ThinkingOffHelp + " Takes effect at once, without a restart. Omit to keep the saved value.")] string? thinkingOff = null,
         [Description(SpecDepthHelp + " Omit to keep the saved value.")] int? specDepth = null,
+        [Description(ReasoningParserHelp + " Replaces a --reasoning-parser in the saved extra arguments. Omit to keep the saved value.")] string? reasoningParser = null,
         CancellationToken ct = default)
     {
         RequireOperator();
@@ -468,7 +472,8 @@ public sealed partial class MirbadMcpTools(
         if (servedName is not null && (string.IsNullOrWhiteSpace(servedName) || servedName.Length > 200))
             throw new McpException("servedName must be non-empty and at most 200 characters.");
         ValidateSettings(image, imageDigest, extraArgs, kvCacheDtype, speculativeMethod);
-        RefuseIgnoredSettings(before.Runtime, null, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput, reasoningEffort, specDepth);
+        RefuseIgnoredSettings(before.Runtime, null, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput, reasoningEffort, specDepth, reasoningParser);
+        RefuseTwoReasoningParsers(reasoningParser, extraArgs);
         if (before.Runtime == RuntimeKind.Basalt && before.Basalt?.Delivery == LaunchDelivery.Process && image is not null)
             throw new McpException("Native Basalt uses its installed executable. Choose a container node in the portal to change delivery.");
         if (speculativeOff && (speculativeMethod is not null || speculativeTokens is not null || draftFolder is not null))
@@ -553,7 +558,9 @@ public sealed partial class MirbadMcpTools(
             _ => after with
             {
                 Speculative = speculative,
-                ExtraArgs = extraArgs ?? before.ExtraArgs,
+                // The raw flag comes last on the command line and would win over the setting given here.
+                ExtraArgs = extraArgs ?? (reasoningParser is null ? before.ExtraArgs : WithoutReasoningParser(before.ExtraArgs)),
+                ReasoningParser = ReasoningParserOf(reasoningParser, before.ReasoningParser),
                 KvCacheDtype = kvCacheDtype ?? before.KvCacheDtype,
                 EnablePrefixCaching = enablePrefixCaching ?? before.EnablePrefixCaching,
                 Image = image ?? before.Image,
@@ -715,6 +722,27 @@ public sealed partial class MirbadMcpTools(
         _ => throw new McpException("thinkingOff must be switch or lowestEffort; no state was changed."),
     };
 
+    private const string ReasoningParserHelp = "vllm: --reasoning-parser, how the server splits thinking from the answer, such as qwen3, deepseek_r1 or muse_glimmer; off removes it. Cannot be combined with a --reasoning-parser in extraArgs.";
+
+    // "off" removes the parser; null keeps the saved one. The names are the ones the console offers.
+    private static string? ReasoningParserOf(string? parser, string? saved) => parser switch
+    {
+        null => saved,
+        "off" => null,
+        _ when VllmOptionsCatalog.ReasoningParsers.Contains(parser) => parser,
+        _ => throw new McpException($"reasoningParser must be off or one of {string.Join(", ", VllmOptionsCatalog.ReasoningParsers)}; no state was changed."),
+    };
+
+    // vLLM takes both spellings.
+    private static IReadOnlyList<string> WithoutReasoningParser(IReadOnlyList<string> args) =>
+        SmallRuntimeTuning.RemoveFlag(SmallRuntimeTuning.RemoveFlag(args, "--reasoning-parser"), "--reasoning_parser");
+
+    private static void RefuseTwoReasoningParsers(string? parser, IReadOnlyList<string>? extraArgs)
+    {
+        if (parser is not null && extraArgs is not null && WithoutReasoningParser(extraArgs).Count != extraArgs.Count)
+            throw new McpException("extraArgs carries --reasoning-parser and reasoningParser is set too; give only one of them; no state was changed.");
+    }
+
     private const string EffortHelp = "basalt: --reasoning-effort, the effort for requests that name no effort or thinking switch: none, low, medium, high, xhigh or max; default returns to the template's. Needs Basalt 0.10.0 or later.";
     private const string SpecDepthHelp = "basalt: --spec, draft depth (verify windows of at most N tokens), 0 to 16; 0 or 1 turns drafting off, -1 returns to the pack's default. Needs Basalt 0.10.0 or later.";
     private const string UnknownBasaltVersionNote = "The node's Basalt version is unknown, so the start shows whether its image takes reasoning effort and draft depth (Basalt 0.10.0 or later).";
@@ -736,7 +764,7 @@ public sealed partial class MirbadMcpTools(
             : [];
 
     // A runtime would ignore these without a word, and the caller would believe the setting took effect.
-    private static void RefuseIgnoredSettings(RuntimeKind runtime, string? modelFile, string? image, string? kv, bool? prefix, string? method, int? tokens, string? draft, string? draftFile, int? contextSize, int? parallelSlots, int? shortRead = null, string? imageInput = null, string? reasoningEffort = null, int? specDepth = null)
+    private static void RefuseIgnoredSettings(RuntimeKind runtime, string? modelFile, string? image, string? kv, bool? prefix, string? method, int? tokens, string? draft, string? draftFile, int? contextSize, int? parallelSlots, int? shortRead = null, string? imageInput = null, string? reasoningEffort = null, int? specDepth = null, string? reasoningParser = null)
     {
         var ignored = new (bool Given, bool Applies, string Name)[]
         {
@@ -754,6 +782,7 @@ public sealed partial class MirbadMcpTools(
             (imageInput is not null, runtime == RuntimeKind.Basalt, "imageInput"),
             (reasoningEffort is not null, runtime == RuntimeKind.Basalt, "reasoningEffort"),
             (specDepth is not null, runtime == RuntimeKind.Basalt, "specDepth"),
+            (reasoningParser is not null, runtime == RuntimeKind.Vllm, "reasoningParser"),
         }.Where(s => s.Given && !s.Applies).Select(s => s.Name).ToList();
         if (ignored.Count > 0)
             throw new McpException($"The {runtime} runtime does not use {string.Join(", ", ignored)}; no state was changed.");

@@ -88,8 +88,8 @@
 #
 # Every state comes from the product's own code: the same API calls and agents as the calm fleet. Some files are written
 # by hand, in the formats the product writes, because no API produces them: the record of the interrupted job of
-# "attention" with its hold on the model, the fencing file of "takeover", the suite, the jobs, their scenario runs and
-# one failed benchmark run of "jobs", and the records of "library" (each below, with the reason).
+# "attention" with its hold on the model, the fencing file of "takeover", the model store of "imagepin", the
+# suite, the jobs, their scenario runs and one failed benchmark run of "jobs", and the records of "library" (each below, with the reason).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -341,6 +341,13 @@ if has releases || has unlisted; then
     echo "    This image does not know its commit: no release is marked Running. Build it with SOURCE_REVISION, as tools/ui-check/preview.sh does for releases."
 fi
 
+# imagepin: fake-pinned is in the model store before the master starts, in the format the master writes, because only a
+# recipe image refresh sets a pin: the API ignores one it is sent. Nothing starts the model.
+if has imagepin; then
+  mkdir -p "$ROOT/master"
+  cp "$HERE/imagepin/models.json" "$ROOT/master/models.json"
+fi
+
 step "Starting the master"
 settings=()
 for i in "${!JOINERS[@]}"; do settings+=("MirbadLLM__DevJoinTokens__Nodes__$(( i + 1 ))=${JOINERS[$i]}"); done
@@ -447,14 +454,6 @@ if has runtimes; then
     wait_until 120 "the node of $pooled to accept it" http POST /api/models "$(cat "$HERE/pooling/$pooled.json")"
     echo "    $pooled"
   done
-fi
-
-if has imagepin; then
-  step "Adding a model whose image changed (DEMO_STATES=imagepin)"
-  # The definition goes through POST /api/models, which drops the pin of a model new on its node, then the same body
-  # through PUT /api/models/<id> (the API's update; the model stays on demo-dgx), which keeps it. Nothing starts it.
-  wait_until 120 "demo-dgx to accept fake-pinned" http POST /api/models "$(cat "$HERE/imagepin/fake-pinned.json")"
-  http PUT /api/models/fake-pinned "$(cat "$HERE/imagepin/fake-pinned.json")" >/dev/null || fail "fake-pinned could not be pinned"
 fi
 
 if has jobs || has library; then

@@ -992,6 +992,75 @@ public sealed class McpEndpointTests : IDisposable
         Assert.DoesNotContain("\"isError\":true", await CallTool(client, key, "mirbad_update_model", new { modelId = "nim-a", memoryBudgetGiB = 40 }), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ReasoningParser_IsSet_Kept_AndCleared_OnVllm()
+    {
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(Vllm));
+        await Deploy("plain", null);
+        await Deploy("none", "off");
+        await Deploy("glimmer", "muse_glimmer");
+        Assert.Equal(("qwen3", null, "muse_glimmer"), (await Parser("plain"), await Parser("none"), await Parser("glimmer")));
+
+        string updated = await Update(new { modelId = "plain", reasoningParser = "deepseek_r1" });
+        Assert.Contains("Reasoning parser: qwen3 \\u2192 deepseek_r1", updated, StringComparison.Ordinal);
+        await Update(new { modelId = "plain", memoryBudgetGiB = 40 });
+        Assert.Equal("deepseek_r1", await Parser("plain"));
+
+        string unknown = await Update(new { modelId = "plain", reasoningParser = "nope" });
+        Assert.Contains("reasoningParser must be off or one of", unknown, StringComparison.Ordinal);
+        Assert.Equal("deepseek_r1", await Parser("plain"));
+
+        await Update(new { modelId = "plain", reasoningParser = "off" });
+        Assert.Null(await Parser("plain"));
+
+        Task<string> Update(object arguments) => CallTool(client, key, "mirbad_update_model", arguments);
+        async Task<string?> Parser(string id) => (await Models().GetAsync(id))!.ReasoningParser;
+        async Task Deploy(string id, string? reasoningParser) => Assert.DoesNotContain("\"isError\":true",
+            await CallTool(client, key, "mirbad_deploy_model", new { modelId = id, servedName = id, repoId = "org/" + id, folder = id, nodeId = "dgx", reasoningParser }), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--reasoning-parser", "deepseek_r1")]
+    [InlineData("--reasoning-parser=deepseek_r1", null)]
+    [InlineData("--reasoning_parser", "deepseek_r1")]
+    public async Task ReasoningParser_ReplacesTheRawFlag_AndTheTwoTogetherAreRefused(string flag, string? value)
+    {
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(Vllm));
+        string[] raw = [flag, .. value is null ? Array.Empty<string>() : [value], "--some-flag", "2"];
+        await CallTool(client, key, "mirbad_deploy_model", new { modelId = "raw", servedName = "raw", repoId = "org/raw", folder = "raw", nodeId = "dgx", extraArgs = raw });
+
+        string both = await CallTool(client, key, "mirbad_update_model", new { modelId = "raw", reasoningParser = "glm45", extraArgs = raw });
+        Assert.Contains("give only one of them", both, StringComparison.Ordinal);
+        string deployed = await CallTool(client, key, "mirbad_deploy_model", new { modelId = "both", servedName = "both", repoId = "org/both", folder = "both", nodeId = "dgx", reasoningParser = "glm45", extraArgs = raw });
+        Assert.Contains("give only one of them", deployed, StringComparison.Ordinal);
+        Assert.Null(await Models().GetAsync("both"));
+        // A caller that leaves the parser alone keeps its raw flag.
+        await CallTool(client, key, "mirbad_update_model", new { modelId = "raw", memoryBudgetGiB = 40 });
+        Assert.Equal(raw, (await Models().GetAsync("raw"))!.ExtraArgs);
+
+        await CallTool(client, key, "mirbad_update_model", new { modelId = "raw", reasoningParser = "glm45" });
+        var model = await Models().GetAsync("raw");
+        Assert.Equal("glm45", model!.ReasoningParser);
+        Assert.Equal(["--some-flag", "2"], model.ExtraArgs);
+    }
+
+    [Fact]
+    public async Task ReasoningParser_IsRefused_OnARuntimeThatIgnoresIt()
+    {
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(new RuntimeCapability { Kind = RuntimeKind.Sglang, Delivery = LaunchDelivery.Container, Available = true }));
+        await CallTool(client, key, "mirbad_deploy_model", new { modelId = "sg", servedName = "sg", repoId = "org/sg", folder = "sg", nodeId = "dgx", runtime = "sglang", image = "sglang:1" });
+
+        string update = await CallTool(client, key, "mirbad_update_model", new { modelId = "sg", reasoningParser = "qwen3" });
+        string deploy = await CallTool(client, key, "mirbad_deploy_model", new { modelId = "sg2", servedName = "sg2", repoId = "org/sg2", folder = "sg2", nodeId = "dgx", runtime = "sglang", image = "sglang:1", reasoningParser = "off" });
+
+        Assert.All([update, deploy], refused => Assert.Contains("does not use reasoningParser", refused, StringComparison.Ordinal));
+        Assert.Null((await Models().GetAsync("sg"))!.ReasoningParser);
+        Assert.Null(await Models().GetAsync("sg2"));
+    }
+
     private static readonly string[] Parsers = ["--tool-call-parser", "qwen3_coder", "--reasoning-parser", "qwen3"];
     private static readonly int[] SecondGpu = [1];
     private static readonly int[] FirstGpu = [0];

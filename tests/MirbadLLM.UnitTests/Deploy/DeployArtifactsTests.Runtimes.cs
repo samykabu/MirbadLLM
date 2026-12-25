@@ -164,6 +164,39 @@ public sealed partial class DeployArtifactsTests
     private static ModelDefinition Definition(string id) =>
         JsonSerializer.Deserialize<ModelDefinition>(File.ReadAllText(RepoFile("deploy", "demo", "runtimes", id + ".json")), DemoJson)!;
 
+    /// <summary>
+    /// DEMO_STATES=imagepin: fake-pinned comes from the model store the script puts in place before the master starts (the
+    /// API ignores a sent pin), and demo-dgx lists its tag on another image, so the model says "Image changed".
+    /// </summary>
+    [Fact]
+    public async Task DemoImagePin_IsInTheStoreBeforeTheMasterStarts_AndSaysImageChanged()
+    {
+        string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
+        int seeded = script.IndexOf("cp \"$HERE/imagepin/models.json\" \"$ROOT/master/models.json\"", StringComparison.Ordinal);
+        Assert.InRange(seeded, 0, script.IndexOf("step \"Starting the master\"", StringComparison.Ordinal));
+
+        string data = Directory.CreateTempSubdirectory("mirbadllm-imagepin").FullName;
+        try
+        {
+            File.Copy(RepoFile("deploy", "demo", "imagepin", "models.json"), Path.Combine(data, "models.json"));
+            using var registry = new JsonModelRegistry(Microsoft.Extensions.Options.Options.Create(new MirbadLLMOptions { DataPath = data }));
+            var model = Assert.Single(await registry.ListAsync(TestContext.Current.CancellationToken));
+            JsonModelRegistry.Validate(model);
+            Assert.Equal(("fake-pinned", "demo-dgx", RuntimeKind.Sglang, false), (model.Id, model.Placement!.NodeId, model.Runtime, model.AutoStart));
+
+            var listed = new ImageInfo
+            {
+                Ref = Regex.Match(script, @"DevFakeRuntime__Images__0__Ref=([^\s)]+)").Groups[1].Value,
+                Id = Regex.Match(script, @"DevFakeRuntime__Images__0__Id=([^\s)]+)").Groups[1].Value,
+            };
+            Assert.Equal(new ImageChange(model.Container!.PinnedImageId!, listed.Id!), ImageChange.Of(model, [listed]));
+        }
+        finally
+        {
+            Directory.Delete(data, recursive: true);
+        }
+    }
+
     private static DevFakeRuntimeOptions FakeOf(string nodeId)
     {
         var fake = new DevFakeRuntimeOptions();

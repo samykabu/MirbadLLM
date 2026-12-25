@@ -76,9 +76,9 @@ public static class AdminApiEndpoints
                     extensions: new Dictionary<string, object?> { ["code"] = ErrorCodes.PlacementRequired });
             }
 
-            model = placed;
             try
             {
+                model = placed with { Container = KeepPin(placed.Container, (await registry.GetAsync(placed.Id, ct))?.Container) };
                 await registry.UpsertAsync(model, ct);
 
                 // The registry normalizes (e.g. tags to lowercase slugs); answer with what it stored.
@@ -558,9 +558,7 @@ public static class AdminApiEndpoints
                 : string.Equals(model.Image, stored.Image, StringComparison.Ordinal) ? stored.ImageDigest : null,
         };
 
-    // The recipe pin is set by the master, never by a client: a body's container keeps it while it names the same image.
+    // The recipe pin is set by the master, never by a client: a sent pin is ignored, and the stored one stays while the image does.
     private static ContainerRuntimeSettings? KeepPin(ContainerRuntimeSettings? sent, ContainerRuntimeSettings? stored) =>
-        sent is { PinnedImageId: null } && stored is { PinnedImageId: { } pin } && string.Equals(sent.Image, stored.Image, StringComparison.Ordinal)
-            ? sent with { PinnedImageId = pin }
-            : sent;
+        sent is null ? null : sent with { PinnedImageId = string.Equals(sent.Image, stored?.Image, StringComparison.Ordinal) ? stored?.PinnedImageId : null };
 }
