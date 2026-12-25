@@ -11,8 +11,10 @@
 # code. Downloads, image pulls and host services do not work here. The state is in /tmp and goes with the container.
 #
 # Not a deployment: the master runs in the Development environment (both development switches refuse to start outside
-# it) with no admin password and no API key, so anyone who reaches the published port has full control of it. Publish
-# the port on loopback, as above, and publish only 8080: the agents listen on the container's loopback, and the enroll
+# it) with no API key and with three users whose password is printed here: admin, operator and viewer (one per role),
+# "demo-password". So anyone who reaches the published port has full control of it. Mail goes nowhere: a fake sender writes
+# invites and reset links to the master's log ($ROOT/logs/master.log in the container). Publish the port on loopback, as
+# above, and publish only 8080: the agents listen on the container's loopback, and the enroll
 # listener (8443) has no use outside it.
 #
 # States for looking at the UI (tools/ui-check/README.md, "States the default demo does not show"). DEMO_STATES is a list
@@ -27,8 +29,7 @@
 #              demo-old that needs recovery, which keeps demo-old paused. The master restarts once after seeding.
 #   takeover   a node that follows another master (demo-away): the takeover banner.
 #   empty      the two nodes and no model: the first run. Not with attention.
-#   password   the admin password is "demo": Sign in, Sign out, the password change. The fleet is seeded first, then
-#              the master restarts with MirbadLLM__AdminPassword.
+#   firstrun   the master alone and without users: the first visit, which makes the first Admin. No fleet.
 #   recovery   the master alone, in recovery mode (MirbadLLM__Recovery__Mode=FleetRestore): the recovery banner. No fleet.
 #   jobs       finished evaluation work: saved benchmark runs and a tuning run of fake-coder, run for real through the API
 #              (about 100 s more at start, so the fake models answer at 4 ms a token instead of 20 in this state), and four
@@ -76,7 +77,7 @@
 #   updatefail two more nodes of another build that claim an update helper: demo-bad's agent update fails without the
 #              agent restarting, and demo-dark's agent goes quiet once its update arrives (the script stops it). The
 #              master's automatic agent updates send them, after its last start (about two minutes); the script turns the
-#              setting on and off again. Needs a master that knows its commit. Not with empty or password.
+#              setting on and off again. Needs a master that knows its commit. Not with empty.
 #   imagepin   a stopped SGLang model fake-pinned on demo-dgx whose recipe image pin names another image than the one
 #              demo-dgx now reports for its tag (DevFakeRuntime:Images), so it says "Image changed" and a start is
 #              refused. Its "Refresh the recipe image" is refused in words: it was not installed from a recipe. Not with
@@ -105,9 +106,9 @@ STATES="${STATES//,/ }"
 has() { [[ "$STATES" == *" $1 "* ]]; }
 for state in $STATES; do
   case "$state" in
-    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes | operate | \
+    attention | takeover | empty | firstrun | recovery | jobs | running | library | unpaired | noportal | runtimes | operate | \
       backups | restoring | restored | releases | unlisted | access | updatefail | imagepin) ;;
-    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal, runtimes, operate, backups, restoring, restored, releases, unlisted, access, updatefail and imagepin." >&2; exit 1 ;;
+    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, firstrun, recovery, jobs, running, library, unpaired, noportal, runtimes, operate, backups, restoring, restored, releases, unlisted, access, updatefail and imagepin." >&2; exit 1 ;;
   esac
 done
 if has empty; then
@@ -117,7 +118,7 @@ if has empty; then
   MODELS=""
 fi
 # One restore runs at a time, and one set of release notes is read.
-for pair in restoring:restored releases:unlisted updatefail:password; do
+for pair in restoring:restored releases:unlisted; do
   if has "${pair%%:*}" && has "${pair##*:}"; then echo "DEMO_STATES: '${pair%%:*}' and '${pair##*:}' do not go together." >&2; exit 1; fi
 done
 # The nodes that join besides demo-pc. With any of them the script approves nodes itself (POST /api/nodes/{id}/approve,
@@ -128,8 +129,6 @@ if has takeover; then JOINERS+=(demo-away); fi
 if has runtimes; then JOINERS+=(demo-mac); fi
 if has operate; then JOINERS+=(demo-edge demo-rack); fi
 if has updatefail; then JOINERS+=(demo-bad demo-dark); fi
-password=""
-if has password; then password=yes; fi
 # The publisher's portal (AlmanacPublisher): the fake one below, never Model Almanac. Its origin must be https or http on
 # loopback; an empty one is no portal. library pairs it with a configured credential (MirbadLLM__Almanac__PublisherToken,
 # the product's other way to hold one); a pairing on the page saves a token named "Almanac http://127.0.0.1:9900" instead.
@@ -150,10 +149,13 @@ fail() {
 # http <method> <path> [json]: the response (headers and body) on stdout; fails unless the status is 2xx.
 # Plain bash on /dev/tcp, because the image has no curl. HTTP/1.0, so the master closes the connection after the answer.
 # Once access made an Inference key, /v1 needs it: the key goes in that header, never into a log.
+# Everything else is sent as the demo's Admin once sign_in ran.
 V1_KEY=""
+COOKIE=""
 http() {
   local body="${3:-}" status="" auth=""
-  [[ -z "$V1_KEY" || "$2" != /v1/* ]] || auth="Authorization: Bearer $V1_KEY"$'\r\n'
+  if [[ "$2" == /v1/* ]]; then [[ -z "$V1_KEY" ]] || auth="Authorization: Bearer $V1_KEY"$'\r\n'
+  elif [[ -n "$COOKIE" ]]; then auth="Cookie: $COOKIE"$'\r\n'; fi
   {
     printf '%s %s HTTP/1.0\r\nHost: 127.0.0.1\r\n%sContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s' \
       "$1" "$2" "$auth" "${#body}" "$body" >&3 || return 1
@@ -161,6 +163,25 @@ http() {
     cat <&3
   } 3<>"/dev/tcp/127.0.0.1/$PORT"
   [[ "$status" == "HTTP/1."?" 2"* ]]
+}
+
+# sign_in: the demo's Admin signs in on the page's own form (its antiforgery token, then POST), and the session is kept for
+# http. It holds across the master's restarts (its keys and users are in the data folder).
+# shortcut: a session ends after 7 days, and then the tuning runs of running stop; sign in again there if a demo must run longer.
+sign_in() {
+  local page form token body reply
+  page="$(http GET /login)" || return 1
+  form="$(sed -n 's/^[Ss]et-[Cc]ookie: \([^;]*\);.*/\1/p' <<<"$page" | head -n 1)"
+  token="$(sed -n 's/.*name="__RequestVerificationToken"[^>]* value="\([^"]*\)".*/\1/p' <<<"$page" | head -n 1)"
+  [[ -n "$form" && -n "$token" ]] || return 1
+  body="__RequestVerificationToken=$token&username=admin&password=$DEMO_PASSWORD"
+  reply="$({
+    printf 'POST /login/submit HTTP/1.0\r\nHost: 127.0.0.1\r\nCookie: %s\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\n\r\n%s' \
+      "$form" "${#body}" "$body" >&3
+    cat <&3
+  } 3<>"/dev/tcp/127.0.0.1/$PORT")"
+  COOKIE="$(sed -n 's/^[Ss]et-[Cc]ookie: \(.AspNetCore.Cookies=[^;]*\);.*/\1/p' <<<"$reply" | head -n 1)"
+  [[ -n "$COOKIE" ]] && http GET /api/nodes >/dev/null
 }
 
 wait_until() { # <seconds> <what> <command...>
@@ -212,13 +233,18 @@ for node in demo-dgx demo-pc ${JOINERS[0]:+demo-lab}; do
   printf '%s\n' '{"architectures":["LlamaForCausalLM"],"model_type":"llama"}' >"$ROOT/$node/models/fake-model/config.json"
 done
 
-echo "MirbadLLM demo: fake nodes, fake models and generated traffic. No login: keep the port on loopback."
+# The three users of the Development seed (MirbadLLM:DevSeed:UserPassword), for show only: this password is public.
+DEMO_PASSWORD=demo-password
+echo "MirbadLLM demo: fake nodes, fake models and generated traffic. Keep the port on loopback."
+has firstrun || echo "Sign in as admin, operator or viewer with the password $DEMO_PASSWORD."
 export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development
 # jobs and library: every agent's fake models answer at 4 ms a token (agent.*.json say 20), so the real benchmark and
 # tuning runs below take about 100 s instead of about 5 min. Their figures mean nothing either way.
 if has jobs || has library; then export MIRBADLLM_AGENT_DevFakeRuntime__TokenDelay=00:00:00.004; fi
 
 start_master() { # [NAME=value...]: more settings for this start
+  local users="$DEMO_PASSWORD"
+  ! has firstrun || users=""
   ( cd /app && exec env \
       ASPNETCORE_HTTP_PORTS="$PORT" \
       MirbadLLM__DataPath="$ROOT/master" \
@@ -234,6 +260,10 @@ start_master() { # [NAME=value...]: more settings for this start
       MirbadLLM__DevJoinTokens__OutputDirectory="$ROOT/join" \
       MirbadLLM__Almanac__Origin="$PORTAL" \
       MirbadLLM__Almanac__PublisherToken="$CREDENTIAL" \
+      MirbadLLM__DevSeed__UserPassword="$users" \
+      MirbadLLM__Mail__Host=mail.invalid \
+      MirbadLLM__Mail__From=mirbadllm@demo.invalid \
+      MirbadLLM__Mail__PublicUrl="${MirbadLLM__Mail__PublicUrl:-http://127.0.0.1:8080}" \
       "$@" dotnet MirbadLLM.Web.dll ) >>"$ROOT/logs/master.log" 2>&1 &
   MASTER=$!
   wait_until 90 "the master" http GET /healthz
@@ -271,6 +301,15 @@ if has recovery; then
   start_master MirbadLLM__Recovery__Mode=FleetRestore
   touch "$ROOT/ready"
   step "Up: MirbadLLM in recovery mode, with no fleet. Open the port you published, for example http://127.0.0.1:8080/"
+  wait -n || true
+  fail "the master exited"
+fi
+
+if has firstrun; then
+  step "Starting the master alone, without users (DEMO_STATES=firstrun)"
+  start_master
+  touch "$ROOT/ready"
+  step "Up: MirbadLLM before its first Admin, with no fleet. Open the port you published, for example http://127.0.0.1:8080/"
   wait -n || true
   fail "the master exited"
 fi
@@ -320,6 +359,7 @@ fi
 # (attention and runtimes: 6) this master allows one per node, so the last join is not refused "Too many enroll attempts".
 (( ${#JOINERS[@]} + 2 <= 5 )) || settings+=("MirbadLLM__Enrollment__RateLimitPermits=$(( ${#JOINERS[@]} + 2 ))")
 start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false}
+sign_in || fail "the demo's Admin could not sign in"
 
 # runtimes: demo-dgx also offers NIM, with the image of fake-nim approved (Agent:EnableNim and Agent:ApprovedImages, a
 # real node's settings), and demo-pc also reports a native llama.cpp with two versions and reads GGUF headers
@@ -826,7 +866,7 @@ if has takeover; then
   step "Adding a node that follows another master (DEMO_STATES=takeover)"
   # Written by hand: the file an agent keeps of the master it obeys (fencing.json in its state folder), naming another
   # master at a higher epoch, as it would after a second master took the node over. This master's commands are refused
-  # until an operator takes over; that needs a signed-in session, so add "password" to do it.
+  # until an Admin takes over.
   join demo-away 9448
   http POST /api/nodes/demo-away/approve >/dev/null
   printf '{"schemaVersion":1,"masterInstanceId":"%s","epoch":7,"bootId":"%s","acceptedAt":"%s"}\n' \
@@ -847,22 +887,21 @@ if has operate; then
   # otherwise report hostd missing.
   start hostd-demo-edge perl "$HERE/hostd.pl" "$ROOT/demo-edge/hostd.sock"
   wait_until 10 "the fake hostd of demo-edge" test -S "$ROOT/demo-edge/hostd.sock"
-  # demo-edge's update helper answers an update with a failure (answer_updates). Sending an update needs a signed-in
-  # session, so with "password" (an automatic update, once turned on, needs none).
+  # demo-edge's update helper answers an update with a failure (answer_updates).
   answer_updates demo-edge
   join demo-edge 9450
   http POST /api/nodes/demo-edge/approve >/dev/null
+  # Commands in demo-edge's history (the node page's Operations tab): an agent update the master refuses, because the agent
+  # does not run yet, then its host RAM reserve set, drained and back.
+  ! http POST /api/nodes/demo-edge/agent-update '{}' >/dev/null || fail "the master sent an agent update to a node that is not up"
   start agent-demo-edge "$AGENT" --config "$HERE/agent.demo-edge.json"
   edge=$!
   join demo-rack 9451
   http POST /api/nodes/demo-rack/approve >/dev/null
   start agent-demo-rack "$AGENT" --config "$HERE/agent.demo-rack.json"
-  # Commands in demo-edge's history (the node page's Operations tab): its host RAM reserve set, drained and back, and an
-  # agent update the master refuses, because sending one needs a signed-in session (this master has no password yet).
   http PATCH /api/nodes/demo-edge '{"memoryReserveGiB":4}' >/dev/null
   http POST /api/nodes/demo-edge/drain >/dev/null
   http POST /api/nodes/demo-edge/undrain >/dev/null
-  ! http POST /api/nodes/demo-edge/agent-update '{}' >/dev/null || fail "the master sent an agent update without a signed-in session"
   # GPU missing: fake-speech is placed on GPU 1, then the agent comes back with that card replaced (another UUID), as
   # after a swap. fake-ocr is placed on GPU 0 and loads for twelve hours (StartDelay), so its launch stays open.
   add_model fake-speech demo-edge "$EDGE1" 6
@@ -921,20 +960,20 @@ version="$(http GET /api/releases | sed -n 's/.*"controller":"\([^"]*\)".*/\1/p'
 
 # The restore states restart the master too: the seed starts a restore when the master starts, and the nodes are up now.
 has restoring || has restored || restore=""
-if has attention || has password || has restoring || has restored; then
-  step "Restarting the master${password:+ with the admin password \"demo\"}${restore:+ (it restores $restore)}"
+if has attention || has restoring || has restored; then
+  step "Restarting the master${restore:+ (it restores $restore)}"
   kill "$MASTER"
   wait "$MASTER" 2>/dev/null || true
   # With access, the restore picks the saved token huggingface, so Tokens lists the running restore under it.
-  start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false} ${password:+MirbadLLM__AdminPassword=demo} \
+  start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false} \
     ${restore:+MirbadLLM__DevSeed__Restore=$restore} ${restore:+${access_token:-}}
   wait_until 90 "the fake models in /v1/models" served
   ! has attention || wait_until 60 "the master to mark the job" grep -q '"Recovery required"' "$ROOT/master/scenario-jobs/${job//-/}.json"
 fi
 
-# restoring and restored: wait for the restore the seed started (GET /api/backup/status; with password the API needs a session).
+# restoring and restored: wait for the restore the seed started (GET /api/backup/status).
 restore_is() { [[ "$(http GET /api/backup/status)" == *"$1"* ]]; }
-if [[ -n "$restore" && -z "$password" ]]; then
+if [[ -n "$restore" ]]; then
   if has restoring; then wait_until 240 "the restore to download fake-big" restore_is '"state":"Downloading"'; fi
   if has restored; then wait_until 240 "the restore to finish" restore_is '"finishedAt":"'; fi
 fi
@@ -961,7 +1000,7 @@ fi
 
 if has updatefail; then
   step "Sending demo-bad and demo-dark an agent update (DEMO_STATES=updatefail)"
-  # The Nodes page's Auto-update switch (no sign-in): every minute the master updates the first node of another build that
+  # The Nodes page's Auto-update switch: every minute the master updates the first node of another build that
   # can be updated, one at a time, demo-bad first (node ids in order). demo-bad's helper fails the update; demo-dark's agent
   # is stopped once the update is in its spool, so it never reports. Then the switch goes off again, before the master
   # reaches demo-edge (operate). Neither update ends on the master today: its record waits for the agent.

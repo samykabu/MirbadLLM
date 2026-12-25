@@ -218,13 +218,14 @@ internal sealed class ExitMaster(
             builder.UseSetting("urls", urls); // Kestrel hosting (UseKestrel): the master's own HTTP address
         }
 
+        builder.ConfigureTestServices(services => services.AddTestSignIn());
         builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var all = new Dictionary<string, string?>
             {
                 ["MirbadLLM:DataPath"] = dataDir,
-                ["MirbadLLM:AdminPassword"] = null,
+                ["MirbadLLM:AdminPassword"] = TestAdmin.Password,
                 ["MirbadLLM:DockerEndpoint"] = "unix:///nonexistent/mirbadllm-tests/docker.sock",
                 ["MirbadLLM:HostAgentSocket"] = Path.Combine(dataDir, "no-hostd.sock"),
                 ["MirbadLLM:ModelsLocalPath"] = Path.Combine(dataDir, "models"),

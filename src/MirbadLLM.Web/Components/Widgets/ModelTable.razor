@@ -502,7 +502,7 @@
                     else if (off.Queued)
                     {
                         <StateBadge Text="Queued" Tone="Tone.Busy" Icon="clock" />
-                        <ActionButton Small="true" OnClick="@(() => OnCancelStart.InvokeAsync(off.Id))" Label="@($"Cancel the queued start of {off.Name}")" TestId="@($"cancel-start-{off.Id}")">Cancel</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => OnCancelStart.InvokeAsync(off.Id))" Label="@($"Cancel the queued start of {off.Name}")" TestId="@($"cancel-start-{off.Id}")">Cancel</ActionButton>
                     }
                     else if (off.Busy)
                     {
@@ -510,7 +510,7 @@
                     }
                     else
                     {
-                        <ActionButton Small="true" OnClick="@(() => OnStart.InvokeAsync(off.Id))" DisabledReason="@off.StartBlocked" Label="@($"Start {off.Name}")"
+                        <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => OnStart.InvokeAsync(off.Id))" DisabledReason="@off.StartBlocked" Label="@($"Start {off.Name}")"
                                       aria-haspopup="dialog" TestId="@($"start-{off.Id}")">Start</ActionButton>
                     }
                 </div>

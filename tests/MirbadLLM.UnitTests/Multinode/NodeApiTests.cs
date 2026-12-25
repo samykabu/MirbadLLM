@@ -214,7 +214,7 @@ public sealed class NodeApiTests : IAsyncDisposable
 
         AuditRecord line = Assert.Single(_audit.Records);
         Assert.Equal((AuditActions.NodeJoinToken, NodeId, AuditResults.Succeeded), (line.Action, line.NodeId, line.Result));
-        Assert.StartsWith("admin:", line.Actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", line.Actor, StringComparison.Ordinal);
         Assert.DoesNotContain(body.Token, _audit.AllText(), StringComparison.Ordinal);
         Assert.DoesNotContain(Password, _audit.AllText(), StringComparison.Ordinal);
     }
@@ -539,7 +539,7 @@ public sealed class NodeApiTests : IAsyncDisposable
         var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
         using var loggers = new LoggerFactory([logs]);
         var admin = new NodeAdminService(nodes, Models, _ca, Options.Create(new NodeApiOptions()), Options.Create(new EnrollmentOptions()), _time,
-            loggers.CreateLogger<NodeAdminService>(), reauth: new AdminReauthenticator(Options.Create(new AuthOptions { AdminPassword = Password })));
+            loggers.CreateLogger<NodeAdminService>(), reauth: TestAdmin.Reauth());
         var caller = new NodeApiCaller("admin:test", "test-client") { User = TestAdmin.User };
 
         // Revoked between the read and the locked write (the join token), a registry validation (any audited call), an un-revoke.
@@ -862,6 +862,7 @@ public sealed class NodeApiTests : IAsyncDisposable
         builder.Services.AddSingleton<IModelRuntime>(_runtime);
         builder.Services.AddOptions<AuthOptions>().Configure(o => o.AdminPassword = Password);
         builder.Services.AddMirbadLLMAdminReauth();
+        builder.Services.AddSingleton(TestAdmin.Accounts(Password));
         builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         builder.Services.AddMirbadLLMNodeApi(builder.Configuration);
         if (configure is not null)

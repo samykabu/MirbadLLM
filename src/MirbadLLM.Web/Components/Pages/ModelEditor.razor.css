@@ -1,6 +1,6 @@
 /* Model settings (option C, phase 5): layout only. The wrapper and the form let the tab panels and the save bar sit in
    the page's column, so the row of a tab takes the height left and the bar sticks to the window (design ".me-wrap"). */
-.c-ms, .c-ms ::deep .c-ms-form {
+.c-ms, .c-ms ::deep .c-ms-form, .c-ms ::deep .c-ms-fields {
     display: contents;
 }
 

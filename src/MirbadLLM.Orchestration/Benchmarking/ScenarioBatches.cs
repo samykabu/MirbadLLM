@@ -68,6 +68,7 @@ public sealed partial class ModelJobService
 
     public async Task<Guid> QueueScenarioPlanAsync(ScenarioPlan plan, IReadOnlyList<ScenarioPause> approved, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         var (scenarios, targets, suiteName) = await ResolveScenarioPlanAsync(plan, ct).ConfigureAwait(false);
         var previews = await PreviewScenarioPlanAsync(plan, scenarios, targets, ct).ConfigureAwait(false);
         foreach (var preview in previews)
@@ -102,6 +103,7 @@ public sealed partial class ModelJobService
 
     public bool CancelScenarioPlan(Guid id)
     {
+        RoleGate.Demand(UserRole.Operator);
         lock (_gate)
         {
             if (!_scenarioJobs.TryGetValue(id, out var stop)) return false;
@@ -870,6 +872,7 @@ public sealed partial class ModelJobService
 
     public async Task RetryScenarioRecoveryAsync(Guid id)
     {
+        RoleGate.Demand(UserRole.Operator);
         lock (_gate)
         {
             if (_scenarioJobs.ContainsKey(id) || !_scenarioRecovering.Add(id)) return;

@@ -40,8 +40,16 @@ services:
       MirbadLLM__MemoryReserveGiB: ${MIRBADLLM_MEMORY_RESERVE_GIB:-8}
       MirbadLLM__ApiKey: ${MIRBADLLM_API_KEY:-}
       MirbadLLM__ModelsLocalPath: /models
-      # Empty = admin login disabled (a red banner says so).
+      # The first Admin's password, and the emergency way in after that. Empty on a new installation = the first visitor makes the first Admin.
       MirbadLLM__AdminPassword: ${MIRBADLLM_ADMIN_PASSWORD:-}
+      # Mail for invites and forgotten passwords (docs/users.md). Without a host and a public address, an Admin passes links on.
+      MirbadLLM__Mail__Host: ${MIRBADLLM_MAIL_HOST:-}
+      MirbadLLM__Mail__Port: ${MIRBADLLM_MAIL_PORT:-587}
+      MirbadLLM__Mail__StartTls: ${MIRBADLLM_MAIL_STARTTLS:-true}
+      MirbadLLM__Mail__User: ${MIRBADLLM_MAIL_USER:-}
+      MirbadLLM__Mail__Password: ${MIRBADLLM_MAIL_PASSWORD:-}
+      MirbadLLM__Mail__From: ${MIRBADLLM_MAIL_FROM:-}
+      MirbadLLM__Mail__PublicUrl: ${MIRBADLLM_PUBLIC_URL:-}
       MirbadLLM__Almanac__PublisherToken: ${MIRBADLLM_ALMANAC_PUBLISHER_TOKEN:-}
       MirbadLLM__Almanac__Origin: ${MIRBADLLM_ALMANAC_ORIGIN:-https://mirbadllm.vektragrid.com}
       MirbadLLM__RequireApiKey: ${MIRBADLLM_REQUIRE_API_KEY:-false}

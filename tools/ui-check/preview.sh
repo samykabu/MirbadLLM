@@ -7,7 +7,7 @@
 #   PORT=8091 NAME=mirbadllm-c-phase2 tools/ui-check/preview.sh
 #   DEMO_STATES=attention tools/ui-check/preview.sh    the states the calm fleet does not show (README.md here)
 #
-# The demo runs in the Development environment with no admin password: keep it on loopback. Downloads, image pulls
+# The demo runs in the Development environment with users whose password is public (signin.py): keep it on loopback. Downloads, image pulls
 # and host services do not work in it. It never touches a real node or the live console.
 set -euo pipefail
 

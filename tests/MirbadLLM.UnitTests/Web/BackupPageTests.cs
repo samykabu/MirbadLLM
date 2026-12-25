@@ -40,12 +40,10 @@ public sealed class BackupPageTests : IDisposable
         Bunit.TestDoubles.BunitAuthorizationContext Auth, Toasts Toasts, RecordingAudit Audit, FakeReauth Reauth);
 
     /// <summary>The Backups and Restore pages' services; <paramref name="dataPath"/> lets the schedule be saved.</summary>
-    internal static Page Create(string root, string? backupDirectory = null, string? passphrase = null, string? dataPath = null, params ModelDefinition[] models)
+    internal static Page Create(string root, string? backupDirectory = null, string? passphrase = null, string? dataPath = null, UserRole role = UserRole.Admin, params ModelDefinition[] models)
     {
         var ctx = new Bunit.BunitContext();
-        var auth = ctx.AddAuthorization();
-        auth.SetAuthorized("admin");
-        auth.SetClaims(TestAdmin.User.Claims.ToArray());
+        var auth = ctx.SignIn(role);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         var registry = new FakeModelRegistry(models);
         var keys = new FakeApiKeyStore();
@@ -73,8 +71,8 @@ public sealed class BackupPageTests : IDisposable
         return new Page(ctx, registry, backups, scheduler, restores, auth, toasts, audit, reauth);
     }
 
-    private Page Create(string? backupDirectory = null, string? passphrase = null, string? dataPath = null, params ModelDefinition[] models) =>
-        Create(_root, backupDirectory, passphrase, dataPath, models);
+    private Page Create(string? backupDirectory = null, string? passphrase = null, string? dataPath = null, UserRole role = UserRole.Admin, params ModelDefinition[] models) =>
+        Create(_root, backupDirectory, passphrase, dataPath, role, models);
 
     private string ExistingBackupDir()
     {
@@ -287,7 +285,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.False(File.Exists(Path.Combine(dir, name)));
         var line = Assert.Single(page.Audit.Lines);
         Assert.Equal((AuditActions.BackupDelete, AuditResults.Succeeded, name), (line.Action, line.Result, line.Target));
-        Assert.StartsWith("admin:", line.Actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", line.Actor, StringComparison.Ordinal);
         Assert.Contains(page.Toasts.Entries, t => t.Outcome.Text.StartsWith($"Deleted {name}.", StringComparison.Ordinal));
     }
 
@@ -297,12 +295,12 @@ public sealed class BackupPageTests : IDisposable
         // D2 and the fix round's item 2: the fresh admin login, and never the "api:unknown" actor.
         string dir = ExistingBackupDir();
         var page = Create(backupDirectory: dir, passphrase: "configured");
-        page.Auth.SetNotAuthorized();
         using var ctx = page.Context;
         var written = await page.Scheduler.RunNowAsync();
         var cut = ctx.Render<Backup>();
 
         cut.ClickAt($"[data-testid='delete-{written.FileName}']");
+        page.Reauth.SessionEnded = true; // with the dialog open
         cut.ClickAt("[data-testid=delete-file-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=delete-file-dialog-refusal]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
@@ -311,20 +309,17 @@ public sealed class BackupPageTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteFile_WithoutAdminLogin_EachDeleteButtonIsOff_AndPointsToOneReason()
+    public async Task DeleteFile_AsAnOperator_IsNotOffered_AndTheSchedulerRefusesIt()
     {
-        // XC-06: the button says why it is off, like Save destination; one reason for the column, as a copy per row does not fit.
         string dir = ExistingBackupDir();
-        var page = Create(backupDirectory: dir, passphrase: "configured");
-        page.Reauth.LoginEnabled = false;
+        var page = Create(backupDirectory: dir, passphrase: "configured", role: UserRole.Operator);
+        page.Reauth.IsAdmin = false;
         using var ctx = page.Context;
         var written = await page.Scheduler.RunNowAsync();
         var cut = ctx.Render<Backup>();
 
-        var delete = cut.Find($"[data-testid='delete-{written.FileName}']");
-        Assert.True(delete.HasAttribute("disabled"));
-        Assert.Equal("backup-files-delete-off", delete.GetAttribute("aria-describedby"));
-        Assert.Equal("Delete needs the admin login", cut.Find("#backup-files-delete-off").TextContent);
+        Assert.Contains(written.FileName!, cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll($"[data-testid='delete-{written.FileName}']"));
         await Assert.ThrowsAsync<AdminReauthenticationException>(() => page.Scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, "admin:abc123"));
         Assert.True(File.Exists(Path.Combine(dir, written.FileName!)));
     }
@@ -417,25 +412,25 @@ public sealed class BackupPageTests : IDisposable
         // The fix round's item 1: one audit line, by the signed-in admin, that says what changed and never the passphrase.
         var line = Assert.Single(page.Audit.Lines);
         Assert.Equal((AuditActions.BackupSchedule, AuditResults.Succeeded), (line.Action, line.Result));
-        Assert.StartsWith("admin:", line.Actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", line.Actor, StringComparison.Ordinal);
         Assert.Contains("daily at 04:30, keep 7", line.Detail, StringComparison.Ordinal);
         Assert.Contains("passphrase set", line.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("the scheduled passphrase", line.Detail + line.Target, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Schedule_WithoutAdminLogin_SaveIsOff_WithTheReason_AndNothingIsSaved()
+    public void Schedule_AsAnOperator_SaveIsOff_WithTheReason_AndNothingIsSaved()
     {
-        // D2: saving the schedule needs the fresh admin login, as Save destination does (XC-06: the button says why it is off).
-        var page = Create(backupDirectory: ExistingBackupDir(), dataPath: Path.Combine(_root, "data"));
-        page.Reauth.LoginEnabled = false;
+        // D2: saving the schedule needs the Admin role, as Save destination does (XC-06: the button says why it is off).
+        var page = Create(backupDirectory: ExistingBackupDir(), dataPath: Path.Combine(_root, "data"), role: UserRole.Operator);
+        page.Reauth.IsAdmin = false;
         using var ctx = page.Context;
         var cut = ctx.Render<Backup>();
 
         cut.Find("[data-testid=schedule-keep]").Input("7");
 
         Assert.True(cut.Find("[data-testid=schedule-save]").HasAttribute("disabled"));
-        Assert.Equal("Needs the admin login", cut.Find("[data-testid=schedule-save-why]").TextContent);
+        Assert.Equal("Needs the Admin role", cut.Find("[data-testid=schedule-save-why]").TextContent);
         Assert.Throws<AdminReauthenticationException>(() =>
             page.Scheduler.SaveScheduleAsync(new BackupScheduleChange("03:00", 7, null, true), TestAdmin.User, "admin:abc123").GetAwaiter().GetResult());
         Assert.Equal(14, page.Scheduler.GetStatus().Keep);
@@ -509,7 +504,7 @@ public sealed class BackupPageTests : IDisposable
 
         var item = cut.Find("[data-testid=scheduled-no-passphrase]");
         Assert.Contains("Scheduled backups carry no secrets", item.TextContent, StringComparison.Ordinal);
-        Assert.Contains("the API keys, saved tokens, share password and CA", item.TextContent, StringComparison.Ordinal);
+        Assert.Contains("the API keys, console users, saved tokens, share password and CA", item.TextContent, StringComparison.Ordinal);
         Assert.Contains("MirbadLLM:Backup:Passphrase", item.TextContent, StringComparison.Ordinal);
         // OP-07: the setting on this page and its documentation page.
         Assert.Equal("#schedule", cut.Find("[data-testid=scheduled-no-passphrase-setting]").GetAttribute("href"));
@@ -656,7 +651,6 @@ public sealed class BackupPageTests : IDisposable
     public void Destination_Save_UsesTheSession_AndAnonymousChangesNothing(bool signedIn)
     {
         var page = Create(backupDirectory: ExistingBackupDir());
-        if (!signedIn) page.Auth.SetNotAuthorized();
         using var ctx = page.Context;
         var (_, client, reauth) = AddDestination(ctx);
         var cut = ctx.Render<Backup>();
@@ -668,6 +662,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("mounts //192.0.2.200/backups/mirbadllm at /srv/mirbadllm/backups on dgx", plan, StringComparison.Ordinal);
         Assert.Contains("Existing local backups stay on the local disk underneath", plan, StringComparison.Ordinal);
         Assert.False(cut.Find("[data-testid=destination-save-confirm]").HasAttribute("disabled"));
+        reauth.SessionEnded = !signedIn; // with the dialog open
         cut.ClickAt("[data-testid=destination-save-confirm]");
         if (!signedIn)
         {
@@ -787,20 +782,20 @@ public sealed class BackupPageTests : IDisposable
     }
 
     [Fact]
-    public void Destination_WithoutAdminLogin_SaveAndDisconnectAreOff_WithTheReason()
+    public void Destination_AsAnOperator_SaveAndDisconnectAreOff_WithTheReason()
     {
-        var page = Create(backupDirectory: ExistingBackupDir());
+        var page = Create(backupDirectory: ExistingBackupDir(), role: UserRole.Operator);
         using var ctx = page.Context;
         AddDestination(ctx, new FakeBackupMountClient { Mount = FakeBackupMountClient.Configured(mounted: true) });
-        ctx.Services.AddSingleton<IAdminReauthenticator>(new FakeReauth { LoginEnabled = false });
+        ctx.Services.AddSingleton<IAdminReauthenticator>(new FakeReauth { IsAdmin = false });
         var cut = ctx.Render<Backup>();
 
         Assert.True(cut.Find("[data-testid=destination-save]").HasAttribute("disabled"));
-        Assert.Equal("Needs the admin login", cut.Find("[data-testid=destination-save-why]").TextContent);
+        Assert.Equal("Needs the Admin role", cut.Find("[data-testid=destination-save-why]").TextContent);
         Assert.True(cut.Find("[data-testid=destination-disconnect]").HasAttribute("disabled"));
-        Assert.Contains("MirbadLLM__AdminPassword", cut.Find("[data-testid=destination-login-hint]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("needs the Admin role", cut.Find("[data-testid=destination-login-hint]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=destination-password]").Input("nas-secret");
-        Assert.False(cut.Find("[data-testid=destination-test]").HasAttribute("disabled")); // Test still works
+        Assert.True(cut.Find("[data-testid=destination-test]").HasAttribute("disabled")); // it sends a password to a server of the caller's choice
     }
 
     [Fact]

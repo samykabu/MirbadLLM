@@ -39,6 +39,8 @@ namespace MirbadLLM.Orchestration.Recovery;
 /// <param name="startupTimes">The start-time measurements, carried with the history.</param>
 /// <param name="hostServiceManagers">Each node's Services manager, for its managed units (<see cref="BackupDocument.HostUnits"/>).</param>
 /// <param name="stableNames">The stable names, for <see cref="BackupDocument.StableNames"/>.</param>
+/// <param name="users">The console users, for the encrypted section.</param>
+/// <param name="adminPassword">The first Admin's password while they have none of their own.</param>
 public sealed partial class BackupService(
     IModelRegistry registry,
     IApiKeyStore apiKeys,
@@ -57,7 +59,9 @@ public sealed partial class BackupService(
     string? dataPath = null,
     StartupTimeTracker? startupTimes = null,
     INodeHostServiceManagers? hostServiceManagers = null,
-    StableNameStore? stableNames = null)
+    StableNameStore? stableNames = null,
+    JsonUserStore? users = null,
+    AdminCredential? adminPassword = null)
 {
     /// <summary>Largest backup file accepted for restore (a backup of a few dozen models is tens of kilobytes).</summary>
     public const long MaxFileBytes = 16 * 1024 * 1024;
@@ -78,6 +82,7 @@ public sealed partial class BackupService(
     /// </summary>
     public async Task<BackupDocument> CreateAsync(string? passphrase, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var models = await registry.ListAsync(ct).ConfigureAwait(false);
 
         IReadOnlyList<NodeRecord>? records = nodes is null ? null : await nodes.ListAsync(ct).ConfigureAwait(false);
@@ -108,6 +113,7 @@ public sealed partial class BackupService(
             {
                 Pki = options.Value.IncludeCa ? ExportCa() : null,
                 Tokens = tokens is null ? null : await tokens.ExportAsync(ct).ConfigureAwait(false),
+                Users = ExportUsers(),
                 BackupDestination = destination is null ? null : await ExportDestinationAsync(ct).ConfigureAwait(false),
             };
         }
@@ -159,6 +165,12 @@ public sealed partial class BackupService(
         }
         return document;
     }
+
+    // Without a hash of their own the first Admin could not sign in on a master that has no admin password.
+    private List<ConsoleUser>? ExportUsers() =>
+        users is null || users.LoadError is not null
+            ? null
+            : [.. users.List().Select(u => u with { Link = null, PasswordHash = u.PasswordHash ?? (u.First ? adminPassword?.HashForBackup() : null) })];
 
     private static EncryptedSection EncryptSecrets(BackupSecrets secrets, string passphrase)
     {

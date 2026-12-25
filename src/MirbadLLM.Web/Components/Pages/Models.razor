@@ -48,9 +48,9 @@
             }
         </Extra>
         <Actions>
-            <ActionButton Href="models/install" Icon="download" TestId="install-recipe">Install from recipe</ActionButton>
+            <ActionButton Needs="UserRole.Operator" Href="models/install" Icon="download" TestId="install-recipe">Install from recipe</ActionButton>
             @* One primary per view: the empty fleet and the Stable names view have their own. *@
-            <ActionButton Href="models/new" Icon="plus" Kind="@(_rows is { Count: > 0 } && !NamesView ? ButtonKind.Primary : ButtonKind.Default)" TestId="add-model" data-tour="add-model">Add model</ActionButton>
+            <ActionButton Needs="UserRole.Operator" Href="models/new" Icon="plus" Kind="@(_rows is { Count: > 0 } && !NamesView ? ButtonKind.Primary : ButtonKind.Default)" TestId="add-model" data-tour="add-model">Add model</ActionButton>
         </Actions>
     </PageHeader>
 
@@ -113,7 +113,7 @@
                 @foreach (var row in queued)
                 {
                     string id = row.Definition.Id;
-                    <ActionButton Small="true" OnClick="@(() => CancelQueued(id))" TestId="@($"models-queued-cancel-{id}")">@(queued.Count == 1 ? "Cancel the queued start" : $"Cancel {row.Definition.ServedName}")</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => CancelQueued(id))" TestId="@($"models-queued-cancel-{id}")">@(queued.Count == 1 ? "Cancel the queued start" : $"Cancel {row.Definition.ServedName}")</ActionButton>
                 }
             </Actions>
         </Callout>
@@ -142,8 +142,8 @@
                             <EmptyState Title="No models yet" TestId="models-empty">
                                 <ChildContent>A model is a checkpoint plus the settings to serve it on one node. Add one from a folder already on a node, download it from Hugging Face, or install a ready-made recipe.</ChildContent>
                                 <Actions>
-                                    <ActionButton Href="models/new" Icon="plus" Kind="ButtonKind.Primary" TestId="models-empty-add">Add model</ActionButton>
-                                    <ActionButton Href="models/install" Icon="download" TestId="models-empty-install">Install from recipe</ActionButton>
+                                    <ActionButton Needs="UserRole.Operator" Href="models/new" Icon="plus" Kind="ButtonKind.Primary" TestId="models-empty-add">Add model</ActionButton>
+                                    <ActionButton Needs="UserRole.Operator" Href="models/install" Icon="download" TestId="models-empty-install">Install from recipe</ActionButton>
                                 </Actions>
                             </EmptyState>
                         </Empty>
@@ -946,13 +946,13 @@
                         if (row.Progress is { Stalled: true })
                         {
                             string? restartOff = ModelControls.RestartOff(facts);
-                            <ActionButton Small="true" Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(d.Id)))" Label="@($"Restart {d.ServedName}")"
+                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(d.Id)))" Label="@($"Restart {d.ServedName}")"
                                           TestId="@($"restart-{d.Id}")" aria-haspopup="@Opens(restartOff)" data-tour="@tour">Restart…</ActionButton>
                         }
                         else
                         {
                             string? stopOff = ModelControls.StopOff(facts);
-                            <ActionButton Small="true" Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(d.Id)))" Label="@($"Stop {d.ServedName}")"
+                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(d.Id)))" Label="@($"Stop {d.ServedName}")"
                                           TestId="@($"stop-{d.Id}")" aria-haspopup="@Opens(stopOff)" data-tour="@tour">Stop</ActionButton>
                         }
                     }
@@ -966,13 +966,13 @@
                     }
                     else if (queued)
                     {
-                        <ActionButton Small="true" Icon="clock" DisabledReason="@ModelControls.StartOff(facts)" TestId="@($"start-{d.Id}")" data-tour="@tour">Queued</ActionButton>
-                        <ActionButton Small="true" OnClick="@(() => CancelQueued(d.Id))" Label="@($"Cancel queued start for {d.ServedName}")" TestId="@($"cancel-start-{d.Id}")">Cancel</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="clock" DisabledReason="@ModelControls.StartOff(facts)" TestId="@($"start-{d.Id}")" data-tour="@tour">Queued</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => CancelQueued(d.Id))" Label="@($"Cancel queued start for {d.ServedName}")" TestId="@($"cancel-start-{d.Id}")">Cancel</ActionButton>
                     }
                     else
                     {
                         string? startOff = ModelControls.StartOff(facts);
-                        <ActionButton Small="true" Icon="play" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(d.Id)))" Label="@($"Start {d.ServedName}")"
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(d.Id)))" Label="@($"Start {d.ServedName}")"
                                       TestId="@($"start-{d.Id}")" aria-haspopup="@Opens(startOff)" data-tour="@tour">Start</ActionButton>
                     }
                     <RowMenu Id="@($"models-{d.Id}")" Label="@($"More actions for {d.ServedName}")" TestId="@($"models-more-{d.Id}")">
@@ -1017,9 +1017,8 @@
                         <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(d.Id)" data-testid="@($"models-edit-{d.Id}")"><Icon Name="edit" />Settings</a>
                         @if (_multiNode && nodeId is not null)
                         {
-                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(d.Id)" data-testid="@($"models-move-{d.Id}")"><Icon Name="arrow-right" />Move or unplace</a>
+                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(d.Id)" data-testid="@($"models-move-{d.Id}")"><Icon Name="arrow-right" />@(Services.Can(UserRole.Operator) ? "Move or unplace" : "Placement")</a>
                         }
-                        <hr />
                         @MenuAction("trash", "Delete…", "Delete", ModelControls.DeleteOff(facts), $"models-delete-{d.Id}", l => l.AskDeleteAsync(d.Id), danger: true)
                     </RowMenu>
                 </div>
@@ -1030,6 +1029,16 @@
     /// <summary>A menu item that opens a dialog of the lifecycle, or the same words with the reason while it is off.</summary>
     private RenderFragment MenuAction(string icon, string label, string word, string? off, string testId, Func<ModelLifecycle, Task> ask, bool danger = false) => __builder =>
     {
+        if (!Services.Can(UserRole.Operator))
+        {
+            return;
+        }
+
+        if (danger)
+        {
+            <hr />
+        }
+
         if (off is not null)
         {
             <span class="c-off" data-testid="@($"{testId}-off")"><Icon Name="@icon" />@word: @LowerFirst(off)</span>

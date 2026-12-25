@@ -170,6 +170,7 @@ public sealed class CertificateRotationService : BackgroundService
     /// </summary>
     public async Task<CertificateRotationRecord> RotateAsync(string nodeId, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrEmpty(nodeId);
         SemaphoreSlim gate = _nodeGates.GetOrAdd(nodeId, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
@@ -219,6 +220,7 @@ public sealed class CertificateRotationService : BackgroundService
     /// </summary>
     public async Task<CertificateRotationRecord?> AbortAsync(string nodeId, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrEmpty(nodeId);
         SemaphoreSlim gate = _nodeGates.GetOrAdd(nodeId, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);

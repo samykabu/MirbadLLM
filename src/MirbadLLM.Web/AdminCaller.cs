@@ -6,7 +6,7 @@ using MirbadLLM.Orchestration.Audit;
 namespace MirbadLLM.Web;
 
 /// <summary>The server-resolved portal user and audit identity shared by HTTP and Blazor actions.</summary>
-/// <param name="Actor">An <see cref="AuditActors"/> value: <c>admin:{session hash}</c> for a signed-in admin, else <c>api:{ip}</c>.</param>
+/// <param name="Actor">An <see cref="AuditActors"/> value: <c>user:{id}</c> for a signed-in user, else <c>api:{ip}</c>.</param>
 /// <param name="ClientKey">The session hash or request IP; never the raw session id.</param>
 public sealed record AdminCaller(string Actor, string ClientKey)
 {
@@ -76,7 +76,8 @@ public static class AdminCallers
         if (user?.Identity?.IsAuthenticated == true)
         {
             string basis = user.FindFirst(ClaimTypes.Sid)?.Value ?? user.Identity.Name ?? "admin";
-            return new AdminCaller(AuditActors.Admin(AuditActorResolver.SessionHash(basis)), clientKey) { User = user };
+            string actor = ConsoleClaims.UserIdOf(user) is { } id ? AuditActors.User(id) : AuditActors.Admin(AuditActorResolver.SessionHash(basis));
+            return new AdminCaller(actor, clientKey) { User = user };
         }
 
         return new AdminCaller(AuditActors.ApiCaller(clientKey), clientKey) { User = user };

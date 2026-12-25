@@ -265,21 +265,24 @@ internal static class ServicesTestSetup
     }
 }
 
-/// <summary>Accepts one password; counts calls; can pretend login is off or the budget is used up.</summary>
+/// <summary>Accepts one password; counts calls; can pretend the user is no Admin or the budget is used up.</summary>
 internal sealed class FakeReauth : IAdminReauthenticator
 {
-    public bool LoginEnabled { get; set; } = true;
+    public bool IsAdmin { get; set; } = true;
 
     public bool Exhausted { get; set; }
+
+    /// <summary>The user signed out, or their role or password changed, while the page was open.</summary>
+    public bool SessionEnded { get; set; }
 
     public int Calls { get; private set; }
 
     public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user)
     {
         Calls++;
-        if (!LoginEnabled)
+        if (!IsAdmin)
         {
-            return AdminReauthOutcome.LoginDisabled;
+            return AdminReauthOutcome.RoleRequired;
         }
 
         if (Exhausted)
@@ -287,6 +290,6 @@ internal sealed class FakeReauth : IAdminReauthenticator
             return AdminReauthOutcome.RateLimited;
         }
 
-        return user?.Identity?.IsAuthenticated == true ? AdminReauthOutcome.Verified : AdminReauthOutcome.LoginRequired;
+        return !SessionEnded && user?.Identity?.IsAuthenticated == true ? AdminReauthOutcome.Verified : AdminReauthOutcome.LoginRequired;
     }
 }

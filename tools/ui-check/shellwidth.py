@@ -24,6 +24,8 @@ import json
 import pathlib
 import sys
 
+from signin import session_for
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 STRESS = r"""() => {
@@ -35,7 +37,7 @@ STRESS = r"""() => {
   count(goals[1], '12', 'c-bad'); count(goals[2], '1', 'c-warn'); count(goals[3], '2', 'c-warn');
   let chips = bar.querySelector('.c-chips');
   if (!chips) { chips = document.createElement('div'); chips.className = 'c-chips'; bar.querySelector('.c-searchbtn').before(chips); }
-  const texts = ['Admin login is off', '/v1 open: no API key', '2 nodes paused · 1 h 05 min'];
+  const texts = ['Recovery mode', '/v1 open: no API key', '2 nodes paused · 1 h 05 min'];
   for (let i = chips.children.length; i < 3; i++) {
     const a = document.createElement('a'); a.className = 'c-badge c-badge--busy'; a.href = 'nodes';
     a.innerHTML = '<svg class="icon" viewBox="0 0 24 24"></svg><span class="c-lbl"></span>';
@@ -111,7 +113,7 @@ MEASURE = r"""() => {
 
 
 # Pages drawn without the shell (Components/Layout/NavMap.cs: NavFrame.None).
-NO_SHELL = {"/login"}
+NO_SHELL = {"/login", "/forgot-password", "/set-password"}
 
 
 def main(argv):
@@ -153,6 +155,7 @@ def main(argv):
         for route in routes:
             for mode in (("as it is", "stressed") if stress else ("as it is",)):
                 page.set_viewport_size({"width": hi, "height": 900})
+                session_for(ctx, url, route)
                 page.goto(url + route)
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(1200)  # the circuit's first live reading

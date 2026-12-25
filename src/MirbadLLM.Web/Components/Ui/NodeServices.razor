@@ -12,7 +12,7 @@
     option C's "services"). Two places, one part (changes.md 6.30, FL-19):
     - the Services page (ShowNodeSelector): the page head with the node choice and the age of the reading, five figures
       (managed, need you, RAM and GPU memory they hold, found and not managed: changes.md 6.32), and one switch Managed /
-      Discovered (Discovered: everything found, filtered by kind, "Add to managed…" behind admin login);
+      Discovered (Discovered: everything found, filtered by kind, "Add to managed…" for an Admin);
     - a node's Services tab (NodeId set): the Managed table of that node and a link to the Services page.
     Every row has one action area at its end: Start… or Restart… and Stop… as buttons, Protect, Unprotect… and Stop
     managing… in its menu (changes.md 6.31, FL-18). Each action asks first where today's code asks, goes through the
@@ -238,9 +238,9 @@ else
         </p>
     }
 
-    @if (!_loginEnabled)
+    @if (!_isAdmin)
     {
-        <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="whitelist-dialog-login-disabled">@HostServiceManagerLoginMessage</Callout>
+        <Callout Tone="Tone.Busy" Icon="lock" Title="Needs the Admin role" TestId="whitelist-dialog-needs-admin">@WhitelistNeedsAdmin</Callout>
     }
     else if (NeedsReauth)
     {
@@ -290,7 +290,7 @@ else
     private int? _discoveredSize;
     private int _ticks;
 
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private string _clientKey = "unknown";
     private bool _wlOpen;
     private WhitelistMode _wlMode;
@@ -475,8 +475,8 @@ else
         }
     }
 
-    private static string HostServiceManagerLoginMessage =>
-        "Adding a service to Managed, Protect, Unprotect and Stop managing need a signed-in admin. Set MirbadLLM__AdminPassword and restart MirbadLLM first.";
+    private static string WhitelistNeedsAdmin =>
+        "Adding a service to Managed, Protect, Unprotect and Stop managing need the Admin role.";
 
     private string ViewIntro => _topTab == "managed"
         ? $"Services MirbadLLM may start and stop on {SelectedNodeName}, to free memory for models."
@@ -586,7 +586,7 @@ else
                                         <input type="checkbox" data-testid="select-all"
                                                aria-label="Tick every service on this page that group actions can control"
                                                checked="@(eligible.Count > 0 && eligible.All(x => _selected.Contains(x.Name)))"
-                                               disabled="@(eligible.Count == 0)" @onchange="e => SelectAll(eligible, e.Value is true)" />
+                                               disabled="@(eligible.Count == 0 || !_isAdmin)" @onchange="e => SelectAll(eligible, e.Value is true)" />
                                     </th>
                                     <th scope="col">Service</th>
                                     <th scope="col" class="c-p2">Kind · unit</th>
@@ -618,7 +618,7 @@ else
             data-kind="@KindSlug(s.Kind)" data-state="@StateSlug(s.State)">
             <td class="c-min">
                 <input type="checkbox" data-testid="@($"select-{s.Name}")"
-                       aria-label="@(s.Protected ? $"{s.DisplayName} is protected and cannot be ticked" : $"Tick {s.DisplayName}")" checked="@picked" disabled="@s.Protected"
+                       aria-label="@(s.Protected ? $"{s.DisplayName} is protected and cannot be ticked" : $"Tick {s.DisplayName}")" checked="@picked" disabled="@(s.Protected || !_isAdmin)"
                        aria-describedby="@(s.Protected ? ProtectedNoteId : null)" @onchange="e => ToggleSelected(s, e.Value is true)" />
             </td>
             <td class="c-wrap">
@@ -651,7 +651,7 @@ else
             <td class="c-r c-p2" data-testid="@($"gpu-{s.Name}")">@GiBCell(s.GpuMemoryBytes)</td>
             <td class="c-r c-p2" data-testid="@($"uptime-{s.Name}")">@(s.Since is null ? UiFormat.Missing : Uptime(s.Since.Value, _now))</td>
             <td class="c-p2">
-                @if (s.Autostart is null)
+                @if (s.Autostart is null || !_isAdmin)
                 {
                     <span class="c-small" data-testid="@($"autostart-{s.Name}")">@AutostartText(s)</span>
                 }
@@ -667,16 +667,18 @@ else
                 <div class="c-btns">
                     @if (IsUp(s))
                     {
-                        <ActionButton Small="true" Icon="restart" Label="@($"Restart {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"restart-{s.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="restart" Label="@($"Restart {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"restart-{s.Name}")"
                                       OnClick="() => Ask(s, HostServiceAction.Restart)">Restart…</ActionButton>
-                        <ActionButton Small="true" Icon="stop" Label="@($"Stop {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"stop-{s.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="stop" Label="@($"Stop {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"stop-{s.Name}")"
                                       OnClick="() => Ask(s, HostServiceAction.Stop)">Stop…</ActionButton>
                     }
                     else
                     {
-                        <ActionButton Small="true" Icon="play" Label="@($"Start {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"start-{s.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="play" Label="@($"Start {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"start-{s.Name}")"
                                       OnClick="() => Ask(s, HostServiceAction.Start)">Start…</ActionButton>
                     }
+                    @if (_isAdmin)
+                    {
                     <RowMenu Id="@($"svc-{s.Name}")" Label="@($"More actions for {s.DisplayName}")" TestId="@($"more-{s.Name}")">
                         @if (s.Protected)
                         {
@@ -684,20 +686,17 @@ else
                                 <Icon Name="lock" /> Unprotect…
                             </button>
                         }
-                        else if (_loginEnabled)
+                        else
                         {
                             <button type="button" role="menuitem" tabindex="-1" data-testid="@($"protect-{s.Name}")" @onclick="() => ProtectAsync(s)">
                                 <Icon Name="lock" /> Protect
                             </button>
                         }
-                        else
-                        {
-                            <span class="c-off" data-testid="@($"protect-{s.Name}")" data-off="true"><Icon Name="lock" />Protect: needs admin login</span>
-                        }
                         <button type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" data-testid="@($"remove-{s.Name}")" @onclick="() => AskRemove(s)">
                             <Icon Name="close" /> Stop managing…
                         </button>
                     </RowMenu>
+                    }
                 </div>
             </td>
         </tr>
@@ -716,7 +715,11 @@ else
             <b>@services.Count(IsUp) running</b> · @MemoryInUse(services)
         </span>
         <div class="c-right" role="group" aria-label="Actions on the ticked services" data-testid="bulk-bar">
-            @if (_selected.Count == 0)
+            @if (!_isAdmin)
+            {
+                <span data-testid="bulk-count">@RoleGate.Reason(UserRole.Admin) to start, stop or restart a service</span>
+            }
+            else if (_selected.Count == 0)
             {
                 <span data-testid="bulk-count">Tick services to restart, stop or start them together</span>
             }
@@ -738,7 +741,7 @@ else
         string? off = _bulkRunning ? "Working…" : count > 0 ? null : action == HostServiceAction.Start
             ? $"{verb}: every ticked one runs"
             : $"{verb}: none of the ticked runs";
-        <ActionButton Small="true" Icon="@icon" DisabledReason="@off" aria-haspopup="@(off is null ? "dialog" : null)" TestId="@($"bulk-{verb.ToLowerInvariant()}")"
+        <ActionButton Needs="UserRole.Admin" Small="true" Icon="@icon" DisabledReason="@off" aria-haspopup="@(off is null ? "dialog" : null)" TestId="@($"bulk-{verb.ToLowerInvariant()}")"
                       OnClick="() => AskBulk(action)">@(count > 0 ? $"{verb} {count}…" : $"{verb}…")</ActionButton>
     };
 
@@ -839,14 +842,10 @@ else
 
     private RenderFragment DiscoveredCard() => __builder =>
     {
-        @if (!_loginEnabled)
+        @if (!_isAdmin)
         {
-            <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="whitelist-login-disabled">
-                <ChildContent>
-                    Start, Stop, Restart and Start at boot work as usual. Adding a service to Managed, Protect, Unprotect and Stop managing need a
-                    signed-in admin: set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.
-                </ChildContent>
-                <Actions><ActionButton Small="true" Href="profile" TestId="whitelist-login-profile">Admin profile</ActionButton></Actions>
+            <Callout Tone="Tone.Busy" Icon="lock" Title="Changing services needs the Admin role" TestId="whitelist-needs-admin">
+                You see every service and its state. An Admin starts, stops and manages them.
             </Callout>
         }
         <GridRow Fill="true">
@@ -947,7 +946,7 @@ else
                 }
                 else
                 {
-                    <ActionButton Small="true" Icon="plus" Label="@($"Add {DiscoveredTitle(d)} to managed…")" aria-haspopup="dialog"
+                    <ActionButton Needs="UserRole.Admin" Small="true" Icon="plus" Label="@($"Add {DiscoveredTitle(d)} to managed…")" aria-haspopup="dialog"
                                   TestId="@($"add-{slug}-{d.Name}")" OnClick="() => AskAdd(d)">Add to managed…</ActionButton>
                 }
             </td>
@@ -1028,7 +1027,7 @@ else
         _nodeRegistry = ServiceProvider.GetService<INodeRegistry>();
         _requestedNodeId = NodeId ?? NodeSelector.FromQuery(Nav);
         _kindTab = NodeSelector.FromQuery(Nav, KindQueryKey) is { } kind && KindIds.Contains(kind, StringComparer.Ordinal) ? kind : "all";
-        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = ServiceProvider.Can(UserRole.Admin);
         _clientKey = (await AdminCallers.ResolveAsync(ServiceProvider)).ClientKey; // sid-keyed budget (W8 review MN-128)
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
@@ -1729,10 +1728,10 @@ else
 
     private string WhitelistName => _wlMode == WhitelistMode.Add ? _wlAdd?.Name ?? "" : _wlTarget?.Name ?? "";
 
-    private bool WhitelistReady => _loginEnabled
+    private bool WhitelistReady => _isAdmin
         && (!NeedsReauth || (string.Equals(_wlTyped.Trim(), WhitelistName, StringComparison.Ordinal)));
 
-    private string WhitelistOffReason => _loginEnabled ? "Off until the name is typed" : "Needs admin login: off";
+    private string WhitelistOffReason => _isAdmin ? "Off until the name is typed" : "Needs the Admin role";
 
     private string WhitelistTitle => _wlMode switch
     {

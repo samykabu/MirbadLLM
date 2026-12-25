@@ -32,6 +32,7 @@ public sealed partial class BenchmarkStore
     public async Task RecordReviewAsync(ScenarioExecution run, ScenarioTrial trial, string reviewer, int[] scores,
         string comment, bool shareComment, ScenarioExecution? opponent = null, string? preference = null, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(trial);
         ArgumentNullException.ThrowIfNull(scores);

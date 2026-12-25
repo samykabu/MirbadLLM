@@ -208,8 +208,7 @@ public sealed partial class BackupDestinationManager(
     public const string AgentOutdatedMessage =
         "The host agent on the DGX is older than this feature. Reinstall it (sudo bash deploy/hostd/install-hostd.sh); CI does not update it.";
 
-    public const string LoginDisabledMessage =
-        "Changing the backup destination needs admin login. Set MirbadLLM__AdminPassword (and restart mirbadllm) first.";
+    public const string AdminRequiredMessage = "Changing the backup destination needs the Admin role.";
 
     private volatile BackupDestinationInfo? _lastKnown;
 
@@ -242,6 +241,7 @@ public sealed partial class BackupDestinationManager(
 
     public async Task<BackupDestinationTestResult> TestAsync(BackupDestinationRequest request, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         var body = ToAgentRequest(WithKeptPassword(request));
         if (body is null)
@@ -263,6 +263,7 @@ public sealed partial class BackupDestinationManager(
 
     public async Task<BackupDestinationStatus> ApplyAsync(BackupDestinationRequest request, System.Security.Claims.ClaimsPrincipal? user, string clientKey, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         RequireAdmin(user, clientKey, "apply");
         request = WithKeptPassword(request);
@@ -288,6 +289,7 @@ public sealed partial class BackupDestinationManager(
 
     public async Task<BackupDestinationStatus> DisconnectAsync(System.Security.Claims.ClaimsPrincipal? user, string clientKey, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         RequireAdmin(user, clientKey, "disconnect");
         return await DisconnectVerifiedAsync(ct).ConfigureAwait(false);
     }
@@ -436,18 +438,18 @@ public sealed partial class BackupDestinationManager(
         client ?? throw new HostAgentUnavailableException("The host agent is not installed (no socket).");
 
     private void RequireAdmin(System.Security.Claims.ClaimsPrincipal? user, string clientKey, string change) =>
-        RequireAdmin(reauth, user, logger, "destination " + change, LoginDisabledMessage);
+        RequireAdmin(reauth, user, logger, "destination " + change, AdminRequiredMessage);
 
     /// <summary>
     /// The fresh admin login every change on Backups needs (the destination, the schedule, deleting a file): a signed-in
     /// portal session, verified by <paramref name="reauth"/>. A refusal is logged and thrown with the page's sentence.
     /// </summary>
-    /// <exception cref="AdminReauthenticationException">Admin login is off, no signed-in session, or too many attempts.</exception>
-    internal static void RequireAdmin(IAdminReauthenticator? reauth, System.Security.Claims.ClaimsPrincipal? user, ILogger logger, string change, string loginDisabledMessage)
+    /// <exception cref="AdminReauthenticationException">No signed-in session, or not an Admin.</exception>
+    internal static void RequireAdmin(IAdminReauthenticator? reauth, System.Security.Claims.ClaimsPrincipal? user, ILogger logger, string change, string adminRequiredMessage)
     {
-        if (reauth is null || !reauth.LoginEnabled)
+        if (reauth is null)
         {
-            throw new AdminReauthenticationException(AdminReauthOutcome.LoginDisabled, loginDisabledMessage);
+            throw new AdminReauthenticationException(AdminReauthOutcome.RoleRequired, adminRequiredMessage);
         }
 
         var outcome = reauth.Verify(user);
@@ -460,7 +462,7 @@ public sealed partial class BackupDestinationManager(
         throw outcome switch
         {
             AdminReauthOutcome.RateLimited => new AdminReauthenticationException(outcome, "Too many password attempts. Try again in a minute."),
-            AdminReauthOutcome.LoginDisabled => new AdminReauthenticationException(outcome, loginDisabledMessage),
+            AdminReauthOutcome.RoleRequired => new AdminReauthenticationException(outcome, adminRequiredMessage),
             _ => new AdminReauthenticationException(outcome, "Sign in to the portal to perform this action. Nothing was changed."),
         };
     }

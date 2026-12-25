@@ -137,7 +137,7 @@ removes it again. Nothing else needs to be open: models are reached by the agent
 ## Updates from the master
 
 Every install, upgrade and rekey also sets up the **update helper** (it needs `openssl`). This lets the portal update
-the agent: **Update now** on the node's page, after the admin password.
+the agent: **Update now** on the node's page, as an Admin.
 
 - The agent downloads its bundle from the master and checks its SHA-256.
 - The root helper (`mirbadllm-agent-update.path`, which starts `mirbadllm-agent-update.service`) checks the order

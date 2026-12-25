@@ -198,6 +198,12 @@
                 await OnConfirm.InvokeAsync();
             }
         }
+        catch (RoleRequiredException ex)
+        {
+            // The role changed while the dialog was open: the service refused, and nothing was done.
+            _refusal = Outcome.Fail(ex.Message);
+            return;
+        }
         finally
         {
             _confirming = false;

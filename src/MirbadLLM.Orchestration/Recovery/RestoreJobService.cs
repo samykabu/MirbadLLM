@@ -122,6 +122,9 @@ public sealed record RestoreRequest(
     /// <summary>The saved token's name when <see cref="HuggingFaceToken"/> was picked from one; kept on the job.</summary>
     public string? HuggingFaceTokenName { get; init; }
 
+    /// <summary>The backup's console users to add; null leaves the users as they are.</summary>
+    public IReadOnlyList<ConsoleUser>? Users { get; init; }
+
     /// <summary>Redacts the Hugging Face token, the share password and the secrets (records print every member otherwise).</summary>
     public override string ToString() =>
         $"RestoreRequest {{ Models = {ModelIds.Count}, ReplaceExisting = {ReplaceExisting}, ImportApiKeys = {ImportApiKeys}, " +
@@ -183,6 +186,7 @@ public sealed class RestoreJobOptions
 /// <param name="startupTimes">The start-time measurements the history adds to.</param>
 /// <param name="hostServiceManagers">Each node's Services manager, to add back managed units with the Services list.</param>
 /// <param name="stableNames">Saves the backup's stable names, with the check an admin's save gets.</param>
+/// <param name="users">The console users the backup's are added to.</param>
 public sealed partial class RestoreJobService(
     IModelRegistry registry,
     IApiKeyStore apiKeys,
@@ -204,7 +208,8 @@ public sealed partial class RestoreJobService(
     string? dataPath = null,
     StartupTimeTracker? startupTimes = null,
     INodeHostServiceManagers? hostServiceManagers = null,
-    StableNameSettings? stableNames = null)
+    StableNameSettings? stableNames = null,
+    JsonUserStore? users = null)
 {
     private const string SharedLane = "";
 
@@ -246,6 +251,7 @@ public sealed partial class RestoreJobService(
     /// <exception cref="InvalidOperationException">A restore is already running.</exception>
     public RestoreJobSnapshot Start(RestoreRequest request)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         request = request with { Backup = request.Backup.WithDefaultPlacement(_bootstrapNodeId) };
         lock (_gate)
@@ -279,6 +285,7 @@ public sealed partial class RestoreJobService(
     /// <summary>Stops the running job: the download in flight is cancelled and models not reached yet are marked Cancelled.</summary>
     public async Task CancelAsync()
     {
+        RoleGate.Demand(UserRole.Admin);
         Job? job;
         lock (_gate)
         {
@@ -304,6 +311,7 @@ public sealed partial class RestoreJobService(
     /// <summary>Forgets a finished job so the page offers a new restore. A running job is kept.</summary>
     public void Clear()
     {
+        RoleGate.Demand(UserRole.Admin);
         lock (_gate)
         {
             if (_job is { State: not RestoreJobState.Running })
@@ -624,6 +632,12 @@ public sealed partial class RestoreJobService(
         {
             var result = await tokens.ImportAsync(withTokens.Tokens, ct).ConfigureAwait(false);
             AddNote(job, $"Saved tokens: {result.Added} imported, {result.Skipped} already here or with a name in use.");
+        }
+
+        if (request.Users is { Count: > 0 } savedUsers && users is not null)
+        {
+            int added = await users.ImportAsync(savedUsers, ct).ConfigureAwait(false);
+            AddNote(job, $"Console users: {added} added, {savedUsers.Count - added} already here or with a name or email in use.");
         }
 
         if (request.ImportHostServices && hostServices is not null)

@@ -75,8 +75,7 @@ public sealed partial class BackupScheduler(
     IAuditLog? audit = null,
     IAdminReauthenticator? reauth = null) : BackgroundService
 {
-    public const string LoginDisabledMessage =
-        "Changing the backup schedule or deleting a backup file needs admin login. Set MirbadLLM__AdminPassword (and restart MirbadLLM) first.";
+    public const string AdminRequiredMessage = "Changing the backup schedule or deleting a backup file needs the Admin role.";
 
     private static readonly TimeOnly DefaultDailyAt = new(3, 0);
 
@@ -124,6 +123,7 @@ public sealed partial class BackupScheduler(
     /// <exception cref="IOException">The file could not be written (after its audit line).</exception>
     public async Task SaveScheduleAsync(BackupScheduleChange change, ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(change);
         RequireCaller(user, actor, "schedule save");
         if (schedule is null)
@@ -161,6 +161,7 @@ public sealed partial class BackupScheduler(
     /// <exception cref="IOException">The file could not be deleted (after its audit line).</exception>
     public async Task UseConfigurationAsync(ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         RequireCaller(user, actor, "schedule reset");
         if (schedule is null)
         {
@@ -189,7 +190,7 @@ public sealed partial class BackupScheduler(
     /// <summary>The fresh admin login (<see cref="BackupDestinationManager.RequireAdmin(IAdminReauthenticator?, ClaimsPrincipal?, ILogger, string, string)"/>) and a known caller for the audit line.</summary>
     private void RequireCaller(ClaimsPrincipal? user, string actor, string change)
     {
-        BackupDestinationManager.RequireAdmin(reauth, user, logger, change, LoginDisabledMessage);
+        BackupDestinationManager.RequireAdmin(reauth, user, logger, change, AdminRequiredMessage);
         ArgumentException.ThrowIfNullOrWhiteSpace(actor);
     }
 
@@ -230,6 +231,7 @@ public sealed partial class BackupScheduler(
     /// <exception cref="UnauthorizedAccessException">The directory does not let MirbadLLM delete it (after its audit line).</exception>
     public async Task<BackupDeleteResult> DeleteFileAsync(string name, ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         RequireCaller(user, actor, "file delete");
         await _runGate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -266,6 +268,7 @@ public sealed partial class BackupScheduler(
     /// <summary>Writes a backup to the directory now and prunes. Never throws for an I/O problem: it is in the result.</summary>
     public async Task<BackupRunResult> RunNowAsync(CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         await _runGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {

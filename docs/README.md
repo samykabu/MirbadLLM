@@ -16,6 +16,7 @@ and work items (MN-nnn) from the project's earlier development history.
 |---|---|
 | [setup.md](setup.md) | Install on one machine, add Linux, Windows and macOS nodes, run the development fleet, troubleshooting |
 | [configuration.md](configuration.md) | `deploy/.env` variables, master settings, agent configuration files |
+| [users.md](users.md) | Who signs in and what they may do: roles, invites, mail settings, forgotten passwords |
 | [backup-and-restore.md](backup-and-restore.md) | What a backup holds, scheduled backups, NAS destinations, the disaster recovery runbook |
 | [host-services.md](host-services.md) | The optional host agent: managing host daemons and containers, its security model |
 | [../deploy/agent/linux/README.md](../deploy/agent/linux/README.md) | Linux PC nodes: install, join, firewall, upgrade, removal |

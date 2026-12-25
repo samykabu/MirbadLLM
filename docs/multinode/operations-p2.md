@@ -47,7 +47,7 @@ approved node at all, the non-revoked nodes count instead.
 
 | Check | Why |
 |---|---|
-| `MirbadLLM__AdminPassword` is set | Join tokens, rekey tokens, revoke, force-commit and takeover use the signed-in admin session without password re-entry. Without admin login they are refused (403 `reauthentication_failed`, "Admin login is disabled …") |
+| You are signed in as an Admin ([users](../users.md)) | Join tokens, rekey tokens, revoke, force-commit and takeover use the signed-in session without password re-entry. Another role is refused (403 `forbidden`) |
 | The PC can reach the master's enroll listener on TCP 8443 | P2's `deploy/compose.multinode.yaml` publishes it on the DGX (`${MIRBADLLM_ENROLL_PORT:-8443}:8443`, MN-124). It serves only `POST /enroll` and `POST /enroll/rekey` (TLS, a one-time join token, rate-limited per client; everything else answers 404). Allow TCP 8443 from the LAN only, never from the internet (Docker's published ports bypass `ufw`: filter in the router or the `DOCKER-USER` chain). If you change `MIRBADLLM_ENROLL_PORT`, set `MirbadLLM__NodeApi__EnrollUrl` to match |
 | The master can reach the PC on TCP 9443 | The master dials every agent. The PC's firewall allows 9443 from the DGX only (section 3) |
 | `MirbadLLM__NodeApi__EnrollUrl` | Optional. Without it the join command uses `https://{host of your browser request}:8443`. If you open the UI through a name that does not reach the DGX on 8443 (a reverse proxy), set it, e.g. `https://192.0.2.191:8443` |
@@ -690,7 +690,7 @@ epoch above every reachable agent's.
 
 | Way | How | Notes |
 |---|---|---|
-| Banner | **Take over…** in the red banner (shown on every page when a node is Stale or Competing); type `the previous master is stopped` | Needs `MirbadLLM__AdminPassword` |
+| Banner | **Take over…** in the red banner (shown on every page when a node is Stale or Competing); type `the previous master is stopped` | Needs the Admin role |
 | API | `POST /api/fencing/takeover` `{confirm: "the previous master is stopped"}` | Works whatever the node states |
 | Flag file | Create an empty `{DataPath}/takeover` (on the DGX `/srv/mirbadllm/data/takeover`) | Runs **automatically** within ~5 s, as actor `config`; the file is deleted when it completes |
 | Fleet recovery | **Install backup and restart** (section 10.2), after ticking "The previous master is stopped" | Writes the flag file; the takeover runs right after the restart |
@@ -764,7 +764,8 @@ Runbook (DGX):
    restoring a backup …") and the UI's assets. `/api` and `/metrics` answer 503 `recovery_mode`; other pages redirect
    to `/backup`. No seed model, no new CA on disk, no bootstrap node, no agent connections, no background services.
    A red banner says "Recovery mode."
-4. Log in (needs `MirbadLLM__AdminPassword`), Backup → Restore, upload the backup, enter the passphrase, choose
+4. Sign in as `admin` with `MirbadLLM__AdminPassword`, or make the first Admin on the first visit (the backup brings its
+   users back and you sign in again with yours), then Backup → Restore, upload the backup, enter the passphrase, choose
    **Fleet disaster recovery**, check the preview, **Install backup and restart**, tick **The previous master is
    stopped** (the install requests the takeover), and confirm using the signed-in session.
 5. The master writes `master.json`, `pki/`, `nodes.json`, `models.json`, `apikeys.json`, the Services lists and a
@@ -997,7 +998,7 @@ ProblemDetails with the code in `code`.
 
 | Code | Status | Meaning | Fix |
 |---|---|---|---|
-| `reauthentication_failed` | 403 | Missing authenticated session, or admin login is disabled | Sign in; configure admin login if disabled |
+| `reauthentication_failed` | 403 | Missing session, or not an Admin | Sign in as an Admin |
 | `rate_limited` | 429 | 5 login attempts in a minute (per client) | Wait a minute |
 | `confirmation_required` | 409 | The typed node id or phrase does not match | Type it exactly |
 | `invalid_state` | 409 | The action does not fit the node's or move's state (already approved, not enrolled, not paused, …) | Read the message; reload |

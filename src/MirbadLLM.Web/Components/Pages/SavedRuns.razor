@@ -669,7 +669,7 @@
             <Tools>
                 <Tabs Items="tabs" SelectedId="@tab" SelectedIdChanged="@(id => _tab = id)" AriaLabel="@($"Parts of {run.Name}")" TestId="run-tabs" />
                 <div class="c-right">
-                    <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="trash" OnClick="@(() => AskDelete(run))" aria-haspopup="dialog"
+                    <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="trash" OnClick="@(() => AskDelete(run))" aria-haspopup="dialog"
                                   Label="@($"Delete the {run.Kind.ToLowerInvariant()} run of {When(run)}")" TestId="run-delete">Delete…</ActionButton>
                 </div>
             </Tools>
@@ -911,7 +911,7 @@
         {
             <Callout Tone="Tone.Busy" Icon="key" Title="This installation has no publisher credential" TestId="run-no-credential">
                 <ChildContent>The snapshot below can be read and downloaded. Publishing, checking and withdrawing need the credential.</ChildContent>
-                <Actions><ActionButton Small="true" Href="almanac-publisher" TestId="run-pair">Pair in Publishing</ActionButton></Actions>
+                <Actions><ActionButton Needs="UserRole.Admin" Small="true" Href="almanac-publisher" TestId="run-pair">Pair in Publishing</ActionButton></Actions>
             </Callout>
         }
         @if (run.Bench is { } bench)

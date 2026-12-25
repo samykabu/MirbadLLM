@@ -390,6 +390,7 @@ public sealed class ShellPanelsTests
                 ("Install a model from a recipe", "models/install", ""),
                 ("Run a scenario suite", "benchmark-jobs", ""),
                 ("Create an API key", "access/keys", ""),
+                ("Add a user", "access/users", ""),
                 ("Back up now", "backup", ""),
                 ("Restore from a backup file", "restore", ""),
                 ("Benchmark example-8b-instruct", "models/example-8b/benchmark", "B"),
@@ -400,7 +401,7 @@ public sealed class ShellPanelsTests
 
         // On another page the model's actions are gone; the layout keeps the component, so it follows the address.
         ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("nodes");
-        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll("[data-find-in=actions] [role=option]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll("[data-find-in=actions] [role=option]").Count));
     }
 
     [Fact]
@@ -423,8 +424,8 @@ public sealed class ShellPanelsTests
         var snapshot = new LiveSnapshot(Now, LiveNeeds.Models | LiveNeeds.Statuses, [], new Dictionary<string, ModelStatus>(), null,
             new Dictionary<string, ModelKpis>(), null, null, null);
 
-        var production = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: false);
-        var development = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: true);
+        var production = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: false, _ => true);
+        var development = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: true, _ => true);
 
         Assert.DoesNotContain(production.Single(g => g.Key == "go").Items, i => i.Href == "dev/kit");
         Assert.Contains(development.Single(g => g.Key == "go").Items, i => i.Href == "dev/kit");

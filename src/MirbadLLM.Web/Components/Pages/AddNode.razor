@@ -10,7 +10,7 @@
 @* Operate > Add node (option C's screen "add-node", changes.md 6.26 to 6.29): the three steps side by side, Details,
    Join command and Approve, with a stepper that says what each step decided. Step 1 asks for the node id (checked as
    it is typed against the registered nodes; a taken id links to that node to re-pair it), a display name and the token
-   lifetime, and needs admin login. Step 2 shows the join command (JoinCommandView: per OS, a token prompt or one line,
+   lifetime, and needs the Admin role. Step 2 shows the join command (JoinCommandView: per OS, a token prompt or one line,
    Copy, the enroll URL, CA hash and expiry) while this page waits for the agent, looking every 2 s; an expired token
    offers a new one with the same details. Step 3 shows what the agent sent and its key fingerprint, with Approve and
    Reject through the shared node dialogs. Withdraw token asks first too. The token exists only in this page while it
@@ -32,7 +32,7 @@
                 {
                     <ActionButton Small="true" Href="@ObjectLinks.Node(_approvedId)" TestId="add-node-status-open">Open @_approvedId</ActionButton>
                     @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
-                    <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedId)" TestId="add-node-status-add-model">Add model on @_approvedId</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedId)" TestId="add-node-status-add-model">Add model on @_approvedId</ActionButton>
                     <ActionButton Small="true" OnClick="StartAgain" TestId="add-node-another">Add another node</ActionButton>
                 }
                 else
@@ -56,12 +56,11 @@
     }
     else
     {
-        @if (!_loginEnabled)
+        @if (!_isAdmin)
         {
-            <Callout Tone="Tone.Busy" Icon="lock" Title="Adding a node needs admin login, which is off on this master" TestId="add-node-login-disabled">
-                <ChildContent>Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. A node that already enrolled can still be approved from Nodes.</ChildContent>
+            <Callout Tone="Tone.Busy" Icon="lock" Title="Adding a node needs the Admin role" TestId="add-node-needs-admin">
+                <ChildContent>You can read the steps here. An Admin makes the join token and approves the node.</ChildContent>
                 <Actions>
-                    <ActionButton Small="true" Href="profile" TestId="add-node-profile">Admin profile</ActionButton>
                     <ActionButton Small="true" Href="nodes" TestId="add-node-login-nodes">Nodes</ActionButton>
                 </Actions>
             </Callout>
@@ -171,7 +170,7 @@
                         <Callout Title="The token expired before the agent connected" Icon="clock" TestId="add-node-expired">
                             <ChildContent>The command that was shown here no longer works, so it is not shown. A new token keeps the details from step 1 and gives a new command.</ChildContent>
                             <Actions>
-                                <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="key" DisabledReason="@(_loginEnabled ? null : "Admin login: off")"
+                                <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="key" DisabledReason="@(_isAdmin ? null : "Needs the Admin role")"
                                               TestId="add-node-new-token" OnClick="CreateAsync">Create a new token</ActionButton>
                             </Actions>
                         </Callout>
@@ -202,7 +201,7 @@
                         </p>
                         <div class="c-danger">
                             <div class="c-t"><b>Withdraw the token</b>The command stops working at once. Use it when the command went to the wrong machine or was shared by mistake.</div>
-                            <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="add-node-withdraw"
+                            <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="add-node-withdraw"
                                           OnClick="() => Pick(NodeActionRequest.WithdrawToken(_nodeId, _displayName))">Withdraw token…</ActionButton>
                         </div>
                         break;
@@ -242,7 +241,7 @@
     private INodeRegistry? _registry;
     private NodeApiCaller? _caller;
     private TimeProvider _time = TimeProvider.System;
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private Stage _stage = Stage.Form;
     private string _nodeId = "";
     private string _displayName = "";
@@ -272,7 +271,7 @@
         _admin = ServiceProvider.GetService<NodeAdminService>();
         _registry = ServiceProvider.GetService<INodeRegistry>();
         _time = ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
-        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = ServiceProvider.Can(UserRole.Admin);
         _now = _time.GetUtcNow();
         if (_admin is not null)
         {
@@ -362,7 +361,7 @@
 
     /// <summary>Why Create join command is off, said beside it (XC-06); null when it can run.</summary>
     private string? CreateRefusal =>
-        !_loginEnabled ? "Admin login: off"
+        !_isAdmin ? "Needs the Admin role"
         : !_existingLoaded ? "Checking the registered nodes"
         : _nodeId.Length == 0 ? "Type a node id"
         : TakenNode is not null ? "The node id is taken"
@@ -376,7 +375,7 @@
 
     private RenderFragment DetailsFooter => __builder =>
     {
-        @* Whether admin login is on is said up front on Nodes, and by the callout above when it is off (changes.md 6.8). *@
+        @* That it needs the Admin role is said up front on Nodes, and by the callout above (changes.md 6.8). *@
         @if (_stage != Stage.Form)
         {
             <span>Step done.</span>
@@ -430,8 +429,8 @@
         else if (_enrolled is { } record)
         {
             var row = Nodes.Merge(record, null, null);
-            <ActionButton Icon="close" aria-haspopup="dialog" TestId="add-node-reject" OnClick="() => Pick(new NodeActionRequest(NodeAction.Reject, row))">Reject…</ActionButton>
-            <ActionButton Kind="ButtonKind.Primary" Icon="check" aria-haspopup="dialog" DisabledReason="@NodeActionRules.ApproveRefusal(row)" TestId="add-node-approve"
+            <ActionButton Needs="UserRole.Admin" Icon="close" aria-haspopup="dialog" TestId="add-node-reject" OnClick="() => Pick(new NodeActionRequest(NodeAction.Reject, row))">Reject…</ActionButton>
+            <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Primary" Icon="check" aria-haspopup="dialog" DisabledReason="@NodeActionRules.ApproveRefusal(row)" TestId="add-node-approve"
                           OnClick="() => Pick(new NodeActionRequest(NodeAction.Approve, row))">Approve…</ActionButton>
         }
     };

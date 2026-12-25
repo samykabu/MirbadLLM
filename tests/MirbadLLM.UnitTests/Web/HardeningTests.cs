@@ -35,9 +35,9 @@ public sealed partial class HardeningTests
         return File.ReadAllText(Path.Combine(dir!.FullName, relative));
     }
 
-    private static async Task<string> GetHtmlAsync(string path, string? adminPassword = null)
+    private static async Task<string> GetHtmlAsync(string path, UserRole? signedInAs = UserRole.Admin)
     {
-        using var factory = new AuthWebFactory { AdminPassword = adminPassword };
+        using var factory = new AuthWebFactory { SignedInAs = signedInAs };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         return await client.GetStringAsync(path, Xunit.TestContext.Current.CancellationToken);
     }
@@ -299,7 +299,7 @@ public sealed partial class HardeningTests
     [Fact]
     public async Task Login_Error_MarksThePasswordInvalid_AndDescribesIt()
     {
-        string html = await GetHtmlAsync("/login?state=wrong", adminPassword: "secret");
+        string html = await GetHtmlAsync("/login?state=wrong", signedInAs: null);
 
         Assert.Matches(InvalidPassword(), html);
         Assert.Contains("id=\"login-error\"", html, StringComparison.Ordinal);

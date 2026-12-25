@@ -7,8 +7,8 @@ namespace MirbadLLM.Core;
 /// </summary>
 public sealed class AuthOptions
 {
-    /// <summary>Admin cookie-login password (env <c>MirbadLLM__AdminPassword</c>). Empty/null disables
-    /// admin login entirely: the UI and <c>/api/*</c> stay open, and pages show a warning banner.</summary>
+    /// <summary>The admin password (env <c>MirbadLLM__AdminPassword</c>): the first Admin is made from it, and it stays
+    /// their emergency login. Empty on a new master: the first visit asks to create the first Admin.</summary>
     public string? AdminPassword { get; set; }
 
     /// <summary>When true, <c>/v1/*</c> requires an active Inference API key even before one has ever been

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.TestHost;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -785,13 +786,14 @@ internal sealed class P3Fleet : IAsyncDisposable
         {
             // Read by Program before the host builds (MasterBoot.Prepare).
             builder.UseSetting("MirbadLLM:DataPath", dataDir);
+            builder.ConfigureTestServices(services => services.AddTestSignIn());
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 var all = new Dictionary<string, string?>
                 {
                     ["MirbadLLM:DataPath"] = dataDir,
-                    ["MirbadLLM:AdminPassword"] = null,
+                    ["MirbadLLM:AdminPassword"] = TestAdmin.Password,
                     ["MirbadLLM:DockerEndpoint"] = "unix:///nonexistent/mirbadllm-tests/docker.sock",
                     ["MirbadLLM:HostAgentSocket"] = Path.Combine(dataDir, "no-hostd.sock"),
                     ["MirbadLLM:Backup:Directory"] = Path.Combine(dataDir, "backups"),

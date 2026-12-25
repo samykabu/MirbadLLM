@@ -3,7 +3,7 @@ bash, so it runs in the Windows runner's cmd.
 
   python tools/ui-check/ci-demo.py --name NAME --image IMAGE --port PORT
 
-Runs IMAGE as NAME on 127.0.0.1:PORT (loopback only: the demo has no password) with the DEMO_STATES of the
+Runs IMAGE as NAME on 127.0.0.1:PORT (loopback only: the demo's password is public) with the DEMO_STATES of the
 environment, and waits until it is healthy, as preview.sh does (630 s: the full state takes about 5 minutes). Exit
 code 1, with the container's last lines, when it does not start. The job's last step removes the container and the
 image; nothing else is touched.

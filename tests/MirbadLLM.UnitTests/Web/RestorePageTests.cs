@@ -38,7 +38,7 @@ public sealed class RestorePageTests : IDisposable
     }
 
     private BackupPageTests.Page Create(string? backupDirectory = null, params ModelDefinition[] models) =>
-        BackupPageTests.Create(_root, backupDirectory, null, null, models);
+        BackupPageTests.Create(_root, backupDirectory, null, null, models: models);
 
     private static ModelDefinition Alpha => new()
     {
@@ -188,7 +188,6 @@ public sealed class RestorePageTests : IDisposable
     {
         var file = await BackupFileAsync(Passphrase, d => d with { HostServices = new HostServicesBackup(null, []) });
         var page = Create();
-        if (!signedIn) page.Auth.SetNotAuthorized();
         using var ctx = page.Context;
         var reauth = new FakeReauth();
         ctx.Services.AddSingleton<IAdminReauthenticator>(reauth);
@@ -202,6 +201,7 @@ public sealed class RestorePageTests : IDisposable
 
         cut.ClickAt("[data-testid=restore-button]");
         Assert.False(cut.Find("[data-testid=confirm-restore]").HasAttribute("disabled"));
+        reauth.SessionEnded = !signedIn; // with the dialog open
         cut.ClickAt("[data-testid=confirm-restore]");
         if (!signedIn)
         {

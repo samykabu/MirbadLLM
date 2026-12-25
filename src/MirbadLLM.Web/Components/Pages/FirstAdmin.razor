@@ -1,0 +1,62 @@
+@page "/first-admin"
+@attribute [AllowAnonymous]
+@layout EmptyLayout
+@inject UserAccounts Accounts
+@inject NavigationManager Nav
+@* The first visit of a new master: no user and no admin password. Once a user exists the page only leads to Sign in. *@
+
+<PageTitle>Create the first Admin · MirbadLLM</PageTitle>
+
+@if (Accounts.NeedsFirstAdmin)
+{
+    <SignInFrame Title="Create the first Admin" TestId="first-admin" State="@_state" Left="@_left" Fresh="first-admin"
+                 Intro="Nobody can sign in to this console yet. This user manages everything in it and adds the others."
+                 Foot="This page closes as soon as the first Admin exists">
+        <ChildContent>
+            <form method="post" action="first-admin/submit" class="c-lg-form">
+                <AntiforgeryToken />
+                <div class="c-field">
+                    <label for="username">User name</label>
+                    <input class="@(_state == SignInPages.Name ? "c-input c-is-invalid" : "c-input")" id="username" name="username" value="admin" autocomplete="username" autocapitalize="none"
+                           spellcheck="false" minlength="2" maxlength="40" required autofocus data-testid="first-name"
+                           aria-invalid="@(_state == SignInPages.Name ? "true" : null)" aria-describedby="first-name-hint first-name-error" />
+                    <span class="c-hint" id="first-name-hint">2 to 40 letters, digits, dots, dashes or underscores.</span>
+                    @if (_state == SignInPages.Name)
+                    {
+                        <span class="c-err" id="first-name-error" role="alert" data-testid="first-name-error"><Icon Name="state-failed" />The user name or the email address can't be used. Check both.</span>
+                    }
+                </div>
+                <div class="c-field">
+                    <label for="email">Email <span class="c-muted">(optional)</span></label>
+                    <input class="c-input" type="email" id="email" name="email" autocomplete="email" maxlength="254" data-testid="first-email" aria-describedby="first-email-hint" />
+                    <span class="c-hint" id="first-email-hint">For a reset link, if you forget the password.</span>
+                </div>
+                <PasswordFields State="@_state" />
+                <ActionButton Type="submit" Kind="ButtonKind.Primary" TestId="first-submit" DisabledReason="@SignInFrame.Off(_state)">Create the Admin</ActionButton>
+            </form>
+        </ChildContent>
+    </SignInFrame>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? State { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Until { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? _state;
+    private int _left;
+
+    protected override void OnInitialized()
+    {
+        (_state, _left) = SignInPages.Open(State, Until, HttpContext);
+        if (!Accounts.NeedsFirstAdmin)
+        {
+            Nav.NavigateTo("login");
+        }
+    }
+}

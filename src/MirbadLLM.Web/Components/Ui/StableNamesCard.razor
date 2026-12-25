@@ -16,7 +16,7 @@
                 <Empty>
                     <EmptyState Title="No stable name yet" Icon="plug" TestId="stable-names-empty">
                         <ChildContent>Set a client such as n8n up with one name, for example <code>home</code>, then change the model behind it here. The client stays as it is.</ChildContent>
-                        <Actions><ActionButton Icon="plus" Kind="ButtonKind.Primary" OnClick="OpenAdd" TestId="stable-names-empty-add" aria-haspopup="dialog">Add stable name</ActionButton></Actions>
+                        <Actions><ActionButton Needs="UserRole.Operator" Icon="plus" Kind="ButtonKind.Primary" OnClick="OpenAdd" TestId="stable-names-empty-add" aria-haspopup="dialog">Add stable name</ActionButton></Actions>
                     </EmptyState>
                 </Empty>
                 <Error>
@@ -72,8 +72,8 @@
                                     </td>
                                     <td class="c-act">
                                         <div class="c-btns c-sn-acts">
-                                            <ActionButton Small="true" Icon="edit" OnClick="@(() => OpenEdit(view.Name))" Label="@($"Edit {name}")" TestId="@($"stable-name-edit-{name}")" aria-haspopup="dialog">Edit</ActionButton>
-                                            <ActionButton Small="true" Icon="trash" Kind="ButtonKind.Danger" OnClick="@(() => AskDelete(name))" Label="@($"Delete {name}")" TestId="@($"stable-name-delete-{name}")" aria-haspopup="dialog">Delete…</ActionButton>
+                                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="edit" OnClick="@(() => OpenEdit(view.Name))" Label="@($"Edit {name}")" TestId="@($"stable-name-edit-{name}")" aria-haspopup="dialog">Edit</ActionButton>
+                                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="trash" Kind="ButtonKind.Danger" OnClick="@(() => AskDelete(name))" Label="@($"Delete {name}")" TestId="@($"stable-name-delete-{name}")" aria-haspopup="dialog">Delete…</ActionButton>
                                         </div>
                                     </td>
                                 </tr>
@@ -217,7 +217,7 @@
     private string? _deleteTarget;
 
     // With no name yet the empty state carries the one "Add stable name"; the header's would be a second.
-    private RenderFragment AddAction => @<ActionButton Small="true" Icon="plus" OnClick="OpenAdd" TestId="stable-name-add" aria-haspopup="dialog">Add stable name</ActionButton>;
+    private RenderFragment AddAction => @<ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" OnClick="OpenAdd" TestId="stable-name-add" aria-haspopup="dialog">Add stable name</ActionButton>;
 
     private RegionStatus Status => _notRead ? RegionStatus.Error : _views.Count == 0 ? RegionStatus.Empty : RegionStatus.Ready;
 

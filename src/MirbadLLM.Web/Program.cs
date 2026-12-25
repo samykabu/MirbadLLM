@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
@@ -82,7 +80,7 @@ builder.Services.AddSingleton<INodeHostServices, NodeHostServices>();
 builder.Services.AddSingleton<INodeHostServiceManagers>(sp => sp.GetRequiredService<INodeHostServices>()); // backups carry each node's units
 builder.Services.AddMirbadLLMBackup(builder.Configuration);
 builder.Services.AddMirbadLLMAdminReauth();
-builder.Services.AddSingleton<AdminCredential>();
+builder.Services.AddConsoleUsers(builder.Configuration);
 builder.Services.AddMirbadLLMRouter();
 builder.Services.AddMirbadLLMAgentRouting();
 // P2 APIs wired by the W7 review (MN-126) for the Wave 8 UI: node admin (MN-102), takeover (MN-115) and the audit log
@@ -141,24 +139,22 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.Response.Redirect(context.RedirectUri);
             return Task.CompletedTask;
         };
+        // Signed in without the role. Only /api asks for one here; a page says so in its own place (Routes.razor).
+        options.Events.OnRedirectToAccessDenied = context => ConsoleRolesExtensions.ForbiddenAsync(context.HttpContext,
+            ApiRoles.For(context.Request.Method, (context.HttpContext.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText));
     });
 
 builder.Services.AddCascadingAuthenticationState();
 
 // The fallback policy protects every endpoint without its own [Authorize]/AllowAnonymous (all Blazor pages
-// via AuthorizeRouteView, /api/*, /keys' backing API, etc.). Whether it actually requires anything is
-// decided per-request from IOptions<AuthOptions> (via AdminLoginRequirementHandler below), not once at
-// startup from raw configuration — MirbadLLM:AdminPassword can only be known once the final configuration
-// (including e.g. a test host's overrides) is assembled, which happens at IOptions<T> resolution time, not
-// while builder.Configuration is still being built up here.
-builder.Services.AddSingleton<IAuthorizationHandler, AdminLoginRequirementHandler>();
+// via AuthorizeRouteView, /api/*, etc.): a current session, and on /api the role of ApiRoles.
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(McpApiKeyAuthenticationHandler.Policy, policy =>
     {
         policy.AddAuthenticationSchemes(McpApiKeyAuthenticationHandler.AuthenticationScheme);
         policy.RequireAuthenticatedUser();
     })
-    .SetFallbackPolicy(new AuthorizationPolicyBuilder().AddRequirements(new AdminLoginRequirement()).Build());
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().AddRequirements(new ConsoleRequirement()).Build());
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -168,7 +164,7 @@ builder.Services.AddRateLimiter(options =>
     // unauthenticated caller, redirected-to-login) /not-found response.
     options.OnRejected = async (context, ct) =>
     {
-        // The two password forms get their own page back, in its "too many tries" state with the time left, in place
+        // The password forms get their own page back, in its "too many tries" state with the time left, in place
         // of this text (redesign changes.md 1.33, 1.35). The limiter ran before the endpoint: no password was read.
         if (await SignInPages.PausedPageAsync(context.HttpContext, context.Lease, ct) is { } page)
         {
@@ -225,6 +221,8 @@ var app = builder.Build();
 // migration, PKI, the bootstrap node and bundle, backups). A second master on the same volume fails here (non-zero exit).
 // Recovery mode keeps the lock too (D76): the install replaces master.json while this process holds it.
 _ = app.Services.GetRequiredService<IMasterIdentity>();
+// Before the first request: the first Admin from the admin password, so the first-visit page is never open by accident.
+await app.Services.GetRequiredService<UserAccounts>().EnsureFirstAdminAsync();
 if (!boot.IsRecovery)
 {
     // A CA rotation interrupted by a restart issues under its new CA and reaches old-CA nodes with the previous client
@@ -260,6 +258,7 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRoleGate();
 app.UseAntiforgery();
 
 // Static assets, the Blazor render pipeline (incl. its SignalR hub) and /healthz authenticate themselves
@@ -296,69 +295,7 @@ app.MapMcp("/mcp")
     .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(256 * 1024));
 app.MapEnrollEndpoint();
 
-// A distinct path from the "/login" GET page (mapped by MapRazorComponents, above): Blazor's own enhanced-
-// navigation form handling also listens for POSTs to a page's own route, which would otherwise collide
-// with this minimal API endpoint and make routing ambiguous.
-app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, AdminCredential credential) =>
-{
-    // Read before the token is checked, for the address to return to only. SignInPages keeps it only when it is local.
-    string? returnUrl = http.Request.HasFormContentType ? (await http.Request.ReadFormAsync())["returnUrl"].ToString() : null;
-    try
-    {
-        await antiforgery.ValidateRequestAsync(http);
-    }
-    catch (AntiforgeryValidationException)
-    {
-        // A stale form (open too long, or in another tab) is its own state; the password was not checked.
-        return Results.Redirect(SignInPages.Login(SignInPages.Expired, returnUrl));
-    }
-
-    var form = await http.Request.ReadFormAsync();
-    string password = form["password"].ToString();
-
-    string? stamp = credential.Authenticate(password);
-    if (stamp is null)
-    {
-        // One answer for every wrong password: nothing says how close it was.
-        return Results.Redirect(SignInPages.Login(SignInPages.Wrong, returnUrl));
-    }
-
-    // A random session id kept in the ticket, so the audit actor (AuditActorResolver: admin:{hash of sid}) stays the same
-    // across sliding renewals of the cookie and never exposes the cookie itself (W7 review MN-126).
-    var identity = new ClaimsIdentity(
-        [new Claim("admin-credential", stamp), new Claim(ClaimTypes.Name, "admin"), new Claim(ClaimTypes.Sid, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)))],
-        CookieAuthenticationDefaults.AuthenticationScheme);
-    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-
-    // Only a same-app path, so the redirect after sign-in cannot be turned into an open redirect by a crafted returnUrl.
-    return Results.Redirect(LocalAddress.Is(returnUrl) ? returnUrl : "/");
-})
-.AllowAnonymous()
-.RequireRateLimiting(LoginRateLimiterPolicy);
-
-app.MapPost("/profile/password", async (HttpContext http, IAntiforgery antiforgery, AdminCredential credential) =>
-{
-    if (http.User.Identity?.IsAuthenticated != true || !SessionCookieValidation.HasSessionId(http.User))
-        return Results.Unauthorized();
-    try { await antiforgery.ValidateRequestAsync(http); }
-    catch (AntiforgeryValidationException) { return Results.Redirect(SignInPages.Profile(SignInPages.Expired)); }
-    var form = await http.Request.ReadFormAsync();
-    string current = form["current"].ToString();
-    string next = form["next"].ToString();
-    // Admin profile prints each refusal on its field. The browser checks the same rules before it sends; this is the check that counts.
-    string? refusal = SignInPages.Refusal(current, next, form["confirm"].ToString()) ?? (credential.Change(current, next) ? null : SignInPages.Wrong);
-    if (refusal is not null)
-        return Results.Redirect(SignInPages.Profile(refusal));
-    // The saved password changed, so every session's cookie stops being accepted (SessionCookieValidation); this one is cleared now.
-    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-    return Results.Redirect(SignInPages.Login(SignInPages.Changed));
-}).RequireRateLimiting(LoginRateLimiterPolicy);
-
-app.MapPost("/logout", async (HttpContext http) =>
-{
-    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-    return Results.Redirect(SignInPages.AfterSignOut(http.Request));
-}).AllowAnonymous();
+app.MapSignInForms(LoginRateLimiterPolicy);
 
 app.Run();
 

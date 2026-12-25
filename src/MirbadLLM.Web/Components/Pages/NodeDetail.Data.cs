@@ -977,10 +977,15 @@ public partial class NodeDetail
         _ => action,
     };
 
-    /// <summary>"Admin (session 1a2b3c)", "System (pki)", "API 192.0.2.10", "Configuration".</summary>
-    public static string ActorText(string actor)
+    /// <summary>The user's name, "System (pki)", "API 192.0.2.10", "Configuration"; "Admin (session 1a2b3c)" on a line from before there were users.</summary>
+    public static string ActorText(string actor, UserAccounts? users = null)
     {
         ArgumentNullException.ThrowIfNull(actor);
+        if (actor.StartsWith(AuditActors.UserPrefix, StringComparison.Ordinal))
+        {
+            return users?.NameOf(actor[AuditActors.UserPrefix.Length..]) ?? "A former user";
+        }
+
         if (actor.StartsWith("admin:", StringComparison.Ordinal))
         {
             string hash = actor["admin:".Length..];

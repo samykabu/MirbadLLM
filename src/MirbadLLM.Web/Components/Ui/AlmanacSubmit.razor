@@ -25,7 +25,7 @@
     {
         <Callout Tone="Tone.Busy" Icon="key" Title="No publisher credential on this installation" TestId="@($"{TestId}-no-credential")">
             <ChildContent>Pair under Publishing to publish. You can still download the files and copy the snapshot.</ChildContent>
-            <Actions><ActionButton Small="true" Href="almanac-publisher">Publishing</ActionButton></Actions>
+            <Actions><ActionButton Needs="UserRole.Admin" Small="true" Href="almanac-publisher">Publishing</ActionButton></Actions>
         </Callout>
     }
     else
@@ -50,7 +50,7 @@ else
     }
     else
     {
-        <ActionButton Small="true" Icon="upload" Kind="Kind" DisabledReason="@(_configured ? DisabledReason : "Pair under Publishing first")"
+        <ActionButton Needs="UserRole.Admin" Small="true" Icon="upload" Kind="Kind" DisabledReason="@(_configured ? DisabledReason : "Pair under Publishing first")"
                       OnClick="@(() => _asking = true)" aria-haspopup="@(_configured && DisabledReason is null ? "dialog" : null)" TestId="@TestId">@(Revision ? "Publish a new revision…" : ButtonLabel)</ActionButton>
     }
     @if (ShowWithdrawal && _configured)

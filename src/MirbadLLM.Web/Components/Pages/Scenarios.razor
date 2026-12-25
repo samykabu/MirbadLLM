@@ -26,7 +26,7 @@
         <Actions>
             @if (_groups is { Count: > 0 } || _composing)
             {
-                <ActionButton Icon="plus" OnClick="@(() => Guard(OpenNew))" TestId="scenario-new">New scenario</ActionButton>
+                <ActionButton Needs="UserRole.Operator" Icon="plus" OnClick="@(() => Guard(OpenNew))" TestId="scenario-new">New scenario</ActionButton>
             }
         </Actions>
     </PageHeader>
@@ -58,8 +58,8 @@
                     <EmptyState Title="No scenario yet" Icon="edit">
                         <ChildContent>A scenario is a repeatable test: a prompt, up to four input files, and how the answers are scored. A suite runs one or more scenarios on the models you pick.</ChildContent>
                         <Actions>
-                            <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="plus" OnClick="OpenNew" TestId="scenarios-first-new">New scenario</ActionButton>
-                            <ActionButton Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenarios-first-example">Start from the invoice example</ActionButton>
+                            <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" Icon="plus" OnClick="OpenNew" TestId="scenarios-first-new">New scenario</ActionButton>
+                            <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenarios-first-example">Start from the invoice example</ActionButton>
                         </Actions>
                     </EmptyState>
                 </ChildContent>
@@ -146,8 +146,8 @@
                                 <StateBadge Badge="true" Text="@($"Saved {UiFormat.ShortDate(open.SavedAt)}")" Tone="Tone.Ready" Icon="state-ready" TestId="scenario-state" />
                             }
                             <div class="c-btns">
-                                <ActionButton Small="true" Icon="play" Href="benchmark-jobs" TestId="scenario-run">Run in a suite</ActionButton>
-                                <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="archive" OnClick="@(() => _archiveOpen = true)" aria-haspopup="dialog" TestId="scenario-archive">Archive…</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" Href="benchmark-jobs" TestId="scenario-run">Run in a suite</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="archive" OnClick="@(() => _archiveOpen = true)" aria-haspopup="dialog" TestId="scenario-archive">Archive…</ActionButton>
                             </div>
                         }
                         else
@@ -155,7 +155,7 @@
                             <h2 data-testid="scenario-name">New scenario</h2>
                             <StateBadge Badge="true" Text="Not saved yet" Tone="Tone.Idle" Icon="state-stopped" TestId="scenario-state" />
                             <div class="c-btns">
-                                <ActionButton Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenario-example">Load the invoice example…</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenario-example">Load the invoice example…</ActionButton>
                             </div>
                         }
                     </div>
@@ -206,7 +206,7 @@
                                                     <td class="c-name">@input.Name</td>
                                                     <td>@ReadAs(input.Mode)</td>
                                                     <td>@SelectionText(input)</td>
-                                                    <td class="c-act"><ActionButton Small="true" Label="@($"Remove {input.Name}")" OnClick="() => RemoveInput(input)" DisabledReason="@(_adding ? "Reading a file" : null)" TestId="@($"input-remove-{input.Name}")">Remove</ActionButton></td>
+                                                    <td class="c-act"><ActionButton Needs="UserRole.Operator" Small="true" Label="@($"Remove {input.Name}")" OnClick="() => RemoveInput(input)" DisabledReason="@(_adding ? "Reading a file" : null)" TestId="@($"input-remove-{input.Name}")">Remove</ActionButton></td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -253,7 +253,7 @@
                                             <div class="c-field"><span class="c-err" role="alert" data-testid="input-error"><Icon Name="state-failed" />@_addError</span></div>
                                         }
                                         <div class="c-btns">
-                                            <ActionButton Small="true" Icon="plus" OnClick="AddFileAsync" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="input-add">Add input</ActionButton>
+                                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" OnClick="AddFileAsync" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="input-add">Add input</ActionButton>
                                             <ActionButton Small="true" Kind="ButtonKind.Ghost" OnClick="ClearPicked" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="input-clear">Clear</ActionButton>
                                         </div>
                                     </div>
@@ -296,16 +296,16 @@
                         <div class="c-btns">
                             @if (Dirty)
                             {
-                                <ActionButton OnClick="Discard" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="scenario-discard">Discard</ActionButton>
-                                <ActionButton Kind="ButtonKind.Primary" OnClick="SaveAsync" DisabledReason="@SaveOff" TestId="scenario-save">Save as revision @NextNumber</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" OnClick="Discard" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="scenario-discard">Discard</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Kind="ButtonKind.Primary" OnClick="SaveAsync" DisabledReason="@SaveOff" TestId="scenario-save">Save as revision @NextNumber</ActionButton>
                             }
                             else if (_open is null)
                             {
-                                <ActionButton Kind="ButtonKind.Primary" DisabledReason="@SaveOff" TestId="scenario-save">Save as revision 1</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Kind="ButtonKind.Primary" DisabledReason="@SaveOff" TestId="scenario-save">Save as revision 1</ActionButton>
                             }
                             else if (_saveOutcome?.Tone == Tone.Ready)
                             {
-                                <ActionButton Icon="play" Href="benchmark-jobs" TestId="scenario-run-after-save">Run in a suite</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Icon="play" Href="benchmark-jobs" TestId="scenario-run-after-save">Run in a suite</ActionButton>
                             }
                         </div>
                     </div>

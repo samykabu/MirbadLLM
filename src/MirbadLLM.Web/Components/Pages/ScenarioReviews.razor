@@ -556,7 +556,7 @@
                         }
                     </Footer>
                     <FooterActions>
-                        <ActionButton Kind="ButtonKind.Primary" OnClick="SaveRatingAsync" TestId="review-save">Save private rating</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Kind="ButtonKind.Primary" OnClick="SaveRatingAsync" TestId="review-save">Save private rating</ActionButton>
                     </FooterActions>
                 </Card>
             </GridRow>
@@ -601,7 +601,7 @@
                     @foreach (var choice in Choices)
                     {
                         var picked = choice;
-                        <ActionButton Small="true" OnClick="() => VoteAsync(picked)" TestId="@($"review-vote-{picked.Replace(' ', '-')}")">@Word(picked)</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" OnClick="() => VoteAsync(picked)" TestId="@($"review-vote-{picked.Replace(' ', '-')}")">@Word(picked)</ActionButton>
                     }
                 }
                 <ResultLine Outcome="_outcome" TestId="review-outcome" />

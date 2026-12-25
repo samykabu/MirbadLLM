@@ -68,8 +68,8 @@
             <ChildContent>Start it from Models, then tune it to find the fastest settings for its node, or benchmark it as it is.</ChildContent>
             <Actions>
                 <ActionButton Small="true" Href="models">Go to Models</ActionButton>
-                <ActionButton Small="true" Href="@ObjectLinks.ModelTune(addedId)">Tune it</ActionButton>
-                <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(addedId)">Benchmark</ActionButton>
+                <ActionButton Needs="UserRole.Operator" Small="true" Href="@ObjectLinks.ModelTune(addedId)">Tune it</ActionButton>
+                <ActionButton Needs="UserRole.Operator" Small="true" Href="@ObjectLinks.ModelBenchmark(addedId)">Benchmark</ActionButton>
                 <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="close" IconOnly="true" Label="Dismiss" OnClick="DismissAdded" TestId="added-dismiss" />
             </Actions>
         </Callout>
@@ -124,9 +124,9 @@
                         Add one from a checkpoint folder that is already on a node, or download a checkpoint from Hugging Face first.
                     </ChildContent>
                     <Actions>
-                        <ActionButton Href="models/new" Icon="folder">Add from a folder</ActionButton>
-                        <ActionButton Href="models/new?source=download" Icon="download">Download from Hugging Face</ActionButton>
-                        <ActionButton Href="models/install" Icon="download">Install from recipe</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Href="models/new" Icon="folder">Add from a folder</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Href="models/new?source=download" Icon="download">Download from Hugging Face</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Href="models/install" Icon="download">Install from recipe</ActionButton>
                     </Actions>
                 </EmptyState>
                 <div class="c-ov-next">
@@ -138,7 +138,7 @@
                     {
                         <Callout Tone="Tone.Idle" Icon="shield" Title="/v1 is open: no API key yet" TestId="first-run-keys">
                             <ChildContent>Anyone who reaches this host can call a model once one is Ready.</ChildContent>
-                            <Actions><ActionButton Small="true" Href="access/keys">Create a key</ActionButton></Actions>
+                            <Actions><ActionButton Needs="UserRole.Admin" Small="true" Href="access/keys">Create a key</ActionButton></Actions>
                         </Callout>
                     }
                     <Callout Tone="Tone.Idle" Icon="compass" Title="New here?" TestId="first-run-tour">

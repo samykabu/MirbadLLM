@@ -32,7 +32,7 @@
                 <ChildContent>It may have been deleted. Pick a model from the list, or add it again.</ChildContent>
                 <Actions>
                     <ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton>
-                    <ActionButton Icon="plus" Href="models/new">Add model</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Icon="plus" Href="models/new">Add model</ActionButton>
                 </Actions>
             </EmptyState>
         </Card>
@@ -279,7 +279,7 @@ else
                     <Callout Tone="Tone.Busy" Title="@progress.Text.Replace(" Stop and start it.", "", StringComparison.Ordinal)" TestId="overview-progress">
                         <ChildContent>@(progress.Stalled ? "Requests are in flight and nothing moves. Only a restart helps." : "It answers, slowly. Its log shows what it is doing.")</ChildContent>
                         <Actions>
-                            <ActionButton Small="true" Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(Id)))"
+                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(Id)))"
                                           TestId="overview-progress-restart" aria-haspopup="@(restartOff is null ? "dialog" : null)">Restart…</ActionButton>
                             <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)" TestId="overview-progress-log">Log</ActionButton>
                         </Actions>
@@ -337,7 +337,7 @@ else
             case LiveKind.Queued:
                 <EmptyState Title="@(QueuedBehind is { } first ? $"Start queued behind {first}" : "Start queued behind another start")" Icon="clock" TestId="overview-queued">
                     <ChildContent>Two models that load on one node at the same time can both fail, so starts on a node run one after the other. This one begins when the other is Ready.</ChildContent>
-                    <Actions><ActionButton Small="true" OnClick="CancelQueuedStart" TestId="overview-cancel-start">Cancel the queued start</ActionButton></Actions>
+                    <Actions><ActionButton Needs="UserRole.Operator" Small="true" OnClick="CancelQueuedStart" TestId="overview-cancel-start">Cancel the queued start</ActionButton></Actions>
                 </EmptyState>
                 break;
 
@@ -347,7 +347,7 @@ else
                     <Actions>
                         @if (_moves is not null)
                         {
-                            <ActionButton Small="true" Icon="arrow-right" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-place" aria-haspopup="dialog">Place on a node…</ActionButton>
+                            <ActionButton Needs="UserRole.Operator" Small="true" Icon="arrow-right" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-place" aria-haspopup="dialog">Place on a node…</ActionButton>
                         }
                         else
                         {
@@ -541,7 +541,7 @@ else
                 <b class="c-warn-t">@(_pending is { Count: > 0 } ? (_pending.Count == 1 ? "1 change waits:" : $"{_pending.Count} changes wait:") : "Saved changes wait for a restart.")</b>
                 @(_pending is { Count: > 0 } ? " " + string.Join(", ", _pending.Select(c => c.Label)) : "")
             </span>
-            <div class="c-btns"><ActionButton Small="true" OnClick="@(() => AskAsync(l => l.AskApplyAsync(Id)))" TestId="overview-apply" aria-haspopup="dialog">Apply…</ActionButton></div>
+            <div class="c-btns"><ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => AskAsync(l => l.AskApplyAsync(Id)))" TestId="overview-apply" aria-haspopup="dialog">Apply…</ActionButton></div>
         }
         else
         {
@@ -669,16 +669,16 @@ else
         }
         else if (NodeId is null)
         {
-            <ActionButton Small="true" Icon="arrow-right" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-move"
+            <ActionButton Needs="UserRole.Operator" Small="true" Icon="arrow-right" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-move"
                           aria-haspopup="@(HeldReason is null ? "dialog" : null)">Place…</ActionButton>
         }
         else
         {
-            <ActionButton Small="true" Icon="arrow-right" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-move"
+            <ActionButton Needs="UserRole.Operator" Small="true" Icon="arrow-right" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-move"
                           aria-haspopup="@(HeldReason is null ? "dialog" : null)">Move…</ActionButton>
             @if (HeldReason is null)
             {
-                <ActionButton Small="true" OnClick="@(() => _unplace?.Open())" TestId="overview-unplace" aria-haspopup="dialog">Unplace…</ActionButton>
+                <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => _unplace?.Open())" TestId="overview-unplace" aria-haspopup="dialog">Unplace…</ActionButton>
             }
         }
     };
@@ -702,7 +702,7 @@ else
                     @(detail ? $"The last start failed with: {cause} " : "The last start reported no details. ")If this one fails too, automatic restarts pause and the model reads Failed.
                 </ChildContent>
                 <Actions>
-                    <ActionButton Small="true" Icon="stop" DisabledReason="@ModelControls.StopOff(Facts)" OnClick="@(() => AskAsync(l => l.AskStopAsync(Id)))" TestId="overview-restarting-stop"
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="stop" DisabledReason="@ModelControls.StopOff(Facts)" OnClick="@(() => AskAsync(l => l.AskStopAsync(Id)))" TestId="overview-restarting-stop"
                                   aria-haspopup="@(ModelControls.StopOff(Facts) is null ? "dialog" : null)">Stop…</ActionButton>
                 </Actions>
             </Callout>
@@ -744,7 +744,7 @@ else
                         <td>Move it to @node.Id<span class="c-sub">copies or verifies the checkpoint there first</span></td>
                         <td>@Verdict(fit, "there")</td>
                         <td class="c-act">
-                            <ActionButton Small="true" Kind="@(primary ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false, node.Id))"
+                            <ActionButton Needs="UserRole.Operator" Small="true" Kind="@(primary ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false, node.Id))"
                                           aria-haspopup="@(HeldReason is null ? "dialog" : null)" Label="@($"Move {model.ServedName} to {node.Id}")">Move…</ActionButton>
                         </td>
                     </tr>
@@ -775,7 +775,7 @@ else
                     <td>Start it again as it is<span class="c-sub">with the settings that failed</span></td>
                     <td>@Verdict(_ownFit, "now")</td>
                     <td class="c-act">
-                        <ActionButton Small="true" Icon="play" Kind="@(fitsAsItIs ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(Id)))" TestId="overview-fix-start-button"
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" Kind="@(fitsAsItIs ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(Id)))" TestId="overview-fix-start-button"
                                       aria-haspopup="@(startOff is null ? "dialog" : null)" Label="@($"Start {model.ServedName}")">Start…</ActionButton>
                     </td>
                 </tr>

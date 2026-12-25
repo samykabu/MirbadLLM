@@ -53,7 +53,7 @@ public sealed partial class DeployArtifactsTests
 
         // The restore is given to the master's last start only, which the restore states force.
         Assert.Contains("${restore:+MirbadLLM__DevSeed__Restore=$restore}", script, StringComparison.Ordinal);
-        Assert.Contains("if has attention || has password || has restoring || has restored; then", script, StringComparison.Ordinal);
+        Assert.Contains("if has attention || has restoring || has restored; then", script, StringComparison.Ordinal);
 
         // D4: with access, the restore picks the saved token huggingface (by name), so Tokens lists the running restore.
         Assert.Contains("  access_token=MirbadLLM__DevSeed__RestoreToken=huggingface\n", script, StringComparison.Ordinal);
@@ -145,7 +145,7 @@ public sealed partial class DeployArtifactsTests
         Assert.Equal(2, Regex.Count(block, @"http POST ""/api/keys/\$\(new_key [^)]+\)/revoke"""));
         Assert.Contains("V1_KEY=\"$created\"", block, StringComparison.Ordinal);
         Assert.DoesNotMatch(new Regex(@"(echo|printf|step)[^\n]*\$(V1_KEY|created|\{V1_KEY)"), script);
-        Assert.Contains("[[ -z \"$V1_KEY\" || \"$2\" != /v1/* ]] || auth=", script, StringComparison.Ordinal);
+        Assert.Contains("if [[ \"$2\" == /v1/* ]]; then [[ -z \"$V1_KEY\" ]] || auth=", script, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -75,7 +75,7 @@
     {
         if (_snapshot is { } snapshot)
         {
-            _groups = FindIndex.Build(_status, snapshot, NavMap.Find(Nav.Uri), _development);
+            _groups = FindIndex.Build(_status, snapshot, NavMap.Find(Nav.Uri), _development, ServiceProvider.Can);
         }
     }
 

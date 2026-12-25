@@ -24,7 +24,8 @@ version.
 MirbadLLM is built for a trusted local network. Some defaults favour a first run over a hardened one, so check these
 before you expose anything:
 
-- Set `MIRBADLLM_ADMIN_PASSWORD`. Without it the UI and the admin API are open, and every page says so.
+- Set `MIRBADLLM_ADMIN_PASSWORD` before the first start. Without it, the first person to open the console makes the first
+  Admin ([users and roles](docs/users.md)).
 - Create an API key, or set `MIRBADLLM_REQUIRE_API_KEY=true`. Until the first key exists, `/v1` accepts requests
   without one.
 - Port 8080 serves plain HTTP. Put a TLS reverse proxy in front of it for anything beyond the LAN.

@@ -889,9 +889,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
     private void SetupAdmin()
     {
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        var auth = _ctx.AddAuthorization();
-        auth.SetAuthorized("admin");
-        auth.SetClaims(TestAdmin.User.Claims.ToArray());
+        _ctx.SignIn();
         _ctx.JSInterop.SetupModule("./interop.js").Setup<bool>("copyText", _ => true).SetResult(true);
         var services = _ctx.Services;
         services.AddLogging();

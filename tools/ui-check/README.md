@@ -5,7 +5,8 @@ window, cards of a row on one line, no clipped figure, no button without behavio
 visible reason, and enough contrast. They are the checks the design passed
 (`docs/design/2026-12-redesign/option-c/_work/check.py`), changed to read a URL and the product's `c-` class names.
 
-They run against the demo image: a master and two fake nodes in one container, no GPU, no password. They never
+They run against the demo image: a master and two fake nodes in one container, no GPU. They sign in
+themselves (`signin.py`) as the demo's Admin; `UI_USER=viewer` or `UI_USER=operator` runs one as another role. They never
 need the live console and must not be pointed at it, because `check.py` presses tabs, switches and dialog buttons.
 
 ## What you need
@@ -26,7 +27,7 @@ running and the script stops with a message; set `PORT` (`-Port`) to use another
 
 ## States the default demo does not show
 
-The default demo is a calm fleet: two nodes, four Ready models, no password, no job, no saved benchmark or tuning run. `DEMO_STATES` starts the same
+The default demo is a calm fleet: two nodes, four Ready models, three users (`admin`, `operator`, `viewer`, password `demo-password`), no job, no saved benchmark or tuning run. `DEMO_STATES` starts the same
 image in other states, so a screen can be seen in a browser with something wrong in the fleet:
 
     DEMO_STATES=attention tools/ui-check/preview.sh
@@ -39,9 +40,9 @@ It is a list of words, separated by commas or spaces. The preview scripts pass i
 | State | What the preview shows |
 |---|---|
 | `attention` | The calm fleet, plus: `fake-vision` Failed (its port is taken), `fake-reasoner` Starting for an hour on a third node `demo-lab`, `fake-embed` Stopped, the node `demo-new` waiting for approval, the node `demo-old` Offline with the model `fake-archive`, and a benchmark job on `demo-old` that needs recovery. That job keeps `demo-old` paused, so the pause banner shows too. Ready 4 of 8, 3 of 4 nodes online, 4 items need the operator. |
-| `takeover` | A node `demo-away` that follows another master: the takeover banner and its dialog. Taking over needs a signed-in session, so use `takeover,password` to go through with it. |
+| `takeover` | A node `demo-away` that follows another master: the takeover banner and its dialog. Taking over needs an Admin. |
 | `empty` | The two nodes and no model: the first run. Not together with `attention`. |
-| `password` | The admin password is `demo`: Sign in, Sign out and the password change. The script seeds the fleet, then restarts the master with `MirbadLLM__AdminPassword`. |
+| `firstrun` | The master alone, without users: every page leads to the first visit, which makes the first Admin. No fleet. |
 | `recovery` | The master alone in recovery mode: the recovery banner, the "backup is restored" pause and the Restore tab. No fleet. |
 | `jobs` | The calm fleet with finished evaluation work. `fake-coder` has two completed benchmark runs (Compare), one failed run and a finished Quick tuning run whose four candidates are all rejected (the fake model makes no tool call, so there is no winner). The Evidence Board has four finished jobs of the suite "Ledger suite" (table below). The fake models answer at 4 ms a token in this state, and the start takes about 2 min 10 s. Not with `empty`. |
 | `running` | A tuning run of `fake-coder` that keeps going: a Full search of seven candidates (about 6 min, 3 with `jobs`), and the next one when it ends. demo-dgx stays paused for tuning. Not with `empty`. |
@@ -56,7 +57,7 @@ It is a list of words, separated by commas or spaces. The preview scripts pass i
 | `releases` | Made-up release notes (`deploy/demo/release-notes.json`, five entries) in which this build is #1190 and Running, #1193 is "Not deployed yet", #1184 is the build of `operate`'s agents (4f0c2a9) and #1180 that of `updatefail`'s (3c9d1e0). Needs an image that knows its commit (the preview scripts build it so). Not with `unlisted`. |
 | `unlisted` | The same notes without this build's entry: the running build is in no release. Not with `releases`. |
 | `access` | API keys (`/access/keys`): Open WebUI (Inference, used by the generated traffic, so it has a last use), Grafana (Metrics), Claude Code (MCP Operator), and Old laptop (Inference) and CI script (MCP Read) revoked, all through `/api/keys`. From then on `/v1` needs a key: the script's traffic sends the Open WebUI one. Saved tokens (`/access/tokens`): `huggingface`, `ngc`, `github` and `old-hf`, made-up values saved by the seed (`MirbadLLM:DevSeed:Tokens`); `huggingface` is named by a stopped SGLang model `fake-gated` on `demo-dgx` (its HF_TOKEN), and with `runtimes` also by `fake-sglang`, `fake-basalt` and `fake-tensorfold`; `ngc` by `fake-nim` and `github` by `fake-basalt` and `fake-tensorfold` (with `runtimes`); `old-hf` by none. No key or token value is printed or logged. Not with `empty`. |
-| `updatefail` | Two more nodes of another build (3c9d1e0) that can be updated from here: `demo-bad`, whose agent update fails without the agent restarting (the script answers the helper's part with exit code 1), and `demo-dark`, whose agent goes quiet once the update is in its spool (the script stops it: Offline). The master's automatic agent updates send both after its last start (the script turns the setting on, then off again before it reaches `demo-edge`); until the update package's fix the node pages stay on "Waiting for agent progress" and "Waiting for the agent to reconnect". Needs an image that knows its commit. Adds up to about two minutes. Not with `empty` or `password`. |
+| `updatefail` | Two more nodes of another build (3c9d1e0) that can be updated from here: `demo-bad`, whose agent update fails without the agent restarting (the script answers the helper's part with exit code 1), and `demo-dark`, whose agent goes quiet once the update is in its spool (the script stops it: Offline). The master's automatic agent updates send both after its last start (the script turns the setting on, then off again before it reaches `demo-edge`); until the update package's fix the node pages stay on "Waiting for agent progress" and "Waiting for the agent to reconnect". Needs an image that knows its commit. Adds up to about two minutes. Not with `empty`. |
 | `imagepin` | A stopped SGLang model `fake-pinned` on `demo-dgx` whose recipe image pin names another image than the one `demo-dgx` now reports for its tag (`DevFakeRuntime:Images`): the model page, the Models list and Overview's "Needs you" say "Image changed", and a start is refused. Its "Refresh the recipe image" is refused in the dialog (not installed from a recipe), so nothing changes. Not with `empty`. |
 
 Model Almanac is never called from the demo. In every state the master's portal origin is a fake portal the
@@ -93,7 +94,7 @@ The nodes of `operate` (`phase6/demo.md` in the option C design folder says what
 
 | Node | Address | What it shows |
 |---|---|---|
-| `demo-edge` | `/nodes/demo-edge` (tabs `?tab=gpus`, `services`, `operations`, `settings`), `/services?node=demo-edge` | Degraded: the models and the cache volume have 3.3 % free (a fake disk of 1,862 GiB), and `fake-speech` is placed on GPU 1, which was replaced (another UUID) since. Agent `1.0.0 · 4f0c2a9`, another build than the master's: Update now is offered (it is refused without a signed-in session; with `password`, an update is sent, the agent downloads the bundle and the stand-in helper fails it, nothing is installed; the page then keeps "Waiting for agent progress", see `phase6/demo.md`). Two 16 GiB GPUs. `fake-ocr` Starting for twelve hours on GPU 0: the open `launch` operation. Services from a fake hostd: ComfyUI running (3.1 GiB RAM, 6.4 GiB GPU), Ollama failed, Open WebUI running and protected, JupyterLab stopped; discovered and not managed: nginx (can be added), ssh and docker (refused by the deny list). Starting, stopping, protecting or adding one changes only the fake's state. History: Enroll, Approve, Settings change, Drain, Undrain, and an agent update Refused. |
+| `demo-edge` | `/nodes/demo-edge` (tabs `?tab=gpus`, `services`, `operations`, `settings`), `/services?node=demo-edge` | Degraded: the models and the cache volume have 3.3 % free (a fake disk of 1,862 GiB), and `fake-speech` is placed on GPU 1, which was replaced (another UUID) since. Agent `1.0.0 · 4f0c2a9`, another build than the master's: Update now is offered to an Admin (an update is sent, the agent downloads the bundle and the stand-in helper fails it, nothing is installed; the page then keeps "Waiting for agent progress", see `phase6/demo.md`). Two 16 GiB GPUs. `fake-ocr` Starting for twelve hours on GPU 0: the open `launch` operation. Services from a fake hostd: ComfyUI running (3.1 GiB RAM, 6.4 GiB GPU), Ollama failed, Open WebUI running and protected, JupyterLab stopped; discovered and not managed: nginx (can be added), ssh and docker (refused by the deny list). Starting, stopping, protecting or adding one changes only the fake's state. History: Enroll, Approve, Settings change, Drain, Undrain, and an agent update Refused. |
 | `demo-rack` | `/nodes/demo-rack` | Online, 64 GiB unified, no model. Agent `1.0.0 · 4f0c2a9` with no update helper: "This node has no update helper yet", and Update by hand. |
 
 The jobs of `jobs` (and of `attention`), with their addresses:
@@ -121,13 +122,12 @@ checked; `phase3/demo.md` the same for `jobs` and `running`; `phase4/demo.md` fo
 
 Four things need a step by hand:
 
-- **Pause banner for a running benchmark.** `curl -X POST http://127.0.0.1:8090/api/models/fake-coder/benchmark`
-  starts one (about a minute on the fake model); `curl -X DELETE http://127.0.0.1:8090/api/benchmark` stops it. Or
-  press Run benchmark on the model's Benchmark page.
+- **Pause banner for a running benchmark.** Press Run benchmark on the model's Benchmark page (about a minute on the
+  fake model).
 - **"MirbadLLM__Fencing__Takeover is still set".** The script hands its environment to the master, so start the
   image with that setting: `docker run -d --rm --name mirbadllm-preview -p 127.0.0.1:8090:8080
   -e MirbadLLM__Fencing__Takeover=true mirbadllm-demo:preview`.
-- **A draining node.** `curl -X POST http://127.0.0.1:8090/api/nodes/demo-pc/drain`, and `…/undrain` to end it.
+- **A draining node.** Press Drain on the node's page.
 - **What's new.** It needs a build that knows its commit and carries release notes; a local build has neither.
   Collect the notes as the deploy job does, build with the commit, then put the placeholder back:
 
@@ -143,7 +143,7 @@ Four things need a step by hand:
 The check scripts run against `attention` as they do against the calm fleet: its four models and two nodes keep
 their names. `keys.py` picks the first model Find lists, which is `fake-archive` there.
 
-With `password` in the list, `check.py` and `contrast.py` are sent to Sign in: run them against a preview without it.
+The first visit (`firstrun`) is looked at by hand: every address leads to it.
 
 ## Run the checks
 

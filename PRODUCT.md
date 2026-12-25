@@ -47,7 +47,7 @@ service.
 ## Capabilities and Constraints
 
 - Pages: Overview (the live "Command Deck"; it took over Monitoring), Models, Add/Edit model, Model logs, Benchmark, Tune, Chat, Nodes, Node
-  detail, Services, Connect, API keys, Backup & restore, Login.
+  detail, Services, Connect, API keys, Backup & restore, Users, Profile, Login.
 - Blazor Web App (ASP.NET Core, .NET 10), interactive server rendering, and the console's own stylesheets: `c.css`
   for the parts every page is built from, `app.css` for the tokens and the element base (Bootstrap 5.3.3's reboot
   rules, kept under their MIT licence; Bootstrap itself is not loaded). No JavaScript frameworks or chart libraries;
@@ -59,7 +59,7 @@ service.
 - Terminology: *model* (a registered definition), *served name* (what API clients send as `model`),
   *budget* (memory reserved for a model), *node* (a machine in the fleet), *runtime* (vLLM, llama.cpp, MLX, SGLang or NIM),
   *placement* (the node and GPUs a model runs on), states *Stopped, Starting, Ready, Stopping, Failed*.
-- Access: admin login for the UI; API keys holding one or more scopes (`/v1`, `/metrics`, MCP Read, MCP Operator), editable after creation. The stateless Streamable HTTP MCP server is mounted at `/mcp`; MCP Read cannot mutate, and credentials without an MCP scope never grant MCP access.
+- Access: users with the role Viewer, Operator or Admin for the UI and `/api` (docs/users.md); API keys holding one or more scopes (`/v1`, `/metrics`, MCP Read, MCP Operator), editable after creation. The stateless Streamable HTTP MCP server is mounted at `/mcp`; MCP Read cannot mutate, and credentials without an MCP scope never grant MCP access.
 
 ## Brand Commitments
 

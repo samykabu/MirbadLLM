@@ -12,7 +12,7 @@
     <Actions>
         @if (OnCancel.HasDelegate && !Job.Cancelling)
         {
-            <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="stop" OnClick="@(() => _asking = true)" aria-haspopup="dialog" TestId="job-cancel">@CancelLabel…</ActionButton>
+            <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="stop" OnClick="@(() => _asking = true)" aria-haspopup="dialog" TestId="job-cancel">@CancelLabel…</ActionButton>
         }
     </Actions>
     <ChildContent>

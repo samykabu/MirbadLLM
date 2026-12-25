@@ -1,3 +1,5 @@
+using MirbadLLM.Core;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
@@ -44,7 +46,7 @@ public sealed partial class SignInPagesTests
     {
         string token = await TokenAsync(client, "/login");
         using var response = await client.PostAsync("/login/submit",
-            Form(("__RequestVerificationToken", token), ("password", password), ("returnUrl", returnUrl ?? "")), Ct);
+            Form(("__RequestVerificationToken", token), ("username", "admin"), ("password", password), ("returnUrl", returnUrl ?? "")), Ct);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         return response.Headers.Location!.OriginalString;
     }
@@ -150,7 +152,7 @@ public sealed partial class SignInPagesTests
 
         string html = await client.GetStringAsync(near, Ct);
         Assert.Contains("data-testid=\"login-error\"", html, StringComparison.Ordinal);
-        Assert.Contains("Wrong password.", html, StringComparison.Ordinal);
+        Assert.Contains("Wrong user name or password.", html, StringComparison.Ordinal);
         Assert.False(await SignedInAsync(client));
     }
 
@@ -163,7 +165,7 @@ public sealed partial class SignInPagesTests
         using var client = Client(factory);
 
         using var response = await client.PostAsync("/login/submit",
-            Form(("__RequestVerificationToken", "not-a-token"), ("password", Password), ("returnUrl", "/nodes")), Ct);
+            Form(("__RequestVerificationToken", "not-a-token"), ("username", "admin"), ("password", Password), ("returnUrl", "/nodes")), Ct);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         string location = response.Headers.Location!.OriginalString;
@@ -190,11 +192,11 @@ public sealed partial class SignInPagesTests
         for (int i = 0; i < AdminPasswordGuard.PermitLimit; i++)
         {
             using var wrong = await client.PostAsync("/login/submit",
-                Form(("__RequestVerificationToken", token), ("password", "wrong-password"), ("returnUrl", "")), Ct);
+                Form(("__RequestVerificationToken", token), ("username", "admin"), ("password", "wrong-password"), ("returnUrl", "")), Ct);
         }
 
         using var response = await client.PostAsync("/login/submit",
-            Form(("__RequestVerificationToken", token), ("password", Password), ("returnUrl", "/nodes")), Ct);
+            Form(("__RequestVerificationToken", token), ("username", "admin"), ("password", Password), ("returnUrl", "/nodes")), Ct);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         string location = response.Headers.Location!.OriginalString;
@@ -394,11 +396,15 @@ public sealed partial class SignInPagesTests
         Assert.False(await SignedInAsync(client));
         Assert.False(await SignedInAsync(elsewhere));
         string html = await elsewhere.GetStringAsync(location, Ct);
-        Assert.Contains("The admin password was changed", html, StringComparison.Ordinal);
+        Assert.Contains("Your new password is saved", html, StringComparison.Ordinal);
 
         using var fresh = Client(factory);
-        Assert.Equal("/login?state=wrong", await SignInAsync(fresh, Password));
         Assert.Equal("/", await SignInAsync(fresh, NewPassword));
+        // The admin password of the master stays the first Admin's emergency sign-in, and each use of it is recorded.
+        using var emergency = Client(factory);
+        Assert.Equal("/", await SignInAsync(emergency, Password));
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().ReadAsync(new AuditQuery(), Ct);
+        Assert.Contains(audit, r => r.Action == AuditActions.UserEmergencySignIn && r.Actor == "user:admin");
     }
 
     [Fact]
@@ -456,7 +462,7 @@ public sealed partial class SignInPagesTests
     // ---------- Admin profile: the page ----------
 
     [Fact]
-    public async Task AdminProfile_SignedIn_HasTheForm_SignOut_AndTheNameTheAuditLogUses()
+    public async Task Profile_HasTheForm_SignOut_AndSaysHowTheAuditLogNamesTheUser()
     {
         using var factory = new AuthWebFactory();
         using var client = Client(factory);
@@ -467,34 +473,13 @@ public sealed partial class SignInPagesTests
 
         Assert.Matches(PasswordForm(), html);
         Assert.Matches(SignOutForm(), html);
-        Assert.Matches(AuditName(), html);
+        Assert.Contains("recorded under your user name", html, StringComparison.Ordinal);
         Assert.Contains("Change password and sign out…", html, StringComparison.Ordinal);
-        Assert.Contains("data-testid=\"reset-steps\"", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("profile-login-off", html, StringComparison.Ordinal);
 
         // A pause that is over, or a link made up with one, leaves the form as it is.
         string over = await client.GetStringAsync("/profile?state=limit&until=1", Ct);
         Assert.DoesNotContain("profile-paused", over, StringComparison.Ordinal);
         Assert.Contains("data-password-ask", over, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task AdminProfile_WithAdminLoginOff_SaysWhatToSet_AndHasNoFormAndNoSignOut()
-    {
-        using var factory = new AuthWebFactory { AdminPassword = null };
-        using var client = Client(factory);
-
-        // The page's own part of the document: the shell around it has its own account menu.
-        string html = await client.GetStringAsync("/profile", Ct);
-        html = html[html.IndexOf("data-testid=\"profile\"", StringComparison.Ordinal)..html.IndexOf("</main>", StringComparison.Ordinal)];
-
-        Assert.Contains("data-testid=\"profile-login-off\"", html, StringComparison.Ordinal);
-        Assert.Contains("Admin login is off on this master", html, StringComparison.Ordinal);
-        Assert.Matches(SettingToSet(), html);
-        Assert.Contains("No sign-out: admin login is off", html, StringComparison.Ordinal);
-        Assert.DoesNotMatch(PasswordForm(), html);
-        Assert.DoesNotMatch(SignOutForm(), html);
-        Assert.DoesNotContain("data-password-ask", html, StringComparison.Ordinal);
     }
 
     [GeneratedRegex("""name="__RequestVerificationToken" value="([^"]+)""")]
@@ -519,9 +504,5 @@ public sealed partial class SignInPagesTests
     [GeneratedRegex("""<form method="post" action="logout"[^>]*>""")]
     private static partial Regex SignOutForm();
 
-    [GeneratedRegex("""Set <code[^>]*>MirbadLLM__AdminPassword</code> on the master and restart MirbadLLM""")]
-    private static partial Regex SettingToSet();
 
-    [GeneratedRegex("""recorded as <span class="c-mono"[^>]*>admin:[0-9a-f]{12}</span>""")]
-    private static partial Regex AuditName();
 }

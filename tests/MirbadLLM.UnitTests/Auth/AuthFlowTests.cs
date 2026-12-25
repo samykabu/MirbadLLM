@@ -13,7 +13,7 @@ namespace MirbadLLM.UnitTests.Auth;
 /// <summary>
 /// End-to-end auth tests against the real app composition (<see cref="AuthWebFactory"/>): login/logout,
 /// the admin cookie, the login rate limiter, <c>/api/*</c> returning 401 JSON instead of a redirect, pages
-/// redirecting to <c>/login</c>, and auth being disabled entirely when no admin password is configured.
+/// redirecting to <c>/login</c>, and the names the audit log records.
 /// </summary>
 public sealed class AuthFlowTests
 {
@@ -36,6 +36,7 @@ public sealed class AuthFlowTests
         new(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = token,
+            ["username"] = "admin",
             ["password"] = password,
             ["returnUrl"] = returnUrl ?? "",
         });
@@ -138,7 +139,7 @@ public sealed class AuthFlowTests
             [("home", AuditResults.Refused), ("m-served", AuditResults.Refused), ("team/home", AuditResults.Succeeded), ("team/home", AuditResults.Succeeded)],
             lines.Select(r => (r.Target!, r.Result)));
         Assert.Equal("deleted", lines[^1].Detail);
-        Assert.All(lines, r => Assert.StartsWith("admin:", r.Actor, StringComparison.Ordinal));
+        Assert.All(lines, r => Assert.StartsWith("user:", r.Actor, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -346,37 +347,6 @@ public sealed class AuthFlowTests
         using var response = await client.GetAsync("/healthz", ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task AuthDisabled_NoAdminPassword_AllowsAnonymousAccessEverywhere()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        using var factory = new AuthWebFactory { AdminPassword = null };
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        using var page = await client.GetAsync("/", ct);
-        using var api = await client.GetAsync("/api/models", ct);
-
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, api.StatusCode);
-
-        string html = await page.Content.ReadAsStringAsync(ct);
-        Assert.Contains("Admin login is off", html, StringComparison.Ordinal); // the top bar's chip, a link to Admin profile
-    }
-
-    [Fact]
-    public async Task AuthDisabled_LoginStillRejectsBecauseThereIsNoPasswordToMatch()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        using var factory = new AuthWebFactory { AdminPassword = null };
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        string token = await GetAntiforgeryTokenAsync(client, ct);
-        using var loginResponse = await client.PostAsync("/login/submit", LoginForm(token, "anything"), ct);
-
-        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
-        Assert.Equal("/login?state=wrong", loginResponse.Headers.Location!.ToString());
     }
 
     // ---- The Ollama-compatible routes share the /api prefix with the admin API ----

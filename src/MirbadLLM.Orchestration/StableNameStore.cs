@@ -97,6 +97,7 @@ public sealed class StableNameSettings(StableNameStore store, IModelRegistry reg
     /// <exception cref="ArgumentException">Refused; the message says why.</exception>
     public async Task<StableName> SaveAsync(StableName name, bool mustBeNew, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(name);
         name = name with { Name = name.Name?.Trim() ?? "", Models = name.Models ?? [] };
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -125,6 +126,7 @@ public sealed class StableNameSettings(StableNameStore store, IModelRegistry reg
     /// <summary>False when there is no such name.</summary>
     public async Task<bool> DeleteAsync(string name, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {

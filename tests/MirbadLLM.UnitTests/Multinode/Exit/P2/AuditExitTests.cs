@@ -35,7 +35,7 @@ public sealed class AuditExitTests
         var tokenBefore = DateTimeOffset.UtcNow;
         var pc = await fleet.JoinAsync("pc", PcGpus);
         string actor = await SessionActorAsync(fleet, AuditActions.NodeJoinToken, "pc");
-        Assert.StartsWith("admin:", actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", actor, StringComparison.Ordinal);
         await master.CreateModelAsync(ModelBody("pcm", "pc", [PcGpus[0]]));
 
         // A rekey for an unknown node is audited as refused; even a legacy password field stays out of logs.
@@ -128,8 +128,8 @@ public sealed class AuditExitTests
         Assert.Equal(actor, Line(AuditActions.NodeDrain, "pc", AuditResults.Succeeded).Actor);
         Assert.Equal(actor, Line(AuditActions.NodeUndrain, "pc", AuditResults.Succeeded).Actor);
         string actor2 = Line(AuditActions.FencingTakeover, null, AuditResults.Succeeded).Actor;
-        Assert.StartsWith("admin:", actor2, StringComparison.Ordinal);
-        Assert.NotEqual(actor, actor2); // one actor per session (D81)
+        Assert.StartsWith("user:", actor2, StringComparison.Ordinal);
+        Assert.Equal(actor, actor2); // the same user in another session
         Line(AuditActions.Restore, null, AuditResults.Succeeded);
         Assert.Equal(AuditActors.Config, Line(AuditActions.PkiCaRotation, null, AuditResults.Succeeded, l => l.Detail?.Contains("started", StringComparison.Ordinal) == true).Actor);
         Line(AuditActions.PkiCaRotation, null, AuditResults.Succeeded, l => l.Target == rotation.RotationId && l.Actor == AuditActors.SystemPki);

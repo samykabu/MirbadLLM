@@ -218,6 +218,7 @@ public sealed class CaRotationService : BackgroundService
     /// </summary>
     public async Task<CaRotationRecord> StartAsync(string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrEmpty(actor);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -306,6 +307,7 @@ public sealed class CaRotationService : BackgroundService
     /// </summary>
     public async Task<CaRotationRecord> CloseEarlyAsync(string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrEmpty(actor);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try

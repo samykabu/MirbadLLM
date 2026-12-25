@@ -59,7 +59,7 @@ public sealed class MoveTests
         Assert.False(view.GetProperty("active").GetBoolean());
 
         var audit = await master.AuditAsync("m1");
-        Assert.Contains(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Accepted && l.Actor.StartsWith("admin:", StringComparison.Ordinal));
+        Assert.Contains(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Accepted && l.Actor.StartsWith("user:", StringComparison.Ordinal));
         Assert.Contains(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Succeeded && l.Actor == AuditActors.SystemMove);
         // The agent operations of the move are attributed to system:move (owner move:{id}) with their operation ids.
         Assert.Contains(audit, l => l.Actor == AuditActors.SystemMove && l.OperationId is not null && l.NodeId == MoveCluster.Source);
@@ -182,7 +182,9 @@ public sealed class MoveTests
         using var anonymous = master.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         foreach (string path in new[] { "/api/models/m1/move", "/api/models/m1/move/force-commit", "/api/models/m1/move/cancel", "/api/models/m1/unplace" })
         {
-            using var response = await anonymous.PostAsJsonAsync(path, new { }, Ct);
+            using var request = TestAdmin.Anonymous(HttpMethod.Post, path);
+            request.Content = JsonContent.Create(new { });
+            using var response = await anonymous.SendAsync(request, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 
@@ -1010,6 +1012,7 @@ internal sealed partial class MoveMaster(ExitMaster master) : IAsyncDisposable
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = match.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = MoveCluster.Password,
             ["returnUrl"] = "",
         });

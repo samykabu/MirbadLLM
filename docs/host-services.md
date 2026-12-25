@@ -40,8 +40,8 @@ agent itself, …; extendable only by a root-owned `/etc/mirbadllm/hostd-deny.js
 those units show up in Discovered as "System — not manageable" and every action or whitelist-add for them
 is refused with 403 by the agent, whatever the controller sends. It acts only on whitelisted units
 (unknown names get 404 before anything runs) and runs `/usr/bin/systemctl` with an argument vector (never a
-shell; the unit name follows `--`). Adding a service to the whitelist, or unprotecting one, uses the signed-in admin session plus the
-service name typed; with `MirbadLLM__AdminPassword` unset, whitelist changes are refused. Protected
+shell; the unit name follows `--`). Adding a service to the whitelist, or unprotecting one, needs the Admin
+role, as every change to a service does, and the service name typed. Protected
 services need their name typed to stop, restart or lose autostart, enforced in the UI, the controller API
 (`confirm=<name>`) and again in the agent. MirbadLLM itself, model containers and download jobs are never
 listed. Details: [architecture.md](architecture.md#services-page-and-host-agent-srcmirbadllmhostagent).

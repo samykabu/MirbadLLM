@@ -191,6 +191,9 @@ public sealed record BackupSecrets(IReadOnlyList<ApiKeyRecord> ApiKeys)
     /// </summary>
     public IReadOnlyList<SavedTokenSecret>? Tokens { get; init; }
 
+    /// <summary>The console users with their password hashes, never an open link; null in backups made before there were users.</summary>
+    public IReadOnlyList<ConsoleUser>? Users { get; init; }
+
     /// <summary>
     /// Version 2: the master CA (design §5.5, decision D9), included by default when a passphrase is set
     /// (<c>MirbadLLM:Backup:IncludeCa</c>). Null when not included or in version 1.

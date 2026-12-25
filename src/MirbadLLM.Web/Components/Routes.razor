@@ -1,10 +1,26 @@
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-            <NotAuthorized>
-                <RedirectToLogin />
-            </NotAuthorized>
-        </AuthorizeRouteView>
+        @if (Lacking(routeData) is { } role)
+        {
+            <LayoutView Layout="typeof(Layout.MainLayout)"><MirbadLLM.Web.Components.Pages.NeedsRole Role="role" /></LayoutView>
+        }
+        else
+        {
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+                <NotAuthorized>
+                    <RedirectToLogin />
+                </NotAuthorized>
+            </AuthorizeRouteView>
+        }
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    [Inject]
+    private CurrentUser Me { get; set; } = null!;
+
+    // The role a signed-in user lacks for this page (NavMap says which it needs). A visitor without a session goes on to Sign in.
+    private UserRole? Lacking(RouteData route) =>
+        NavMap.Find(route.Template ?? "").Item?.Needs is { } needs && Me.Can(UserRole.Viewer) && !Me.Can(needs) ? needs : null;
+}

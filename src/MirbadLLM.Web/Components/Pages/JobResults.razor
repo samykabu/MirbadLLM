@@ -108,11 +108,11 @@
                     <ActionButton Small="true" Icon="play" Href="benchmark-jobs" TestId="job-run-again">Run again</ActionButton>
                     @if (live && job.Job is { Evaluation: "Queued" or "Running" })
                     {
-                        <ActionButton Small="true" Icon="stop" OnClick="() => _cancelOpen = true" aria-haspopup="dialog" TestId="job-cancel">@(job.Job.Evaluation == "Queued" ? "Cancel job…" : "Cancel remaining trials…")</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="stop" OnClick="() => _cancelOpen = true" aria-haspopup="dialog" TestId="job-cancel">@(job.Job.Evaluation == "Queued" ? "Cancel job…" : "Cancel remaining trials…")</ActionButton>
                     }
                     @if (CanRetry(job))
                     {
-                        <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="refresh" OnClick="OpenRetryAsync" aria-haspopup="dialog" TestId="job-retry">Retry restoration…</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" Icon="refresh" OnClick="OpenRetryAsync" aria-haspopup="dialog" TestId="job-retry">Retry restoration…</ActionButton>
                     }
                     else if (job.Stale && job.Job?.NodeId is { } staleNode)
                     {
@@ -120,7 +120,7 @@
                     }
                     @if (RerunOf(job) is { } rerun)
                     {
-                        <ActionButton Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="job-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="job-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
                     }
                 </div>
             </div>
@@ -786,7 +786,7 @@
                                 <div class="c-btns">
                                     @if (CanRetry(job))
                                     {
-                                        <ActionButton Small="true" Icon="refresh" OnClick="OpenRetryAsync" aria-haspopup="dialog" TestId="recover-retry">Retry restoration…</ActionButton>
+                                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="refresh" OnClick="OpenRetryAsync" aria-haspopup="dialog" TestId="recover-retry">Retry restoration…</ActionButton>
                                     }
                                     <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(first.ModelId)" TestId="recover-logs">Logs of @first.Name</ActionButton>
                                 </div>
@@ -804,7 +804,7 @@
                             <div class="c-btns">
                                 @if (rerun is not null)
                                 {
-                                    <ActionButton Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="recover-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
+                                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="recover-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
                                 }
                                 @if (failedLine is not null)
                                 {

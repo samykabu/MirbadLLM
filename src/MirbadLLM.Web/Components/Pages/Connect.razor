@@ -33,7 +33,7 @@
                     }
                 </State>
                 <Actions>
-                    <a class="c-btn c-btn--sm" href="access/keys" data-testid="endpoint-keys"><Icon Name="key" />@(_apiKeyConfigured ? "API keys" : "Create a key")</a>
+                    <RoleOnly Needs="UserRole.Admin"><a class="c-btn c-btn--sm" href="access/keys" data-testid="endpoint-keys"><Icon Name="key" />@(_apiKeyConfigured ? "API keys" : "Create a key")</a></RoleOnly>
                 </Actions>
                 <ChildContent>
                     <dl class="c-kv">

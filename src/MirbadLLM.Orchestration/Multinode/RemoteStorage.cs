@@ -46,6 +46,7 @@ public sealed partial class RemoteHuggingFaceDownloader : IHuggingFaceDownloader
 
     public async Task<DownloadStatus> StartAsync(DownloadRequest request, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(request);
         if (string.IsNullOrWhiteSpace(request.RepoId))
         {
@@ -108,6 +109,7 @@ public sealed partial class RemoteHuggingFaceDownloader : IHuggingFaceDownloader
     /// </summary>
     public async Task<bool> CancelAsync(string folder, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(folder);
         var envelope = _runner.CreateEnvelope();
         var body = new DownloadCancelRequest { OperationId = envelope.OperationId, IssuedAt = envelope.IssuedAt, ExpiresAt = envelope.ExpiresAt };
@@ -229,6 +231,7 @@ public sealed class RemoteModelFolders
     /// <exception cref="KeyNotFoundException">No such folder on the node.</exception>
     public async Task<OperationStatus> DeleteAsync(string nodeId, string folder, string confirm, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(nodeId);
         ArgumentException.ThrowIfNullOrEmpty(folder);
         var users = await FindReferencesAsync(nodeId, folder, ct).ConfigureAwait(false);

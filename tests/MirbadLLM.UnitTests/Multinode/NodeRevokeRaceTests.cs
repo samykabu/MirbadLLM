@@ -210,8 +210,6 @@ public sealed class NodeRevokeRaceTests : IDisposable
 
     private sealed class AllowReauth : IAdminReauthenticator
     {
-        public bool LoginEnabled => true;
-
         public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user) =>
             user?.Identity?.IsAuthenticated == true ? AdminReauthOutcome.Verified : AdminReauthOutcome.LoginRequired;
     }

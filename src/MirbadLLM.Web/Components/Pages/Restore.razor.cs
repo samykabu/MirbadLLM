@@ -80,6 +80,7 @@ public partial class Restore
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
     private bool _replaceExisting = true;
     private bool _importKeys = true;
+    private bool _importUsers = true;
     private bool _importServices = true;
     private bool _startRunning = true;
     private bool _applyNodeSettings = true;
@@ -220,7 +221,8 @@ public partial class Restore
     }
 
     private string? PreviewOff =>
-        _previewing ? "Reading…"
+        ServiceProvider.Lacks(UserRole.Admin) is { } lacks ? lacks
+        : _previewing ? "Reading…"
         : _source == FileSource.None ? "Choose a file first."
         : null;
 
@@ -249,6 +251,7 @@ public partial class Restore
     /// </summary>
     private async Task PreviewAsync(bool keepChoices, bool unlocking = false)
     {
+        RoleGate.Demand(UserRole.Admin); // the file holds the whole configuration and, with its passphrase, every secret
         _restoreError = null;
         _unlockError = null;
         _previewing = true;
@@ -304,6 +307,7 @@ public partial class Restore
                 _selected.UnionWith(selectable);
                 _replaceExisting = true; // "Replace with the backup's" is the default (missed.md 7 item 14)
                 _importKeys = preview.ApiKeysNew > 0 || (secrets?.Tokens?.Count ?? 0) > 0;
+                _importUsers = true;
                 _importServices = backup.HostServices is not null || backup.HostUnits is { Count: > 0 };
                 _startRunning = true;
                 _applyNodeSettings = true;
@@ -413,7 +417,7 @@ public partial class Restore
     private void OpenConfirm() => _confirmOpen = true;
 
     /// <summary>
-    /// The confirmed restore. A refusal (sign in, too many attempts, the admin login) stays in the open dialog with the
+    /// The confirmed restore. A refusal (sign in, too many attempts, the Admin role) stays in the open dialog with the
     /// product's words (missed.md 7 item 13); a start goes to step 4. Nothing is cleared: going back shows what was chosen.
     /// </summary>
     private async Task<Outcome?> StartRestoreAsync()
@@ -426,13 +430,13 @@ public partial class Restore
         if (NeedsServicesAuthorization)
         {
             var reauth = ServiceProvider.GetService<IAdminReauthenticator>();
-            var outcome = reauth?.Verify(_caller?.User) ?? AdminReauthOutcome.LoginDisabled;
+            var outcome = reauth?.Verify(_caller?.User) ?? AdminReauthOutcome.RoleRequired;
             string? refusal = outcome switch
             {
                 AdminReauthOutcome.Verified => null,
                 AdminReauthOutcome.LoginRequired => "Sign in to the portal. Nothing was restored.",
                 AdminReauthOutcome.RateLimited => "Too many attempts. Wait a minute and try again.",
-                _ => "Restoring the managed services list or the backup destination needs admin login. Set MirbadLLM__AdminPassword and restart MirbadLLM, or untick them.",
+                _ => "Restoring the managed services list or the backup destination needs the Admin role.",
             };
             if (refusal is not null)
             {
@@ -467,7 +471,7 @@ public partial class Restore
                 ApplyNodeSettings: _applyNodeSettings,
                 ImportHistory: _importHistory,
                 ApplyDestination: _applyDestination ? DestinationToApply : null,
-                ClientKey: _caller?.ClientKey ?? AdminCallers.UnknownClient) { User = _caller?.User, HuggingFaceTokenName = tokenName });
+                ClientKey: _caller?.ClientKey ?? AdminCallers.UnknownClient) { User = _caller?.User, HuggingFaceTokenName = tokenName, Users = _importUsers ? _secrets?.Users : null });
         }
         catch (InvalidOperationException ex)
         {
@@ -540,13 +544,13 @@ public partial class Restore
         }
 
         var reauth = ServiceProvider.GetService<IAdminReauthenticator>();
-        var outcome = reauth?.Verify(_caller?.User) ?? AdminReauthOutcome.LoginDisabled;
+        var outcome = reauth?.Verify(_caller?.User) ?? AdminReauthOutcome.RoleRequired;
         string? refusal = outcome switch
         {
             AdminReauthOutcome.Verified => null,
             AdminReauthOutcome.LoginRequired => "Sign in to the portal. Nothing was installed.",
             AdminReauthOutcome.RateLimited => "Too many attempts. Wait a minute and try again.",
-            _ => "Fleet recovery needs admin login. Set MirbadLLM__AdminPassword and restart MirbadLLM in recovery mode.",
+            _ => "Fleet recovery needs the Admin role.",
         };
         if (refusal is not null)
         {

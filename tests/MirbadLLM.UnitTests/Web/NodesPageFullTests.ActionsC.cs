@@ -168,7 +168,7 @@ public sealed partial class NodesPageFullTests
     [Fact]
     public async Task C_Inline_TheBarAndTheCertificateCard_SayEachConditionBesideItsButton()
     {
-        Setup(loginEnabled: false);
+        Setup();
         await Nodes.UpsertAsync(Approved("pc-office"));
         _cache.Set(Live("pc-office", NodeState.Online));
         var row = await RowAsync("pc-office");
@@ -177,10 +177,6 @@ public sealed partial class NodesPageFullTests
         var bar = _ctx.Render<CScope>(p => p.AddChildContent<NodeRowMenu>(m => m
             .Add(x => x.Row, row).Add(x => x.Inline, true).Add(x => x.CanRotate, true).Add(x => x.TestIdPrefix, "node")
             .Add(x => x.Models, [Placed("qwen", "pc-office"), Placed("gemma", "pc-office")]).Add(x => x.OnPick, r => picked = r)));
-        // Login off: Re-pair and Revoke stay, off, with the reason beside them (XC-06); Drain and Rotate still work.
-        Assert.Equal("Needs admin login", Text(bar, "node-rekey-pc-office-why"));
-        Assert.Equal("Needs admin login", Text(bar, "node-revoke-pc-office-why"));
-        Assert.True(bar.Find("[data-testid=node-revoke-pc-office]").HasAttribute("disabled"));
         bar.ClickAt("[data-testid=node-rotate-pc-office]");
         Assert.Equal(NodeAction.RotateCertificate, picked!.Action);
 

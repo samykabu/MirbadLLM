@@ -53,12 +53,22 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
     /// <summary>The agent registered as the bootstrap node <c>dgx</c> (started when the host is built).</summary>
     internal FakeAgent Agent => _agent ?? throw new InvalidOperationException("The host has not been built yet.");
 
+    /// <summary>Signs every request without a session in as the seeded user of this role (tests that are not about sign-in).</summary>
+    internal UserRole? SignedInAs { get; init; }
+
+    /// <summary>False: a new master without the three users of <see cref="TestAdmin.Seed"/>.</summary>
+    public bool SeedUsers { get; init; } = true;
+
+    /// <summary>With it, mail is set up and lands here.</summary>
+    internal RecordingMail? Mail { get; init; }
+
     /// <summary>Extra configuration applied after the defaults.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         StartAgent();
+        builder.UseSetting("MirbadLLM:DataPath", DataDir); // Program reads it for the cookie keys before the settings below arrive
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var settings = new Dictionary<string, string?>
@@ -79,6 +89,13 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
                 ["MirbadLLM:Pki:CaKeyPem"] = _ca.ExportPrivateKeyPem(),
                 ["MirbadLLM:Enrollment:BootstrapDirectory"] = Path.Combine(DataDir, "bootstrap"),
             };
+            if (Mail is not null)
+            {
+                settings["MirbadLLM:Mail:Host"] = "mail.example.test";
+                settings["MirbadLLM:Mail:From"] = "mirbad@example.test";
+                settings["MirbadLLM:Mail:PublicUrl"] = "https://mirbad.example.test";
+            }
+
             foreach ((string key, string? value) in Settings)
             {
                 settings[key] = value;
@@ -86,6 +103,16 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
 
             config.AddInMemoryCollection(settings);
         });
+
+        if (Mail is not null)
+        {
+            builder.ConfigureTestServices(services => services.AddSingleton<MirbadLLM.Web.IMailSender>(Mail));
+        }
+
+        if (SignedInAs is { } role)
+        {
+            builder.ConfigureTestServices(services => services.AddTestSignIn(role));
+        }
 
         if (KeepBackgroundServices)
         {
@@ -118,6 +145,11 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
         if (!_ownsDataDir)
         {
             return;
+        }
+
+        if (SeedUsers)
+        {
+            TestAdmin.Seed(DataDir);
         }
 
         using var registry = new JsonNodeRegistry(Options.Create(new MirbadLLMOptions { DataPath = DataDir }), TimeProvider.System);

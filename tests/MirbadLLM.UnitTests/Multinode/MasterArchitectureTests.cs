@@ -78,7 +78,7 @@ public sealed class MasterArchitectureTests
     public void TheMasterContainerHoldsNoHostComponent()
     {
         List<ServiceDescriptor> descriptors = [];
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var captured = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services => descriptors.AddRange(services)));
         var services = captured.Services;
         var isService = services.GetRequiredService<Microsoft.Extensions.DependencyInjection.IServiceProviderIsService>();
@@ -124,7 +124,7 @@ public sealed class MasterArchitectureTests
     [Fact]
     public async Task TheMasterBootsWithTheFakeAgentAsDgxAndServesHealthzAndV1()
     {
-        using var factory = new AuthWebFactory { AdminPassword = null, KeepBackgroundServices = true };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin, KeepBackgroundServices = true };
         await SeedModelsAsync(factory.DataDir, Model with { AutoStart = true });
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var cache = factory.Services.GetRequiredService<INodeStatusCache>();
@@ -168,7 +168,7 @@ public sealed class MasterArchitectureTests
     public async Task FolderReadsAnswer503WithTheReasonWhenTheNodeCannotBeReached()
     {
         // W4 review MN-096: an unreachable node is not "no folders" (empty list) or "no such folder" (404).
-        using var factory = new AuthWebFactory { AdminPassword = null, KeepBackgroundServices = true };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin, KeepBackgroundServices = true };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var cache = factory.Services.GetRequiredService<INodeStatusCache>();
         await WaitUntilAsync(() => cache.GetNode("dgx")?.State == NodeState.Online, "dgx never came Online");
@@ -195,10 +195,10 @@ public sealed class MasterArchitectureTests
     [Fact]
     public void ASecondMasterOnTheSameDataPathFailsAtStartup()
     {
-        using var first = new AuthWebFactory { AdminPassword = null };
+        using var first = new AuthWebFactory { SignedInAs = UserRole.Admin };
         _ = first.Services.GetRequiredService<IMasterIdentity>();
 
-        using var second = new AuthWebFactory(first.DataDir) { AdminPassword = null };
+        using var second = new AuthWebFactory(first.DataDir) { SignedInAs = UserRole.Admin };
         var failure = Record.Exception(() => second.Services);
         Assert.NotNull(failure);
         Assert.True(Unwrap(failure) is MasterLockException, failure.ToString());
@@ -207,7 +207,7 @@ public sealed class MasterArchitectureTests
     [Fact]
     public async Task EnrollIsOnlyServedOnTheEnrollListener()
     {
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         using var response = await client.PostAsJsonAsync("/enroll", new { token = "x", nodeId = "pc" }, Ct);

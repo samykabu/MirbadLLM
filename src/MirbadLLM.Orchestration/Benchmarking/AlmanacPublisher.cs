@@ -56,6 +56,7 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
 
     public async Task PairAsync(string code, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var origin = CheckInvitation(code);
         if (await IsConfiguredAsync(ct).ConfigureAwait(false)) throw new InvalidOperationException("This instance already has a publisher credential.");
         await PairWithAsync(origin, code, null, ct).ConfigureAwait(false);
@@ -69,6 +70,7 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
     /// <param name="actor">Who, for the audit log (an <see cref="AuditActors"/> value).</param>
     public async Task PairAgainAsync(string code, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var origin = CheckInvitation(code);
         if (CredentialInConfiguration)
         {
@@ -90,6 +92,7 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
     /// <param name="actor">Who, for the audit log (an <see cref="AuditActors"/> value).</param>
     public async Task<bool> UnpairAsync(string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         if (CredentialInConfiguration)
         {
             await AuditAsync(actor, AuditResults.Refused, "unpair refused: the credential is in the configuration", ct).ConfigureAwait(false);
@@ -153,6 +156,7 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
 
     public async Task WithdrawAsync(Guid id, bool allRevisions, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         string path = allRevisions ? $"{id:D}/revisions" : id.ToString("D");
         using var response = await SendOwnerRequestAsync(HttpMethod.Delete, path, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -182,6 +186,7 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
     /// <summary>As <see cref="PublishSnapshotAsync(string, string, Guid?, CancellationToken)"/>, also returning the publication id the portal assigned.</summary>
     public async Task<AlmanacReceipt> PublishWithReceiptAsync(string source, string json, Guid? previous, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var origin = Origin;
         string? credential = await CredentialAsync(ct).ConfigureAwait(false);
         if (origin is null || string.IsNullOrWhiteSpace(credential))

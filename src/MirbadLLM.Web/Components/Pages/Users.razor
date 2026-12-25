@@ -1,0 +1,349 @@
+@page "/access/users"
+@rendermode InteractiveServer
+@inject UserAccounts Accounts
+@inject CurrentUser Me
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject IServiceProvider Services
+
+<PageTitle>Users · Access · MirbadLLM</PageTitle>
+
+@* Access › Users: who may sign in and as what. Every rule (last Admin, own role, one-time links) is in UserAccounts;
+   this page prints its words. A link is shown here only when it could not be mailed, and only until the page is left. *@
+<CPage TestId="users-page">
+    <PageHeader Title="Users">
+        <Stamp><span data-testid="users-stamp">@(_users.Count == 1 ? "1 user" : $"{_users.Count} users") · times in UTC</span></Stamp>
+        <Actions>
+            <ActionButton Kind="ButtonKind.Primary" Icon="plus" aria-haspopup="dialog" OnClick="OpenAdd" TestId="add-user"
+                          DisabledReason="@(Accounts.UsersUnreadable ? "The users can't be read" : null)">Add user…</ActionButton>
+        </Actions>
+    </PageHeader>
+
+    @if (Accounts.UsersUnreadable)
+    {
+        <Callout Tone="Tone.Failed" Title="The users can't be read" TestId="users-unreadable">
+            <code>@MirbadLLM.Orchestration.JsonUserStore.FileName</code> in the data folder of the master is damaged, so only the admin password signs in. Nothing was overwritten.
+            Put the file of a backup in its place and restart MirbadLLM.
+        </Callout>
+    }
+    @if (_link is { } link)
+    {
+        <Callout Tone="Tone.Busy" Icon="lock" Title="@($"Send this link to {link.Name} yourself")" Announce="true" TestId="user-link">
+            <ChildContent>
+                <p>@link.Why The link works once, for @link.Life, and is not shown again.</p>
+                <p><code class="c-us-link" data-testid="user-link-text">@link.Url</code></p>
+            </ChildContent>
+            <Actions>
+                <CopyButton Text="@link.Url" AriaLabel="Copy the link" What="the link" TestId="user-link-copy" />
+                <ActionButton Small="true" OnClick="() => _link = null" TestId="user-link-done">Done</ActionButton>
+            </Actions>
+        </Callout>
+    }
+
+    <GridRow Fill="true">
+        <Card Span="8" Title="Console users" Note="they sign in with the user name or the email" Table="true" TestId="users-card">
+            <table class="c-tbl" data-testid="users-table">
+                <caption class="visually-hidden">Console users</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">User</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">State</th>
+                        <th scope="col" class="c-p2">Last sign-in <small>UTC</small></th>
+                        <th scope="col" class="c-r">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in _users)
+                    {
+                        var state = StateOf(user);
+                        bool own = user.Id == _me?.Id;
+                        <tr @key="user.Id" data-testid="@($"user-row-{user.Name}")">
+                            <td><span class="c-name">@user.Name</span>@if (own) {<text> (you)</text>}<span class="c-sub">@(user.Email ?? "no email address")</span></td>
+                            <td data-testid="@($"user-role-{user.Name}")">@user.Role</td>
+                            <td><StateBadge Text="@state.Text" Tone="@state.Tone" Icon="@state.Icon" />@if (state.Note is not null) {<span class="c-sub">@state.Note</span>}</td>
+                            <td class="c-p2 c-num">@(user.LastSignInAt is { } at ? UiFormat.ShortDateUtc(at) : "never")</td>
+                            <td class="c-act">
+                                @if (own)
+                                {
+                                    <a href="profile" data-testid="user-own">Profile</a>
+                                }
+                                else
+                                {
+                                    <div class="c-btns">
+                                        <button type="button" class="c-btn c-btn--sm" aria-haspopup="dialog" aria-label="@($"Change the role of {user.Name}…")"
+                                                data-testid="@($"user-change-role-{user.Name}")" @onclick="() => AskRole(user)">Role…</button>
+                                        @if (user.Enabled)
+                                        {
+                                            <button type="button" class="c-btn c-btn--sm" aria-haspopup="dialog" aria-label="@($"Send {user.Name} a link to set a password…")"
+                                                    data-testid="@($"user-send-{user.Name}")" @onclick="() => Ask(user, Question.Link)">@(Invited(user) ? "Invite again…" : "Send reset link…")</button>
+                                        }
+                                        <button type="button" class="@(user.Enabled ? "c-btn c-btn--sm c-btn--danger" : "c-btn c-btn--sm")" aria-haspopup="dialog"
+                                                aria-label="@($"Turn {user.Name} {(user.Enabled ? "off" : "on")}…")" data-testid="@($"user-toggle-{user.Name}")"
+                                                @onclick="() => Ask(user, Question.Enabled)">@(user.Enabled ? "Turn off…" : "Turn on…")</button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </Card>
+
+        <Card Span="4" Title="Roles and mail" TestId="users-roles">
+            <KeyValues>
+                @foreach (var role in Enum.GetValues<UserRole>())
+                {
+                    <KeyValue Label="@role.ToString()">@RoleText.Of(role)</KeyValue>
+                }
+                <KeyValue Label="Mail" TestId="users-mail">
+                    @if (Accounts.MailReady)
+                    {
+                        <text>Invites and reset links go out by mail</text>
+                    }
+                    else
+                    {
+                        <text>Not set up, so links are shown here for you to pass on. Set <code>MirbadLLM__Mail__Host</code>, <code>__From</code> and <code>__PublicUrl</code> on the master</text>
+                    }
+                </KeyValue>
+            </KeyValues>
+        </Card>
+    </GridRow>
+
+    <dialog @ref="_dialog" class="c-ui c-dlg" aria-labelledby="user-form-title" data-testid="user-dialog" data-open="@(_addOpen ? "true" : "false")" @oncancel="OnDialogCancel">
+        @if (_addOpen)
+        {
+            <form data-testid="user-form" @onsubmit="AddAsync">
+                <header>
+                    <h2 id="user-form-title">Add a user</h2>
+                    <button type="button" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close" @onclick="CloseAdd"><Icon Name="close" /></button>
+                </header>
+                <div class="c-db">
+                    <div class="c-field">
+                        <label for="user-name">User name</label>
+                        <input id="user-name" class="c-input" data-testid="user-name" autofocus autocomplete="off" autocapitalize="none" spellcheck="false" minlength="2" maxlength="40" required
+                               aria-describedby="user-name-hint" @bind="_name" />
+                        <span class="c-hint" id="user-name-hint">2 to 40 letters, digits, dots, dashes or underscores. It can't be changed later.</span>
+                    </div>
+                    <div class="c-field">
+                        <label for="user-email">Email</label>
+                        <input id="user-email" class="c-input" type="email" data-testid="user-email" autocomplete="off" maxlength="254" required @bind="_email" />
+                    </div>
+                    @RoleField("user-role")
+                    @if (_error is not null)
+                    {
+                        <Callout Tone="Tone.Failed" Title="@_error" Announce="true" TestId="user-form-error" />
+                    }
+                </div>
+                <footer>
+                    <span class="c-left">@(Accounts.MailReady ? "The invite is mailed; it is good for 24 hours." : "You get the invite link to pass on.")</span>
+                    <button type="button" class="c-btn" data-testid="user-cancel" @onclick="CloseAdd">Cancel</button>
+                    <button type="submit" class="c-btn c-btn--primary" data-testid="user-save" disabled="@_saving" aria-busy="@(_saving ? "true" : null)">Add user</button>
+                </footer>
+            </form>
+        }
+    </dialog>
+
+    <ConfirmDialog Open="@(_question is not null)" OpenChanged="OnQuestionOpen" Title="@QuestionTitle" ConfirmLabel="@QuestionLabel"
+                   Destructive="@(_question == Question.Enabled && _target?.Enabled == true)" Action="AnswerAsync" TestId="user-confirm">
+        @switch (_question)
+        {
+            case Question.Role:
+                @RoleField("user-new-role")
+                <p>@_target?.Name is signed out everywhere and signs in again with the new role.</p>
+                break;
+            case Question.Enabled when _target?.Enabled == true:
+                <p>@_target.Name is signed out everywhere and can't sign in. API keys they created keep working: revoke those on the API keys page.</p>
+                break;
+            case Question.Enabled:
+                <p>@_target?.Name can sign in again with their password.</p>
+                break;
+            case Question.Link:
+                <p>@_target?.Name gets a link to choose a password. A link sent before stops working; the current password works until a new one is set.</p>
+                break;
+        }
+    </ConfirmDialog>
+</CPage>
+
+@code {
+    private enum Question { Role, Enabled, Link }
+
+    private sealed record ShownLink(string Name, string Url, string Why, string Life);
+
+    private IReadOnlyList<ConsoleUser> _users = [];
+    private ConsoleUser? _me;
+    private ShownLink? _link;
+
+    private ElementReference _dialog;
+    private IJSObjectReference? _module;
+    private bool _addOpen;
+    private bool _addShown;
+    private bool _saving;
+    private string _name = "";
+    private string _email = "";
+    private UserRole _role;
+    private string? _error;
+
+    private Question? _question;
+    private ConsoleUser? _target;
+
+    private string QuestionTitle => _question switch
+    {
+        Question.Role => $"Change the role of {_target?.Name}?",
+        Question.Enabled => $"Turn {_target?.Name} {(_target?.Enabled == true ? "off" : "on")}?",
+        Question.Link => $"Send {_target?.Name} a link?",
+        _ => "",
+    };
+
+    private string QuestionLabel => _question switch
+    {
+        Question.Role => "Change role",
+        Question.Enabled => _target?.Enabled == true ? "Turn off" : "Turn on",
+        _ => "Send link",
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_addOpen == _addShown)
+        {
+            return;
+        }
+
+        _addShown = _addOpen;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+            await _module.InvokeVoidAsync(_addOpen ? "showDialog" : "closeDialog", _dialog);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // Circuit gone; nothing to show.
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _me = await Me.GetAsync();
+        _users = [.. Accounts.List(await Me.PrincipalAsync()).OrderBy(u => u.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    // The first Admin without a password of their own signs in with the admin password: not an invite.
+    private static bool Invited(ConsoleUser user) => user.PasswordHash is null && !user.First;
+
+    private static (string Text, Tone Tone, string Icon, string? Note) StateOf(ConsoleUser user) =>
+        !user.Enabled ? ("Off", Tone.Idle, "state-stopped", null)
+        : !Invited(user) ? ("On", Tone.Ready, "state-ready", null)
+        : user.Link is { } link && link.ExpiresAt > DateTimeOffset.UtcNow ? ("Invited", Tone.Busy, "clock", $"the link ends {UiFormat.ShortDateUtc(link.ExpiresAt)}")
+        : ("Invite ended", Tone.Failed, "state-failed", "invite again");
+
+    private RenderFragment RoleField(string id) =>
+        @<div class="c-field">
+            <label for="@id">Role</label>
+            <select id="@id" class="c-input" data-testid="@id" aria-describedby="@($"{id}-hint")" @bind="_role">
+                @foreach (var role in Enum.GetValues<UserRole>())
+                {
+                    <option value="@role">@role</option>
+                }
+            </select>
+            <span class="c-hint" id="@($"{id}-hint")">@_role @RoleText.Of(_role).</span>
+        </div>;
+
+    private void OpenAdd()
+    {
+        (_name, _email, _role, _error, _addOpen) = ("", "", UserRole.Viewer, null, true);
+    }
+
+    private void CloseAdd() => _addOpen = false;
+
+    // Esc: the browser closes the dialog itself; keep the state in step.
+    private void OnDialogCancel() => _addOpen = _addShown = false;
+
+    private async Task AddAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        (_saving, _error) = (true, null);
+        try
+        {
+            Show(await Accounts.AddAsync(await Me.PrincipalAsync(), _name, _email, _role), "added");
+            _addOpen = false;
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is UserChangeException or RoleRequiredException or IOException)
+        {
+            _error = Said(ex);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void AskRole(ConsoleUser user)
+    {
+        _role = user.Role;
+        Ask(user, Question.Role);
+    }
+
+    private void Ask(ConsoleUser user, Question question) => (_target, _question) = (user, question);
+
+    private void OnQuestionOpen(bool open)
+    {
+        if (!open)
+        {
+            _question = null;
+        }
+    }
+
+    private async Task<Outcome?> AnswerAsync()
+    {
+        if (_target is not { } user)
+        {
+            return null;
+        }
+
+        try
+        {
+            var caller = await Me.PrincipalAsync();
+            switch (_question)
+            {
+                case Question.Role:
+                    await Accounts.SetRoleAsync(caller, user.Id, _role);
+                    Services.GetService<Toasts>()?.Ok($"{user.Name} is now {_role}.");
+                    break;
+                case Question.Enabled:
+                    await Accounts.SetEnabledAsync(caller, user.Id, !user.Enabled);
+                    Services.GetService<Toasts>()?.Ok($"{user.Name} is {(user.Enabled ? "off" : "on")}.");
+                    break;
+                case Question.Link:
+                    Show(await Accounts.SendLinkAsync(caller, user.Id), "sent a link");
+                    break;
+            }
+
+            await LoadAsync();
+            return null;
+        }
+        catch (Exception ex) when (ex is UserChangeException or RoleRequiredException or IOException)
+        {
+            return Outcome.Fail(Said(ex));
+        }
+    }
+
+    // The store's own words are for the page; a file error is not.
+    private static string Said(Exception ex) => ex is IOException ? "Nothing was saved: the master could not write its users file. Try again." : ex.Message;
+
+    private void Show(LinkOutcome outcome, string done)
+    {
+        _link = outcome.Token is null ? null : new ShownLink(outcome.User.Name, Nav.BaseUri + UserAccounts.LinkPath(outcome.Token), outcome.MailProblem!,
+            outcome.User.Link!.Kind == UserLinkKind.Invite ? "24 hours" : "30 minutes");
+        if (_link is null)
+        {
+            Services.GetService<Toasts>()?.Ok($"{outcome.User.Name} was {done}: the mail is on its way to {outcome.User.Email}.");
+        }
+    }
+}

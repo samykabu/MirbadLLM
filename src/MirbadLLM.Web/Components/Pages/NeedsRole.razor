@@ -1,0 +1,40 @@
+@inject CurrentUser Me
+@* What a page shows in its place to a user without its role. The page itself is never created. *@
+
+<PageTitle>@RoleGate.Reason(Role) · MirbadLLM</PageTitle>
+
+<CPage TestId="needs-role">
+    <PageHeader Title="@RoleGate.Reason(Role)">
+        <Stamp><span>Your role is <b>@_mine</b></span></Stamp>
+    </PageHeader>
+    <GridRow Fill="true">
+        <Card Span="7" Wide="6" Label="@RoleGate.Reason(Role)">
+            <EmptyState Icon="lock" Title="@($"This page needs the {Role} role")">
+                <ChildContent><p>An Admin can change your role in Access, Users.</p></ChildContent>
+                <Actions>
+                    <ActionButton Href="/" Kind="ButtonKind.Primary" TestId="needs-role-overview">Overview</ActionButton>
+                    <ActionButton Href="profile" TestId="needs-role-profile">Your profile</ActionButton>
+                </Actions>
+            </EmptyState>
+        </Card>
+    </GridRow>
+</CPage>
+
+@code {
+    [Parameter, EditorRequired]
+    public UserRole Role { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string _mine = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _mine = (await Me.GetAsync())?.Role.ToString() ?? "";
+        if (HttpContext is { Response.HasStarted: false } http)
+        {
+            http.Response.StatusCode = StatusCodes.Status403Forbidden;
+        }
+    }
+}

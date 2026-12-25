@@ -1,10 +1,15 @@
 @namespace MirbadLLM.Web.Components.Ui
+@inject IServiceProvider Services
 @* Option C's button (KIT rule 8, changes.md 0.5). It has no "disabled" switch: it is off when DisabledReason is
    given, and the reason is printed next to it and tied to it with aria-describedby, so a control can never be off
    without saying what turns it on. One Primary per view; Danger (dashed red) is for destruction only and opens a
    ConfirmDialog; ConfirmDanger is the button inside that dialog. With Href it is a link drawn as a button; a link
-   that is off becomes text with the reason. *@
-@if (Off && ReasonShownAt is not null)
+   that is off becomes text with the reason. For a user without the role in Needs, the
+   Primary button is off with that reason and any other is left out. *@
+@if (Lacks is not null && Kind != ButtonKind.Primary)
+{
+}
+else if (Off && ReasonShownAt is not null)
 {
     <button type="@Type" class="@Css" disabled aria-describedby="@ReasonShownAt" aria-label="@Label" title="@Title" data-testid="@TestId" @attributes="Attributes">@Content</button>
 }
@@ -12,7 +17,7 @@ else if (Off)
 {
     @* A pair, so the reason and its control never part onto two lines. *@
     <span class="c-off-pair">
-        <span class="c-why-off" id="@ReasonId" data-testid="@(TestId is null ? null : $"{TestId}-why")">@DisabledReason</span>
+        <span class="c-why-off" id="@ReasonId" data-testid="@(TestId is null ? null : $"{TestId}-why")">@Reason</span>
         <button type="@Type" class="@Css" disabled aria-describedby="@ReasonId" aria-label="@Label" title="@Title" data-testid="@TestId" @attributes="Attributes">@Content</button>
     </span>
 }
@@ -52,6 +57,10 @@ else
     [Parameter]
     public string? DisabledReason { get; set; }
 
+    /// <summary>The role the action needs. The service it calls checks the role again; this only tells the user first.</summary>
+    [Parameter]
+    public UserRole? Needs { get; set; }
+
     /// <summary>
     /// The id of an element that already prints <see cref="DisabledReason"/> (one reason for a column of buttons): the
     /// off button points to it with aria-describedby instead of printing its own copy.
@@ -85,7 +94,12 @@ else
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Attributes { get; set; }
 
-    private bool Off => !string.IsNullOrWhiteSpace(DisabledReason);
+    private string? Lacks => Needs is { } role ? Services.Lacks(role) : null;
+
+    // A missing role comes first: it is the reason that does not go away by itself.
+    private string? Reason => Lacks ?? DisabledReason;
+
+    private bool Off => !string.IsNullOrWhiteSpace(Reason);
 
     // No handler without an OnClick, so a button that does nothing is visible as such to the UI check ("dead").
     private Func<MouseEventArgs, Task>? Handler => OnClick.HasDelegate ? ClickAsync : null;

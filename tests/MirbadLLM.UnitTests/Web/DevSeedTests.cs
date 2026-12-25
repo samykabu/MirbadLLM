@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Recovery;
+using MirbadLLM.Web;
 using MirbadLLM.Web.Demo;
 
 namespace MirbadLLM.UnitTests.Web;
@@ -36,6 +37,7 @@ public sealed class DevSeedTests : IDisposable
         foreach (var options in new[]
         {
             new DevSeedOptions { BackUp = true },
+            new DevSeedOptions { UserPassword = "demo-password" },
             new DevSeedOptions { Restore = "mirbadllm-backup-demo-20261221-030000.json" },
             new DevSeedOptions { Tokens = new() { ["huggingface"] = "demo-not-a-secret" } },
         })
@@ -76,6 +78,49 @@ public sealed class DevSeedTests : IDisposable
     }
 
     [Fact]
+    public async Task TheUsers_AreOnePerRole_SignIn_AndAreNeverAddedToAMasterThatHasUsers()
+    {
+        var options = Options.Create(new MirbadLLMOptions { DataPath = _dir });
+        using var users = new JsonUserStore(options, NullLogger<JsonUserStore>.Instance);
+        await using var services = new ServiceCollection().AddSingleton(users).BuildServiceProvider();
+        async Task SeedAsync(string password)
+        {
+            using var seed = new DevSeedService(services, Options.Create(new DevSeedOptions { UserPassword = password }), new Environment("Development"),
+                TimeProvider.System, NullLogger<DevSeedService>.Instance);
+            await seed.StartAsync(Ct);
+            await seed.StopAsync(Ct);
+        }
+
+        await SeedAsync("demo-password");
+        await SeedAsync("another-password");
+
+        var accounts = TestAdmin.Accounts(adminPassword: null, _dir);
+        foreach (var role in Enum.GetValues<UserRole>())
+        {
+            Assert.Equal(role, accounts.RoleOf(await accounts.SignInAsync(TestAdmin.Id(role), "demo-password", Ct)));
+            Assert.Null(await accounts.SignInAsync(TestAdmin.Id(role), "another-password", Ct));
+        }
+
+        Assert.Equal(3, users.List().Count);
+    }
+
+    [Fact]
+    public void TheDemosMail_IsLogged_AndOnlyWithTheDemosUsers()
+    {
+        static Type? Sender(params string[] settings)
+        {
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings.Select(s => KeyValuePair.Create(s.Split('=')[0], (string?)s.Split('=')[1]))).Build();
+            var services = new ServiceCollection().AddMirbadLLMDevSeed(configuration, new Environment("Development"));
+            services.AddConsoleUsers(configuration);
+            return Assert.Single(services, d => d.ServiceType == typeof(IMailSender)).ImplementationType;
+        }
+
+        Assert.Equal(typeof(LogMailSender), Sender("MirbadLLM:DevSeed:UserPassword=demo-password"));
+        Assert.Equal(typeof(SmtpMailSender), Sender("MirbadLLM:DevSeed:BackUp=true"));
+        Assert.Equal(typeof(SmtpMailSender), Sender());
+    }
+
+    [Fact]
     public async Task TheMaster_DoesNotStart_WhenTheSeedIsSetInProduction()
     {
         // The real master process, configured the way a deployment is (its environment): a test host's settings reach
@@ -105,7 +150,7 @@ public sealed class DevSeedTests : IDisposable
 
         string printed = await output + await errors;
         Assert.NotEqual(0, master.ExitCode);
-        Assert.Contains("MirbadLLM:DevSeed saves tokens, backs up and restores without an operator; it is a development-only setting", printed, StringComparison.Ordinal);
+        Assert.Contains("MirbadLLM:DevSeed adds users, saves tokens, backs up and restores without an operator; it is a development-only setting", printed, StringComparison.Ordinal);
         Assert.DoesNotContain("not-a-secret", printed, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(_dir, "tokens.json")));
     }

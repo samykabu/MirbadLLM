@@ -68,7 +68,7 @@
                     <EmptyState Icon="chat" Title="No model can chat now" TestId="chat-none">
                         <ChildContent>
                             @(_cannotChat.Count == 0 ? "" : _cannotChat.Count == 1 ? "1 model is Ready and cannot chat (below). " : $"{_cannotChat.Count} models are Ready and cannot chat (below). ")
-                            Start a chat model on Models; loading takes a few minutes, and it appears here as soon as it is Ready.
+                            @(CanStart ? "Start a chat model on Models; loading takes a few minutes, and it" : "Ask an Operator to start one. It") appears here as soon as it is Ready.
                         </ChildContent>
                         <Actions><ActionButton Small="true" Href="models">Go to Models</ActionButton></Actions>
                     </EmptyState>
@@ -139,7 +139,7 @@
                             <ChildContent>
                                 The Playground sends messages to a Ready chat model through the router.
                                 @(_cannotChat.Count == 0 ? "" : _cannotChat.Count == 1 ? $"{_cannotChat[0].ServedName} is Ready and takes no chat messages. " : $"{_cannotChat.Count} models are Ready and take no chat messages. ")
-                                Start a chat model on Models; it appears in the list as soon as it is Ready.
+                                @(CanStart ? "Start a chat model on Models; it" : "Ask an Operator to start one. It") appears in the list as soon as it is Ready.
                             </ChildContent>
                             <Actions><ActionButton Small="true" Href="models">Go to Models</ActionButton></Actions>
                         </EmptyState>
@@ -395,6 +395,8 @@
     private List<ModelPlace> _ready = [];
     private List<ModelPlace> _stable = [];
     private List<ModelPlace> _cannotChat = [];
+    private bool CanStart => ServiceProvider.Can(UserRole.Operator);
+
     private List<ModelPlace> _notReady = [];
     private List<string> _models = [];
     private bool _listRead;
@@ -621,7 +623,7 @@
         _ready = ready;
         _stable = stable;
         _cannotChat = places.Where(p => p.IsReady && !p.SupportsChat).ToList();
-        _notReady = places.Where(p => !p.IsReady).ToList();
+        _notReady = CanStart ? places.Where(p => !p.IsReady).ToList() : []; // a Viewer chats with what is Ready and starts nothing
         _models = _ready.Concat(_stable).Select(p => p.ServedName).ToList();
         ChooseFirstOnce();
 
@@ -671,7 +673,7 @@
 
     private async Task SendAsync()
     {
-        if (SendBlockedReason is not null || Session.Sending || Chosen is not { } place)
+        if (!ServiceProvider.Can(UserRole.Viewer) || SendBlockedReason is not null || Session.Sending || Chosen is not { } place)
         {
             return;
         }
@@ -685,7 +687,7 @@
 
     private async Task AskAgainAsync(ChatTurn reply)
     {
-        if (ModelBlockedReason is not null || Session.Sending || Chosen is not { } place)
+        if (!ServiceProvider.Can(UserRole.Viewer) || ModelBlockedReason is not null || Session.Sending || Chosen is not { } place)
         {
             return;
         }

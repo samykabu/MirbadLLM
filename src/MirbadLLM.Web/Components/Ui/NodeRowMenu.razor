@@ -7,10 +7,12 @@
    The Nodes list keeps them behind "⋯" (RowMenu), where Approve is not repeated: the row has its own Approve button
    (changes.md 6.5). Node detail shows them as buttons in its bar (Inline), the routine ones together and the
    destructive one (Revoke, Reject) set apart. An action that cannot run stays
-   in place with its reason (Rotate certificate on a node that is not reachable, changes.md 6.9; Re-pair and Revoke
-   without admin login; Approve before the node enrolled), and Revoke carries its condition beside it (6.11). *@
+   in place with its reason (Rotate certificate on a node that is not reachable, changes.md 6.9; Approve before the node
+   enrolled), and Revoke carries its condition beside it (6.11). Every action is an Admin's; others get the links. *@
 @if (Inline)
 {
+    @if (_isAdmin)
+    {
     <div class="c-btns" role="group" aria-label="@($"Actions for {Row.Name}")" data-testid="@($"{TestIdPrefix}-actions")">
         @if (Shows(NodeAction.Approve) && NodeActionRules.CanReject(Row))
         {
@@ -33,7 +35,7 @@
         }
         @if (Shows(NodeAction.Rekey) && NodeActionRules.CanRekey(Row))
         {
-            @CButton(NodeAction.Rekey, "key", "Re-pair…", "rekey", LoginOff)
+            @CButton(NodeAction.Rekey, "key", "Re-pair…", "rekey", null)
         }
         @if (Shows(NodeAction.Reject) && NodeActionRules.CanReject(Row))
         {
@@ -41,18 +43,19 @@
         }
         @if (ShowRevoke && Shows(NodeAction.Revoke) && NodeActionRules.CanRevoke(Row))
         {
-            @if (LoginOff is null && NodeActionRules.RevokeCondition(Row, Models) is { } condition)
+            @if (NodeActionRules.RevokeCondition(Row, Models) is { } condition)
             {
                 <span class="c-why-off" data-testid="@($"{TestIdPrefix}-revoke-condition-{Row.Id}")">@condition</span>
             }
-            @CButton(NodeAction.Revoke, "trash", "Revoke…", "revoke", LoginOff, ButtonKind.Danger)
+            @CButton(NodeAction.Revoke, "trash", "Revoke…", "revoke", null, ButtonKind.Danger)
         }
     </div>
+    }
 }
 else
 {
     <RowMenu Id="@($"node-{Row.Id}")" Label="@($"More actions for {Row.Name}")" TestId="@($"{TestIdPrefix}-more-{Row.Id}")">
-        @if (NodeActionRules.CanDrain(Row))
+        @if (_isAdmin && NodeActionRules.CanDrain(Row))
         {
             @if (Row.Draining)
             {
@@ -63,23 +66,23 @@ else
                 @Item(NodeAction.Drain, "pause", "Drain…", "drain")
             }
         }
-        @if (NodeActionRules.CanDrain(Row))
+        @if (_isAdmin && NodeActionRules.CanDrain(Row))
         {
             @OffItem(NodeAction.RotateCertificate, "restart", "Rotate certificate…", "Rotate certificate", "rotate", NodeActionRules.RotateRefusal(Row, CanRotate))
         }
-        @if (NodeActionRules.CanRekey(Row))
+        @if (_isAdmin && NodeActionRules.CanRekey(Row))
         {
-            @OffItem(NodeAction.Rekey, "key", "Re-pair…", "Re-pair", "rekey", LoginOffWords)
+            @OffItem(NodeAction.Rekey, "key", "Re-pair…", "Re-pair", "rekey", null)
         }
         @if (NodeActionRules.CanDrain(Row))
         {
             @* The node's services and Add model opened on this node (changes.md 6.9, new 14, review MO-16): links, not actions. *@
             <a href="@ObjectLinks.NodeServices(Row.Id)" role="menuitem" tabindex="-1"
                data-testid="@($"{TestIdPrefix}-services-{Row.Id}")"><Icon Name="server" /> Services</a>
-            <a href="@ObjectLinks.AddModelOn(Row.Id)" role="menuitem" tabindex="-1"
-               data-testid="@($"{TestIdPrefix}-add-model-{Row.Id}")"><Icon Name="plus" /> Add model on this node</a>
+            <RoleOnly Needs="UserRole.Operator"><a href="@ObjectLinks.AddModelOn(Row.Id)" role="menuitem" tabindex="-1"
+               data-testid="@($"{TestIdPrefix}-add-model-{Row.Id}")"><Icon Name="plus" /> Add model on this node</a></RoleOnly>
         }
-        @if (NodeActionRules.CanReject(Row) || NodeActionRules.CanRevoke(Row))
+        @if (_isAdmin && (NodeActionRules.CanReject(Row) || NodeActionRules.CanRevoke(Row)))
         {
             <hr />
             @if (NodeActionRules.CanReject(Row))
@@ -88,14 +91,14 @@ else
             }
             @if (NodeActionRules.CanRevoke(Row))
             {
-                @OffItem(NodeAction.Revoke, "trash", "Revoke…", "Revoke", "revoke", LoginOffWords, danger: true)
+                @OffItem(NodeAction.Revoke, "trash", "Revoke…", "Revoke", "revoke", null, danger: true)
             }
         }
     </RowMenu>
 }
 
 @code {
-    private bool _loginEnabled = true;
+    private bool _isAdmin = true;
 
     [Parameter, EditorRequired]
     public Nodes.NodeRow Row { get; set; } = null!;
@@ -133,7 +136,7 @@ else
     public IReadOnlyList<ModelDefinition>? Models { get; set; }
 
     protected override void OnInitialized() =>
-        _loginEnabled = Services.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = Services.Can(UserRole.Admin);
 
     /// <summary>True when the node offers at least one action (the list leaves an empty menu out). Re-pair counts (missed 12).</summary>
     public static bool HasAny(Nodes.NodeRow row) =>
@@ -141,11 +144,6 @@ else
         || NodeActionRules.CanRekey(row);
 
     private bool Shows(NodeAction action) => Only is null || Only.Contains(action);
-
-    /// <summary>Re-pair and Revoke need a signed-in admin (the dialog checks the session).</summary>
-    private string? LoginOff => _loginEnabled ? null : "Needs admin login";
-
-    private string? LoginOffWords => _loginEnabled ? null : "needs admin login";
 
     private static string? Capital(string? reason) => string.IsNullOrEmpty(reason) ? reason : char.ToUpperInvariant(reason[0]) + reason[1..];
 

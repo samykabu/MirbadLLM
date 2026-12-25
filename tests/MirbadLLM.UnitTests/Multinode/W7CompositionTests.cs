@@ -78,7 +78,7 @@ public sealed class W7CompositionTests
             .ToList();
         Assert.Equal(2, keyLines.Count);
         string actor = keyLines[0].GetProperty("actor").GetString()!;
-        Assert.StartsWith("admin:", actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", actor, StringComparison.Ordinal);
         Assert.Equal(actor, keyLines[1].GetProperty("actor").GetString());
         Assert.Contains(keyLines, l => l.GetProperty("result").GetString() == AuditResults.Refused);
 
@@ -116,6 +116,7 @@ public sealed class W7CompositionTests
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = match.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = "correct-password",
             ["returnUrl"] = "",
         });

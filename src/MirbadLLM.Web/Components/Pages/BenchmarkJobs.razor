@@ -110,7 +110,7 @@
                                     <input class="c-input c-jr-w22" id="jr-name" maxlength="90" placeholder="for example Weekly check" data-testid="runner-suite-name"
                                            @bind="_suiteName" @bind:event="oninput" />
                                 </div>
-                                <ActionButton Small="true" DisabledReason="@SaveOff" OnClick="SaveSuiteAsync" TestId="runner-save-suite">Save suite</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="@SaveOff" OnClick="SaveSuiteAsync" TestId="runner-save-suite">Save suite</ActionButton>
                             </div>
                             <ResultLine Outcome="_saveOutcome" TestId="runner-save-result" />
                         }
@@ -181,7 +181,7 @@
                     <EmptyState Icon="nodes" Title="No deployment can run scenarios" TestId="runner-no-targets">
                         <ChildContent>A target is a model that is placed on a node and generates text. This installation has none yet: add a model, or place one that has no node.</ChildContent>
                         <Actions>
-                            <ActionButton Small="true" Kind="ButtonKind.Primary" Href="models/new" Icon="plus">Add model</ActionButton>
+                            <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" Href="models/new" Icon="plus">Add model</ActionButton>
                             <ActionButton Small="true" Href="models">Models</ActionButton>
                         </Actions>
                     </EmptyState>
@@ -307,16 +307,16 @@
             <FooterActions>
                 @if (_plan is null)
                 {
-                    <ActionButton Small="true" Kind="ButtonKind.Primary" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">@(_busy && _checking ? "Checking…" : "Check serving impact")</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">@(_busy && _checking ? "Checking…" : "Check serving impact")</ActionButton>
                 }
                 else
                 {
-                    <ActionButton Small="true" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">Check again</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">Check again</ActionButton>
                 }
                 @if (_plan is not null || CheckOff is null)
                 {
                     @* While Check is off, Queue would only repeat that the check comes first. *@
-                    <ActionButton Small="true" Icon="play" Kind="@(_plan is not null ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@QueueOff" OnClick="QueueAsync" TestId="runner-queue">Queue job</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" Kind="@(_plan is not null ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@QueueOff" OnClick="QueueAsync" TestId="runner-queue">Queue job</ActionButton>
                 }
             </FooterActions>
         </Card>
@@ -373,7 +373,7 @@
                                                     <ActionButton Small="true" Href="@ObjectLinks.Job(job.Id)" TestId="@($"runner-job-open-{group.Key}")">Open</ActionButton>
                                                     @if (live && job.Evaluation is "Queued" or "Running")
                                                     {
-                                                        <ActionButton Small="true" Attributes="@DialogOpener" OnClick="() => AskCancel(job)" TestId="@($"runner-job-cancel-{group.Key}")">Cancel…</ActionButton>
+                                                        <ActionButton Needs="UserRole.Operator" Small="true" Attributes="@DialogOpener" OnClick="() => AskCancel(job)" TestId="@($"runner-job-cancel-{group.Key}")">Cancel…</ActionButton>
                                                     }
                                                     @if (recovering)
                                                     {
@@ -381,7 +381,7 @@
                                                     }
                                                     @if (!live && job.Restoration == JobRecovery.RecoveryRequired)
                                                     {
-                                                        <ActionButton Small="true" Attributes="@DialogOpener" OnClick="() => AskRetry(job)" TestId="@($"runner-job-retry-{group.Key}")">Retry restoration…</ActionButton>
+                                                        <ActionButton Needs="UserRole.Operator" Small="true" Attributes="@DialogOpener" OnClick="() => AskRetry(job)" TestId="@($"runner-job-retry-{group.Key}")">Retry restoration…</ActionButton>
                                                     }
                                                 </div>
                                             </td>

@@ -217,7 +217,7 @@ public static partial class MasterHosting
     }
 
     private static readonly string[] RecoveryPaths =
-        ["/restore", "/backup", "/login", "/logout", "/healthz", "/v1", "/not-found", "/Error", "/_framework", "/_blazor", "/_content"];
+        ["/restore", "/backup", "/login", "/logout", "/first-admin", "/forgot-password", "/set-password", "/healthz", "/v1", "/not-found", "/Error", "/_framework", "/_blazor", "/_content"];
 
     /// <summary>Never static assets: the API, the metrics, the agent bundles and the pages whose last segment is an id (<c>/models/{id}</c>, <c>/nodes/{id}</c>).</summary>
     private static readonly string[] GatedPrefixes = ["/api", "/metrics", "/models", "/nodes", "/agent"];

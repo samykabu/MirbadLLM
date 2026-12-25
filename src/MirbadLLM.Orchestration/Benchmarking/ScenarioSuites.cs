@@ -25,6 +25,7 @@ public sealed partial class BenchmarkStore
     public async Task<ScenarioSuite> SaveSuiteAsync(string name, IReadOnlyList<Guid> revisions,
         IReadOnlyList<int> windows, int repetitions, bool presetProtocol, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var suite = new ScenarioSuite(Guid.NewGuid(), name.Trim(), revisions.Distinct().ToArray(),
             windows.Distinct().ToArray(), repetitions, presetProtocol);

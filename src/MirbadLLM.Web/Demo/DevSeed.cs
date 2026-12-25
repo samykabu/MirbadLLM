@@ -1,12 +1,13 @@
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
+using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Recovery;
 
 namespace MirbadLLM.Web.Demo;
 
 /// <summary>
 /// Settings of the demo image's seed (section <see cref="SectionName"/>), for the demo states that need what only a page's
-/// button does: saved tokens, a backup run and a restore. Each acts once, when the master starts. Only deploy/demo/demo.sh
+/// button does: users, saved tokens, a backup run and a restore. Each acts once, when the master starts. Only deploy/demo/demo.sh
 /// sets it (the demo start): the master registers the seed only then, in the Development environment, and refuses to
 /// start when it is set in any other environment, like <c>MirbadLLM:DevJoinTokens</c>.
 /// <code>
@@ -17,6 +18,12 @@ public sealed class DevSeedOptions
 {
     /// <summary>Configuration section.</summary>
     public const string SectionName = "MirbadLLM:DevSeed";
+
+    /// <summary>
+    /// The password of three users to add on a master without users, one per role: "admin", "operator" and "viewer". With it,
+    /// mail is written to the log instead of sent (<see cref="LogMailSender"/>). A demo password only: it is public.
+    /// </summary>
+    public string? UserPassword { get; set; }
 
     /// <summary>Saved tokens to add, name to value, unless a token of that name is saved already. Fake values only.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Bound from configuration.")]
@@ -57,12 +64,17 @@ public static class DevSeed
 
         services.AddOptions<DevSeedOptions>().Bind(section);
         services.AddHostedService<DevSeedService>();
+        if (!string.IsNullOrEmpty(options.UserPassword))
+        {
+            services.AddSingleton<IMailSender, LogMailSender>();
+        }
+
         return services;
     }
 
     /// <summary>True when any part of the seed is configured.</summary>
     public static bool IsEnabled(DevSeedOptions options) =>
-        options is not null && (options.Tokens is { Count: > 0 } || options.BackUp || !string.IsNullOrWhiteSpace(options.Restore));
+        options is not null && (!string.IsNullOrEmpty(options.UserPassword) || options.Tokens is { Count: > 0 } || options.BackUp || !string.IsNullOrWhiteSpace(options.Restore));
 
     /// <summary>Throws <see cref="InvalidOperationException"/> when the configured seed must not run.</summary>
     public static void Validate(DevSeedOptions options, IHostEnvironment environment)
@@ -77,13 +89,18 @@ public static class DevSeed
         if (!environment.IsDevelopment())
         {
             throw new InvalidOperationException(
-                $"{DevSeedOptions.SectionName} saves tokens, backs up and restores without an operator; it is a development-only setting " +
+                $"{DevSeedOptions.SectionName} adds users, saves tokens, backs up and restores without an operator; it is a development-only setting " +
                 $"and the environment is '{environment.EnvironmentName}'. Remove it.");
         }
 
         if (!string.IsNullOrWhiteSpace(options.Restore) && !BackupDirectory.IsBackupFileName(options.Restore))
         {
             throw new InvalidOperationException($"{DevSeedOptions.SectionName}:Restore: '{options.Restore}' is not a backup file name.");
+        }
+
+        if (options.UserPassword is { Length: > 0 and < UserAccounts.MinPassword })
+        {
+            throw new InvalidOperationException($"{DevSeedOptions.SectionName}:UserPassword needs {UserAccounts.MinPassword} characters.");
         }
 
         if (options.Tokens?.FirstOrDefault(t => string.IsNullOrWhiteSpace(t.Key) || string.IsNullOrWhiteSpace(t.Value)) is { Key: { } name })
@@ -117,7 +134,7 @@ public static class DevSeed
 }
 
 /// <summary>
-/// The demo image's seed (<see cref="DevSeedOptions"/>): at start, saves the configured tokens, runs one backup, then, once
+/// The demo image's seed (<see cref="DevSeedOptions"/>): before the master answers, adds the users; then saves the configured tokens, runs one backup, then, once
 /// the restore's target nodes are connected, starts the configured restore. Registered only by the demo start
 /// (<see cref="DevSeed.AddMirbadLLMDevSeed"/>), and checks the environment again when it starts. Never logs a token value.
 /// </summary>
@@ -134,15 +151,39 @@ public sealed partial class DevSeedService(
     private readonly DevSeedOptions _options = settings.Value;
 
     /// <summary>Refuses to start (and so stops the master) when the seed is configured where it must not run.</summary>
-    public override Task StartAsync(CancellationToken cancellationToken)
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
         if (!DevSeed.IsEnabled(_options))
         {
-            return Task.CompletedTask;
+            return;
         }
 
         DevSeed.Validate(_options, environment);
-        return base.StartAsync(cancellationToken);
+        if (!string.IsNullOrEmpty(_options.UserPassword) && services.GetService<JsonUserStore>() is { IsEmpty: true } users)
+        {
+            await users.ChangeAsync(
+                list =>
+                {
+                    list.AddRange(Enum.GetValues<UserRole>().Select(role =>
+                    {
+                        string name = role.ToString().ToLowerInvariant();
+                        return new ConsoleUser
+                        {
+                            Id = name,
+                            Name = name,
+                            Email = name + "@demo.invalid",
+                            Role = role,
+                            PasswordHash = UserAccounts.Hash(_options.UserPassword),
+                            Stamp = Guid.NewGuid().ToString("N"),
+                            CreatedAt = time.GetUtcNow(),
+                        };
+                    }));
+                    return true;
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        await base.StartAsync(cancellationToken).ConfigureAwait(false);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -213,4 +254,17 @@ public sealed partial class DevSeedService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Development seed: restoring '{Name}' (job {JobId}, {Models} model(s)).")]
     private static partial void LogRestoreStarted(ILogger logger, string name, string jobId, int models);
+}
+
+/// <summary>The demo's mail: written to the log, link included, and sent to nobody. Added only with the demo's users.</summary>
+public sealed partial class LogMailSender(ILogger<LogMailSender> logger) : IMailSender
+{
+    public Task SendAsync(string address, string subject, string text, CancellationToken ct = default)
+    {
+        LogMail(logger, address, subject, text);
+        return Task.CompletedTask;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo mail to {Address}: {Subject}\n{Text}")]
+    private static partial void LogMail(ILogger logger, string address, string subject, string text);
 }

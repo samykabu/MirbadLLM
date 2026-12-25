@@ -115,6 +115,8 @@ public static class ServiceCollectionExtensions
             sp.GetServices<IModelDefinitionValidator>(),
             sp.GetService<IOptions<ModelRegistryOptions>>()));
         services.AddSingleton<IApiKeyStore, JsonApiKeyStore>();
+        services.AddSingleton<JsonUserStore>();
+        services.AddSingleton<AdminCredential>();
         services.AddDataProtection(); // the host may configure it further (Program.cs persists its keys under DataPath)
         services.AddSingleton<ITokenStore, JsonTokenStore>();
 

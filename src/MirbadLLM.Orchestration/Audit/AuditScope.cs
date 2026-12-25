@@ -86,7 +86,7 @@ public sealed class AuditScope : IDisposable
 }
 
 /// <summary>
-/// Who made an HTTP request, as an audit actor (design §10.5): <c>admin:{12 hex}</c> for a signed-in admin (a SHA-256 of
+/// Who made an HTTP request, as an audit actor (design §10.5): <c>user:{id}</c> for a console user, <c>admin:{12 hex}</c> for any other session (a SHA-256 of
 /// the session: the <c>sid</c> claim when the login sets one, else the authentication cookie), <c>api:{ip}</c> otherwise.
 /// The session value itself is never written. Shared by the request filter and the P2 API tasks.
 /// </summary>
@@ -98,6 +98,11 @@ public static class AuditActorResolver
     public static string Resolve(HttpContext http)
     {
         ArgumentNullException.ThrowIfNull(http);
+        if (ConsoleClaims.UserIdOf(http.User) is { } userId)
+        {
+            return AuditActors.User(userId);
+        }
+
         if (http.User.Identity?.IsAuthenticated == true)
         {
             string basis = http.User.FindFirst(ClaimTypes.Sid)?.Value

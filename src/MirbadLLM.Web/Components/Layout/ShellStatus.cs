@@ -28,7 +28,7 @@ public sealed record NavCount(int Value, Tone Tone, string Meaning)
 }
 
 /// <summary>A status chip of the top bar: a link that says what it means (redesign changes.md shell item 5).</summary>
-/// <param name="Key">"login", "v1" or "paused"; the chip's test id is built from it.</param>
+/// <param name="Key">"v1" or "paused"; the chip's test id is built from it.</param>
 /// <param name="Text">The words on the chip.</param>
 /// <param name="Href">Where it leads.</param>
 /// <param name="Tone">Failed or Busy.</param>
@@ -74,9 +74,6 @@ public sealed record ShellStatus
     /// existed. Read again on every refresh, so it turns false when the first key is created (review SH-10, D-15).
     /// </summary>
     public bool V1Open { get; init; }
-
-    /// <summary>True when no admin password is set, so the console asks for no sign-in.</summary>
-    public bool LoginOff { get; init; }
 
     /// <summary>Every open maintenance window, oldest first.</summary>
     public IReadOnlyList<MaintenanceState> Windows { get; init; } = [];
@@ -179,18 +176,12 @@ public sealed record ShellStatus
     public static string LinkName(string label, NavCount? count) => count is null ? label : $"{label}, {count.Meaning}";
 
     /// <summary>
-    /// The status chips, in the order they are drawn: admin login off, /v1 open, paused. A node that is offline or
+    /// The status chips, in the order they are drawn: /v1 open, paused. A node that is offline or
     /// degraded has no chip: it is in the Operate count and in Activity.
     /// </summary>
     public IReadOnlyList<ShellChip> Chips(DateTimeOffset now)
     {
-        var chips = new List<ShellChip>(3);
-        if (LoginOff)
-        {
-            chips.Add(new("login", "Admin login is off", NavMap.Account.Href, Tone.Failed, "lock",
-                "No admin password is set, so anyone who reaches this console can use it. Admin profile says what to set."));
-        }
-
+        var chips = new List<ShellChip>(2);
         if (V1Open)
         {
             chips.Add(new("v1", "/v1 open: no API key", "access/keys", Tone.Busy, "key",
@@ -312,7 +303,6 @@ public sealed record ShellStatus
             RunningJobs = running,
             ActiveKeys = activeKeys,
             V1Open = v1Open,
-            LoginOff = auth is not null && string.IsNullOrEmpty(auth.AdminPassword),
             Windows = snapshot.Windows,
             Generation = GenerationOf(snapshot),
             At = snapshot.At,

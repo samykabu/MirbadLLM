@@ -68,6 +68,12 @@ public static class AuditActors
     /// <summary>An admin session: <c>admin:{sha256 of the session id, 12 hex}</c>.</summary>
     public static string Admin(string sessionHash) => "admin:" + sessionHash;
 
+    /// <summary>The prefix of a console user's actor.</summary>
+    public const string UserPrefix = "user:";
+
+    /// <summary>A signed-in console user: <c>user:{id}</c>, shown as the user name.</summary>
+    public static string User(string userId) => UserPrefix + userId;
+
     /// <summary>An API caller without a session: <c>api:{ip}</c>.</summary>
     public static string ApiCaller(string ip) => "api:" + ip;
 }
@@ -176,6 +182,27 @@ public static class AuditActions
 
     /// <summary>API key created, revoked or deleted.</summary>
     public const string ApiKey = "api-key";
+
+    /// <summary>The admin password signed the first Admin in although they have a password of their own, or although the users could not be read.</summary>
+    public const string UserEmergencySignIn = "user.emergency-sign-in";
+
+    /// <summary>A console user added (the user id is the target of every <c>user.*</c> action).</summary>
+    public const string UserCreate = "user.create";
+
+    /// <summary>A console user's role changed.</summary>
+    public const string UserRole = "user.role";
+
+    /// <summary>A console user turned on or off.</summary>
+    public const string UserEnabled = "user.enabled";
+
+    /// <summary>A link to set a password made for a console user (never the link).</summary>
+    public const string UserLink = "user.link";
+
+    /// <summary>A console user's password set or changed.</summary>
+    public const string UserPassword = "user.password";
+
+    /// <summary>A console user's email changed.</summary>
+    public const string UserEmail = "user.email";
 }
 
 /// <summary>Result values of <see cref="AuditRecord.Result"/>.</summary>

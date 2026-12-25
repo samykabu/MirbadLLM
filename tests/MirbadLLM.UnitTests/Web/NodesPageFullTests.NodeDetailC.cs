@@ -190,23 +190,17 @@ public sealed partial class NodesPageFullTests
     }
 
     [Fact]
-    public async Task Detail_UnusedModelFiles_WithoutAdminLogin_DeletesNothing_AndSaysWhy()
+    public async Task Detail_UnusedModelFiles_AsAnOperator_IsNotOffered()
     {
-        Setup(loginEnabled: false);
+        Setup(UserRole.Operator);
         string root = UnusedFoldersRoot();
         await Nodes.UpsertAsync(Approved("pc-office"));
         _cache.Set(Live("pc-office", NodeState.Online));
         RegisterFolders(root);
 
         var cut = RenderDetail("pc-office");
-        cut.ClickAt("[data-testid=node-unused-open]");
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=node-unused-list]")), Wait);
-        await cut.InvokeAsync(() => cut.Find("[data-testid=node-unused-all]").Change(true));
-        InputAt(cut, "[data-testid=node-unused-typed]", "pc-office");
 
-        Assert.Equal("Needs admin login: off", Text(cut, "node-unused-why"));
-        Assert.NotNull(cut.Find("[data-testid=node-unused-login-off]"));
-        Assert.NotNull(cut.Find("[data-testid=node-unused-confirm]").GetAttribute("disabled"));
+        Assert.Empty(cut.FindAll("[data-testid=node-unused-open]"));
         Assert.True(Directory.Exists(Path.Combine(root, "old-7b")));
     }
 

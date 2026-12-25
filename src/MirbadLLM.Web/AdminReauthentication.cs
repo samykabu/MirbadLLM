@@ -57,17 +57,15 @@ public sealed class AdminPasswordGuard : IDisposable
     }
 }
 
-/// <summary>Authorizes a sensitive portal action from its server-resolved admin session.</summary>
-public sealed class AdminReauthenticator(IOptions<AuthOptions> authOptions) : IAdminReauthenticator
+/// <summary>Authorizes a sensitive portal action: a session that is good now, of an Admin. No second password.</summary>
+public sealed class AdminReauthenticator(UserAccounts accounts) : IAdminReauthenticator
 {
-    public bool LoginEnabled => !string.IsNullOrEmpty(authOptions.Value.AdminPassword);
-
-    public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user)
+    public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user) => accounts.RoleOf(user) switch
     {
-        if (!LoginEnabled) return AdminReauthOutcome.LoginDisabled;
-        return user?.Identity?.IsAuthenticated == true && SessionCookieValidation.HasSessionId(user)
-            ? AdminReauthOutcome.Verified : AdminReauthOutcome.LoginRequired;
-    }
+        UserRole.Admin => AdminReauthOutcome.Verified,
+        null => AdminReauthOutcome.LoginRequired,
+        _ => AdminReauthOutcome.RoleRequired,
+    };
 }
 
 public static class AdminReauthenticationServiceCollectionExtensions

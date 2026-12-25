@@ -21,7 +21,7 @@ public sealed class AdminSessionTests
         var caller = await AdminCallers.ResolveAsync(services, Task.FromResult(new AuthenticationState(anonymous)));
         Assert.Same(anonymous, caller.User);
         Assert.Equal("127.0.0.1", caller.ClientKey);
-        var authorizer = new AdminReauthenticator(Options.Create(new AuthOptions { AdminPassword = "configured" }));
+        var authorizer = TestAdmin.Reauth();
         Assert.Equal(AdminReauthOutcome.LoginRequired, authorizer.Verify(caller.User));
     }
 

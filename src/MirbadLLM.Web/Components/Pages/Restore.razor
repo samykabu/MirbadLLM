@@ -256,7 +256,7 @@
                             }
                             else
                             {
-                                <span><span class="c-num">@preview.ApiKeysNew</span> new, <span class="c-num">@preview.ApiKeysExisting</span> already here; <span class="c-num">@BackupTokenCount</span> saved token@(BackupTokenCount == 1 ? "" : "s")</span>
+                                <span><span class="c-num">@preview.ApiKeysNew</span> new, <span class="c-num">@preview.ApiKeysExisting</span> already here; <span class="c-num">@BackupTokenCount</span> saved token@(BackupTokenCount == 1 ? "" : "s"); <span class="c-num">@BackupUserCount</span> console user@(BackupUserCount == 1 ? "" : "s")</span>
                             }
                         </KeyValue>
                         <KeyValue Label="Services"><span class="c-num">@preview.HostContainers</span> managed container@(preview.HostContainers == 1 ? "" : "s")@(BackupUnitCount > 0 ? $", {BackupUnitCount} managed service{(BackupUnitCount == 1 ? "" : "s")} on {_backup!.HostUnits!.Count} node{(_backup.HostUnits.Count == 1 ? "" : "s")}" : "")</KeyValue>
@@ -295,7 +295,7 @@
                             <div class="c-rs-pp">
                                 <input type="password" class="c-input" id="restore-passphrase-again" autocomplete="off" data-testid="restore-passphrase-again" aria-describedby="restore-unlock-hint"
                                        aria-invalid="@(_unlockError is null ? null : "true")" value="@_restorePassphrase" @onchange="e => _restorePassphrase = e.Value?.ToString() ?? string.Empty" />
-                                <ActionButton Icon="lock" DisabledReason="@(_previewing ? "Reading…" : null)" OnClick="UnlockAsync" TestId="restore-unlock">Unlock</ActionButton>
+                                <ActionButton Needs="UserRole.Admin" Icon="lock" DisabledReason="@(_previewing ? "Reading…" : null)" OnClick="UnlockAsync" TestId="restore-unlock">Unlock</ActionButton>
                             </div>
                             @if (_unlockError is not null)
                             {
@@ -531,7 +531,7 @@
                 </ChildContent>
                 <Footer><span class="c-rs-choice" data-testid="restore-choice">@ChoiceText</span></Footer>
                 <FooterActions>
-                    <ActionButton Kind="ButtonKind.Primary" aria-haspopup="dialog" DisabledReason="@RestoreOff" OnClick="OpenConfirm" TestId="restore-button">Restore…</ActionButton>
+                    <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Primary" aria-haspopup="dialog" DisabledReason="@RestoreOff" OnClick="OpenConfirm" TestId="restore-button">Restore…</ActionButton>
                 </FooterActions>
             </Card>
         }
@@ -592,7 +592,7 @@
                     <Actions>
                         @if (job.IsRunning)
                         {
-                            <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="stop" aria-haspopup="dialog" OnClick="() => _cancelOpen = true" TestId="cancel-restore">Cancel restore…</ActionButton>
+                            <ActionButton Needs="UserRole.Admin" Small="true" Kind="ButtonKind.Danger" Icon="stop" aria-haspopup="dialog" OnClick="() => _cancelOpen = true" TestId="cancel-restore">Cancel restore…</ActionButton>
                         }
                     </Actions>
                     <ChildContent>
@@ -630,7 +630,7 @@
                     <FooterActions>
                         @if (!job.IsRunning)
                         {
-                            <ActionButton Small="true" OnClick="NewRestore" TestId="new-restore">Restore another file</ActionButton>
+                            <ActionButton Needs="UserRole.Admin" Small="true" OnClick="NewRestore" TestId="new-restore">Restore another file</ActionButton>
                             <ActionButton Small="true" Href="models" TestId="restore-open-models">Models</ActionButton>
                             <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="dashboard" Href="./" TestId="restore-open-overview">Go to Overview</ActionButton>
                         }
@@ -782,9 +782,9 @@
                             <li>A master that still runs would take the nodes back: stop it first.</li>
                         </ul>
                     </ChildContent>
-                    <Footer><span>Needs the admin login. You confirm that the previous master is stopped in the next dialog.</span></Footer>
+                    <Footer><span>Needs the Admin role. You confirm that the previous master is stopped in the next dialog.</span></Footer>
                     <FooterActions>
-                        <ActionButton Kind="ButtonKind.Danger" aria-haspopup="dialog" DisabledReason="@InstallOff(fleetPreview)" OnClick="OpenFleetConfirm" TestId="fleet-install">Install backup and restart…</ActionButton>
+                        <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Danger" aria-haspopup="dialog" DisabledReason="@InstallOff(fleetPreview)" OnClick="OpenFleetConfirm" TestId="fleet-install">Install backup and restart…</ActionButton>
                     </FooterActions>
                 </Card>
                 <Card Span="4" Title="Before you install" TestId="fleet-checks">

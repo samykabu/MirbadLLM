@@ -1,16 +1,16 @@
-/* Sign in (layout only; the design's local rules, prefixed). */
+/* Sign in and the pages around it (layout only; the design's local rules, prefixed). */
 .c-lg { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--c-gap); }
 .c-lg-brand { align-self: center; margin: 0; }
 /* The top bar drops the wordmark on a phone to make room; Sign in has no top bar and keeps the name. */
 .c-lg-brand span { display: inline; }
-.c-lg-form { display: flex; flex-direction: column; gap: 10px; }
+.c-lg ::deep .c-lg-form { display: flex; flex-direction: column; gap: 10px; }
 .c-lg-foot { text-align: center; margin: 0; }
 /* An address is written by whoever made the link: it wraps inside the card whatever its length. */
-.c-lg-address { overflow-wrap: anywhere; }
+.c-lg ::deep .c-lg-address { overflow-wrap: anywhere; }
 
 /* The button fills the form's width. Off, it comes with its reason (ActionButton's pair): the button first, the
    reason under it. The pair is drawn by a child component, hence ::deep. */
-.c-lg-form ::deep .c-btn { align-self: stretch; justify-content: center; }
-.c-lg-form ::deep .c-off-pair { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+.c-lg ::deep .c-lg-form .c-btn { align-self: stretch; justify-content: center; }
+.c-lg ::deep .c-lg-form .c-off-pair { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
 /* The time left of a pause: the number and its unit stay on one line. */
-.c-lg [data-countdown] { white-space: nowrap; }
+.c-lg ::deep [data-countdown] { white-space: nowrap; }

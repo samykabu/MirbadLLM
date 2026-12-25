@@ -199,7 +199,7 @@ The details are in [What your old machines can run](#what-your-old-machines-can-
 - **Benchmark and tune.** Workload presets (interactive chat, agents and tools, throughput, long documents,
   embeddings) measure a running model. The tuner searches vLLM settings phase by phase and re-measures the leaders, with a smaller search for llama.cpp, MLX and SGLang (NIM has nothing to tune)
   before it names a winner; nothing changes until you choose **Apply**.
-- **Access control.** An admin login for the UI and the admin API, API keys holding one or more scopes, which you can change later, for `/v1`, `/metrics`, and the protected stateless Streamable HTTP MCP endpoint at `/mcp`, and a Connect
+- **Access control.** Users with one of three [roles](docs/users.md) (Viewer, Operator, Admin) for the UI and the admin API, invited and reset by mail, API keys holding one or more scopes, which you can change later, for `/v1`, `/metrics`, and the protected stateless Streamable HTTP MCP endpoint at `/mcp`, and a Connect
   page with ready-to-paste settings for common clients, including a VS Code configuration export.
 - **Back up and restore everything.** Model definitions, running models, node settings, managed host services,
   history, API keys and saved tokens (encrypted with your passphrase), on a schedule to a local folder or an SMB or
@@ -236,11 +236,11 @@ the charts have something to show. You need Docker and nothing else: no GPU, no 
 docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/samykabu/mirbadllm-demo
 ```
 
-Open `http://127.0.0.1:8080/` when the log prints `Up`. Once the image is pulled, that takes about 20 seconds
+Open `http://127.0.0.1:8080/` when the log prints `Up`, and sign in as `admin` with the password `demo-password`. Once the image is pulled, that takes about 20 seconds
 (measured on an x86_64 PC).
 
 Everything the demo shows is fake data: the nodes `demo-dgx` and `demo-pc` are processes inside the container, the
-models answer with made-up text, and the traffic is generated. The demo has no login and no API key, so anyone who can
+models answer with made-up text, and the traffic is generated. The demo's password is public and it has no API key, so anyone who can
 reach its port has full control of it. The command publishes the port on `127.0.0.1` for that reason; keep it there.
 Stop the demo with Ctrl+C. Its state goes with the container. The [setup guide](docs/setup.md#demo) lists what works
 in the demo and what does not.
@@ -262,13 +262,13 @@ sudo install -d -o 1654 -g 1654 /srv/mirbadllm/data /srv/mirbadllm/backups   # 1
 sudo install -d /srv/mirbadllm/models /srv/mirbadllm/cache
 # In .env set at least:
 #   DOCKER_GID=<output of: stat -c %g /var/run/docker.sock>
-#   MIRBADLLM_ADMIN_PASSWORD=<admin password for the UI>
+#   MIRBADLLM_ADMIN_PASSWORD=<password of the first Admin>
 #   MIRBADLLM_NODE_ID=<a short name for this machine, for example tower>
 docker pull vllm/vllm-openai:v0.34.0  # or prepare the image you set as MIRBADLLM_VLLM_IMAGE
 docker compose -f compose.release.yaml up -d
 ```
 
-Open `http://<host>:8080/`, sign in, and add a model on **Models**. The newest release runs unless
+Open `http://<host>:8080/`, sign in as `admin`, and add a model on **Models**. The newest release runs unless
 `MIRBADLLM_VERSION` in `.env` names another, for example `1.2.0`. The agent looks at the machine's GPUs: cards with
 their own VRAM get a memory budget each, and a machine whose GPU shares the system memory, such as a DGX Spark, is
 counted as one pool. The model list starts empty; the [setup guide](docs/setup.md) has the details.
@@ -390,7 +390,7 @@ The container deployment reads `deploy/.env`. The settings you are most likely t
 |---|---|---|
 | `DOCKER_GID` | none, required | Group id of `/var/run/docker.sock`, so the agent can start model containers |
 | `MIRBADLLM_VLLM_IMAGE` | `vllm/vllm-openai:v0.34.0` | Default vLLM image and the bundled agent's download-helper image |
-| `MIRBADLLM_ADMIN_PASSWORD` | empty (login disabled) | Admin password for the UI and `/api` |
+| `MIRBADLLM_ADMIN_PASSWORD` | empty (the first visitor makes the first Admin) | Password of the first Admin, user name `admin` ([users](docs/users.md)) |
 | `MIRBADLLM_REQUIRE_API_KEY` | `false` | Require an API key on `/v1` even before the first key exists |
 | `MIRBADLLM_MEMORY_RESERVE_GIB` | `8` | Memory kept free on the node; admission refuses starts that would use it |
 | `MIRBADLLM_PORT` | `8080` | Port of the UI, `/api`, `/v1` and `/metrics` |

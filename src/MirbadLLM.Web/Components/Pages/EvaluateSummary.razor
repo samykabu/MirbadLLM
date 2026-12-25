@@ -163,7 +163,7 @@
                         {
                             <EmptyState Title="No model has been added yet" Icon="layers" TestId="evaluate-models-none">
                                 <ChildContent>A benchmark, a tuning run or a suite measures a model that is added and placed on a node.</ChildContent>
-                                <Actions><ActionButton Small="true" Href="models/new" Icon="plus">Add model</ActionButton></Actions>
+                                <Actions><ActionButton Needs="UserRole.Operator" Small="true" Href="models/new" Icon="plus">Add model</ActionButton></Actions>
                             </EmptyState>
                         }
                         else

@@ -5,7 +5,7 @@
    the left and the public snapshot on the right (AlmanacSubmit, embedded), with the line that it becomes visible to
    everyone before Publish, the status check and Withdraw… (which asks first, AlmanacWithdrawal), and the private files
    to download. Every option starts unticked each time the dialog opens. A refusal stays in the dialog. *@
-<ActionButton Small="true" Icon="upload" DisabledReason="@DisabledReason" OnClick="OpenAsync" aria-haspopup="@(DisabledReason is null ? "dialog" : null)"
+<ActionButton Needs="UserRole.Admin" Small="true" Icon="upload" DisabledReason="@DisabledReason" OnClick="OpenAsync" aria-haspopup="@(DisabledReason is null ? "dialog" : null)"
               TestId="share-open">Share this trial…</ActionButton>
 <ConfirmDialog @bind-Open="_open" Wide="true" Title="@($"Share this trial · {Label}")" CancelLabel="Close" ConfirmLabel="@(_submit?.PublishLabel ?? "Publish to Model Almanac")"
                Action="PublishAsync" ConfirmDisabled="@(PublishOff is not null)" ConfirmDisabledReason="@PublishOff" TestId="share-dialog">

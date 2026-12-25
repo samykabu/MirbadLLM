@@ -7,7 +7,7 @@
 @* Unused model files on a node (changes.md 6.17, FL-13): a normal destructive action. The page opens it (OpenAsync) from
    the "Disk for models" card and from the disk-low reason. Opening scans the node's model folders: folders no model on
    this node refers to, without the folders of a download still partial (the agent also refuses a folder a runtime or a
-   download uses). Deleting needs admin login and a signed-in session, the node id typed and a red confirm, and ends with
+   download uses). Deleting needs the Admin role, the node id typed and a red confirm, and ends with
    a result per folder and the space freed. Nothing is deleted on opening. Every deletion is an agent operation and a
    line in the node's history. *@
 @if (Folders is not null)
@@ -90,11 +90,9 @@
                            @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
                 </div>
             }
-            @if (!LoginEnabled)
+            @if (!IsAdmin)
             {
-                <Callout Tone="Tone.Busy" Icon="lock" Title="Deleting model files needs admin login" TestId="node-unused-login-off">
-                    Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.
-                </Callout>
+                <Callout Tone="Tone.Busy" Icon="lock" Title="Deleting model files needs the Admin role" TestId="node-unused-needs-admin" />
             }
         }
     </ConfirmDialog>
@@ -117,7 +115,7 @@
 
     private RemoteModelFolders? Folders => Services.GetService<RemoteModelFolders>();
 
-    private bool LoginEnabled => Services.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+    private bool IsAdmin => Services.Can(UserRole.Admin);
 
     private bool _open;
     private bool _scanning;
@@ -140,7 +138,7 @@
         : _scanning ? "Scanning…"
         : _entries is not { Count: > 0 } ? "Nothing to delete"
         : _selected.Count == 0 ? "Off until a folder is ticked"
-        : !LoginEnabled ? "Needs admin login: off"
+        : !IsAdmin ? "Needs the Admin role"
         : !string.Equals(_typed.Trim(), NodeId, StringComparison.Ordinal) ? $"Off until {NodeId} is typed"
         : null;
 
@@ -219,7 +217,7 @@
             return;
         }
 
-        if ((Services.GetService<IAdminReauthenticator>()?.Verify(Caller?.User) ?? AdminReauthOutcome.LoginDisabled) != AdminReauthOutcome.Verified)
+        if ((Services.GetService<IAdminReauthenticator>()?.Verify(Caller?.User) ?? AdminReauthOutcome.RoleRequired) != AdminReauthOutcome.Verified)
         {
             _refusal = "Deleting model files needs a signed-in admin session. Sign in, then try again.";
             return;

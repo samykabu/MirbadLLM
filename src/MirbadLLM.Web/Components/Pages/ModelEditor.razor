@@ -37,7 +37,7 @@
                 <ChildContent>It may have been deleted. Pick a model from the list, or add it again.</ChildContent>
                 <Actions>
                     <ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton>
-                    <ActionButton Icon="plus" Href="models/new">Add model</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Icon="plus" Href="models/new">Add model</ActionButton>
                 </Actions>
             </EmptyState>
         </Card>
@@ -97,6 +97,12 @@ else
             </div>
         </Card>
 
+        @* A Viewer reads the settings: the browser turns every control in the fieldset off, and the registry refuses a save. *@
+        @if (Services.Lacks(UserRole.Operator) is { } lacks)
+        {
+            <Callout Tone="Tone.Idle" Icon="lock" Title="@($"Changing settings: {char.ToLowerInvariant(lacks[0])}{lacks[1..]}")" TestId="settings-read-only" />
+        }
+        <fieldset class="c-ms-fields" disabled="@(!Services.Can(UserRole.Operator))">
         <div class="c-tabpane c-ms-pane" role="tabpanel" id="@TabWhere" aria-labelledby="tab-g-where" hidden="@(_tab != TabWhere)" data-settings-tab="@TabWhere">
             <GridRow Fill="true">
                 @SettingsPlacementCard
@@ -159,6 +165,7 @@ else
             </GridRow>
         </div>
 
+        </fieldset>
         @SettingsSaveBar
     </EditForm>
 
@@ -3074,6 +3081,11 @@ else
             _saveErrorDetails = [.. message.Details];
             return;
         }
+        catch (RoleRequiredException ex)
+        {
+            _saveError = ex.Message;
+            return;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
         {
             // XC-05: a write that fails for a reason no field holds is said in plain words, never with the exception's text.
@@ -4845,8 +4857,8 @@ else
                     <div class="c-field">
                         <FieldHelp Label="Secret variables" For="field-container-secret-env" Help="@ModelFieldHelp.SecretEnv" />
                         <InputTextArea class="c-input c-mono" id="field-container-secret-env" data-testid="field-container-secret-env" rows="3" spellcheck="false" aria-describedby="field-container-secret-env-hint"
-                                       placeholder="@(IsNim ? "NGC_API_KEY=my NGC key" : "")" @bind-Value="_model.ContainerSecretEnvText" />
-                        <span class="c-hint" id="field-container-secret-env-hint">One NAME=saved token name per line. Save the value under <a href="access/tokens">Access &gt; Tokens</a> first. It is read when the model starts, and Docker keeps it in the container's settings on the node.</span>
+                                       disabled="@(!Services.Can(UserRole.Admin))" placeholder="@(IsNim ? "NGC_API_KEY=my NGC key" : "")" @bind-Value="_model.ContainerSecretEnvText" />
+                        <span class="c-hint" id="field-container-secret-env-hint">@(Services.Lacks(UserRole.Admin) is { } lacksEnv ? lacksEnv + ". " : "")One NAME=saved token name per line. Save the value under <a href="access/tokens">Access &gt; Tokens</a> first. It is read when the model starts, and Docker keeps it in the container's settings on the node.</span>
                     </div>
                 </div>
             }
@@ -4950,7 +4962,7 @@ else
                         <FieldHelp Label="Registry login: saved token" For="field-registry-token" Help="@ModelFieldHelp.RegistryToken" />
                         @if (_tokenNames is { } tokens)
                         {
-                            <InputSelect class="c-input c-mono" id="field-registry-token" data-testid="field-registry-token" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName">
+                            <InputSelect class="c-input c-mono" id="field-registry-token" data-testid="field-registry-token" disabled="@(!Services.Can(UserRole.Admin))" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName">
                                 <option value="">No login</option>
                                 @foreach (string name in tokens)
                                 {
@@ -4964,17 +4976,17 @@ else
                         }
                         else
                         {
-                            <InputText class="c-input c-mono" id="field-registry-token" data-testid="field-registry-token" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
+                            <InputText class="c-input c-mono" id="field-registry-token" data-testid="field-registry-token" disabled="@(!Services.Can(UserRole.Admin))" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
                                        aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName" />
                         }
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Registry login: username" For="field-registry-username" Help="@ModelFieldHelp.RegistryUsername" />
-                        <InputText class="c-input c-mono" id="field-registry-username" data-testid="field-registry-username" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
+                        <InputText class="c-input c-mono" id="field-registry-username" data-testid="field-registry-username" disabled="@(!Services.Can(UserRole.Admin))" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
                                    placeholder="$oauthtoken" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryUsername" />
                         <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-registry-username" /></span>
                     </div>
-                    <span class="c-hint c-wide" id="field-registry-hint">For a private image only. The token is sent only to this image's registry; save it under <a href="access/tokens">Access &gt; Tokens</a>. nvcr.io uses the username $oauthtoken and your NGC key.</span>
+                    <span class="c-hint c-wide" id="field-registry-hint">@(Services.Lacks(UserRole.Admin) is { } lacksLogin ? lacksLogin + ". " : "")For a private image only. The token is sent only to this image's registry; save it under <a href="access/tokens">Access &gt; Tokens</a>. nvcr.io uses the username $oauthtoken and your NGC key.</span>
                     @if (!IsBasalt)
                     {
                         <div class="c-field c-wide">
@@ -5056,7 +5068,7 @@ else
                             <b>Delete @_model.ServedName</b>
                             Removes the model from MirbadLLM and cleans up its unused files and container image.
                         </div>
-                        <ActionButton Kind="ButtonKind.Danger" Icon="trash" DisabledReason="@(_deleteDisabled ? "Stop the model first: a running model can't be deleted." : null)"
+                        <ActionButton Needs="UserRole.Operator" Kind="ButtonKind.Danger" Icon="trash" DisabledReason="@(_deleteDisabled ? "Stop the model first: a running model can't be deleted." : null)"
                                       OnClick="OpenDelete" TestId="delete-button">Delete model…</ActionButton>
                     </div>
                     @if (_deleteRefusal is not null)
@@ -5154,7 +5166,7 @@ else
                     @if (_savedWaits && IsRunningNow)
                     {
                         <ActionButton Small="true" OnClick="DismissSaved" TestId="save-later">Later</ActionButton>
-                        <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="OpenPendingApplyAsync" TestId="save-apply">Apply…</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" OnClick="OpenPendingApplyAsync" TestId="save-apply">Apply…</ActionButton>
                     }
                     else
                     {

@@ -29,7 +29,8 @@
     }
 </div>
 @{
-    var chips = _status.Chips(DateTimeOffset.UtcNow);
+    // The /v1 chip leads to API keys, which only an Admin opens.
+    var chips = _status.Chips(DateTimeOffset.UtcNow).Where(c => c.Key != "v1" || Services.Can(UserRole.Admin)).ToList();
 }
 @if (chips.Count > 0)
 {
@@ -55,17 +56,23 @@
     private bool _ownsLive;
     private IDisposable? _subscription;
     private ShellStatus _status = ShellStatus.Empty;
+    private AuthenticationStateProvider? _session;
 
     // The test ids of the old status bar's chips are kept: the same warnings, now links.
     private static string TestId(ShellChip chip) => chip.Key switch
     {
-        "login" => "auth-disabled-banner",
         "v1" => "v1-open-banner",
         _ => "status-maintenance",
     };
 
     protected override async Task OnInitializedAsync()
     {
+        _session = Services.GetService<AuthenticationStateProvider>();
+        if (_session is not null)
+        {
+            _session.AuthenticationStateChanged += OnSessionChanged;
+        }
+
         _live = LiveDataService.Resolve(Services, out _ownsLive);
         _status = await ShellStatus.ReadAsync(Services, await _live.GetAsync(Needs));
         _subscription = _live.Subscribe(Needs, snapshot => InvokeAsync(async () =>
@@ -75,8 +82,22 @@
         }));
     }
 
+    // This island is on every page: when the session ends (turned off, another role or password), the open page goes to Sign in.
+    private void OnSessionChanged(Task<AuthenticationState> state) => _ = InvokeAsync(async () =>
+    {
+        if ((await state).User.Identity?.IsAuthenticated != true)
+        {
+            Services.GetRequiredService<NavigationManager>().NavigateTo("login", forceLoad: true);
+        }
+    });
+
     public async ValueTask DisposeAsync()
     {
+        if (_session is not null)
+        {
+            _session.AuthenticationStateChanged -= OnSessionChanged;
+        }
+
         _subscription?.Dispose();
         if (_ownsLive && _live is not null)
         {

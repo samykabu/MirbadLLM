@@ -73,7 +73,7 @@ public sealed partial class TakeoverTests
             await master.WaitForNodeAsync(n => n.State == NodeState.PendingTakeover, "Pending takeover (stale master)");
 
             // The admin cookie guards /api/fencing like the rest of /api.
-            var (anonymous, _) = await SendAsync(master.Http.GetAsync("/api/fencing", Ct));
+            var (anonymous, _) = await SendAsync(master.Http.SendAsync(TestAdmin.Anonymous(HttpMethod.Get, "/api/fencing"), Ct));
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous);
             await LoginAsync(master.Http);
 
@@ -98,7 +98,7 @@ public sealed partial class TakeoverTests
             Assert.Equal(7, record.Epoch);
             Assert.Equal(2, record.PreviousEpoch);
             Assert.Equal(7, master.Identity.Epoch);
-            Assert.StartsWith("admin:", record.Operator, StringComparison.Ordinal);
+            Assert.StartsWith("user:", record.Operator, StringComparison.Ordinal);
             var answered = Assert.Single(record.Answered);
             Assert.Equal((NodeId, node.Node.NodeUid, (long?)6), (answered.NodeId, answered.NodeUid, answered.AcceptedEpoch));
             Assert.Empty(record.Unreachable);
@@ -478,6 +478,7 @@ public sealed partial class TakeoverTests
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = token.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = AdminPassword,
             ["returnUrl"] = "",
         });

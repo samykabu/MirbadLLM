@@ -36,7 +36,7 @@ public sealed class TakeoverBannerTests
     private const string Password = "takeover-banner-pw";
     private const string SessionId = "session-id-1";
 
-    private static readonly string Actor = AuditActors.Admin(AuditActorResolver.SessionHash(SessionId));
+    private static readonly string Actor = "user:admin";
 
     private static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
 
@@ -208,15 +208,15 @@ public sealed class TakeoverBannerTests
     }
 
     [Fact]
-    public async Task AnAnonymousSessionCannotTakeOverEvenWithTheTypedPrecondition()
+    public async Task AnEndedSessionCannotTakeOverEvenWithTheTypedPrecondition()
     {
         await using var env = await Env.CreateAsync();
         env.Agent(Dgx).AcceptedEpoch = 9;
         await env.SyncAsync(Dgx);
-        env.Auth.SetNotAuthorized();
         var cut = env.Render();
         cut.ClickAt("[data-testid=takeover-open]");
         InputAt(cut, "[data-testid=takeover-confirm-input]", TakeoverConfirmations.PreviousMasterStopped);
+        Assert.True(await env.Accounts.ChangePasswordAsync(TestAdmin.Session(UserRole.Admin, SessionId), TestAdmin.Password, "a-new-long-password", Ct)); // ends the session, with the dialog open
         cut.ClickAt("[data-testid=takeover-confirm]");
         Assert.Contains("Sign in to the portal", cut.Find("[data-testid=takeover-error]").TextContent, StringComparison.Ordinal);
         Assert.Equal(1, env.Identity.Epoch);
@@ -255,14 +255,14 @@ public sealed class TakeoverBannerTests
         env.Agent(Dgx).AcceptedEpoch = 9;
         await env.SyncAsync(Dgx);
         const string otherSession = "session-id-2";
-        env.Auth.SetClaims(new Claim(ClaimTypes.Sid, otherSession));
+        env.Auth.SetClaims([.. TestAdmin.Session(UserRole.Admin, otherSession).Claims]);
         var cut = env.Render();
         cut.ClickAt("[data-testid=takeover-open]");
         InputAt(cut, "[data-testid=takeover-confirm-input]", TakeoverConfirmations.PreviousMasterStopped);
         cut.ClickAt("[data-testid=takeover-confirm]");
         cut.WaitForAssertion(() => Assert.Equal(10, env.Identity.Epoch), TimeSpan.FromSeconds(10));
         var done = Assert.Single(env.Audit.Lines, l => l.Result == AuditResults.Succeeded);
-        Assert.Equal(AuditActors.Admin(AuditActorResolver.SessionHash(otherSession)), done.Actor);
+        Assert.Equal(Actor, done.Actor);
     }
 
     [Fact]
@@ -283,9 +283,9 @@ public sealed class TakeoverBannerTests
     }
 
     [Fact]
-    public async Task WithAdminLoginDisabledTheDialogExplainsTheFlagFileAndCannotConfirm()
+    public async Task AsAnOperatorTheDialogExplainsTheFlagFileAndCannotConfirm()
     {
-        await using var env = await Env.CreateAsync(adminPassword: null);
+        await using var env = await Env.CreateAsync(role: UserRole.Operator);
         env.Agent(Dgx).AcceptedEpoch = 9;
         await env.SyncAsync(Dgx);
         var cut = env.Render();
@@ -293,24 +293,24 @@ public sealed class TakeoverBannerTests
         cut.ClickAt("[data-testid=takeover-open]");
 
         // The file is named with the data folder of this master's options (the default here), never a placeholder.
-        string note = cut.Find("[data-testid=takeover-login-disabled]").TextContent;
-        Assert.Contains("Admin login is off", note, StringComparison.Ordinal);
+        string note = cut.Find("[data-testid=takeover-needs-admin]").TextContent;
+        Assert.Contains("needs the Admin role", note, StringComparison.Ordinal);
         string flag = Path.Combine(Path.GetFullPath(new MirbadLLMOptions().DataPath), MasterStateDocument.TakeoverFlagFileName);
-        Assert.Contains($"create the takeover flag file {flag} after confirming the previous master is stopped", note, StringComparison.Ordinal);
+        Assert.Contains($"create the takeover flag file {flag} on the master after confirming the previous master is stopped", note, StringComparison.Ordinal);
         Assert.DoesNotContain("{DataPath}", note, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=takeover-password]"));
         Assert.Empty(cut.FindAll("[data-testid=takeover-confirm-input]")); // the note takes the field's place
         Assert.True(ConfirmDisabled(cut, "takeover-confirm"));
         // The button that is off says what turns it on, next to it.
         var confirm = cut.Find("[data-testid=takeover-confirm]");
-        Assert.Equal("Needs admin login", cut.Find("#" + confirm.GetAttribute("aria-describedby")).TextContent);
+        Assert.Equal("Needs the Admin role", cut.Find("#" + confirm.GetAttribute("aria-describedby")).TextContent);
     }
 
     [Fact]
-    public async Task WithAdminLoginDisabledTheDialogPrintsTheRealFolderOfTheFlagFile()
+    public async Task AsAnOperatorTheDialogPrintsTheRealFolderOfTheFlagFile()
     {
         // changes.md 1.17: the text read "{DataPath}/takeover".
-        await using var env = await Env.CreateAsync(adminPassword: null);
+        await using var env = await Env.CreateAsync(role: UserRole.Operator);
         string data = Path.Combine(Path.GetTempPath(), "mirbadllm-data-" + Guid.NewGuid().ToString("N"));
         env.Ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions { DataPath = data }));
         env.Agent(Dgx).AcceptedEpoch = 9;
@@ -320,7 +320,7 @@ public sealed class TakeoverBannerTests
         cut.ClickAt("[data-testid=takeover-open]");
 
         string flag = Path.Combine(Path.GetFullPath(data), MasterStateDocument.TakeoverFlagFileName);
-        Assert.Contains($"create the takeover flag file {flag} after confirming", cut.Find("[data-testid=takeover-login-disabled]").TextContent, StringComparison.Ordinal);
+        Assert.Contains($"create the takeover flag file {flag} on the master after confirming", cut.Find("[data-testid=takeover-needs-admin]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -573,8 +573,10 @@ public sealed class TakeoverBannerTests
 
         public Bunit.TestDoubles.BunitAuthorizationContext Auth { get; private init; } = null!;
 
+        public UserAccounts Accounts { get; private init; } = null!;
+
         public static Task<Env> CreateAsync(
-            TakeoverRecord? marked = null, string? pcName = null, string? adminPassword = Password, FencingOptions? fencing = null)
+            TakeoverRecord? marked = null, string? pcName = null, UserRole role = UserRole.Admin, FencingOptions? fencing = null)
         {
             var identity = new Identity { Epoch = marked?.Epoch ?? 1 };
             if (marked is not null)
@@ -604,12 +606,11 @@ public sealed class TakeoverBannerTests
             ctx.Services.AddSingleton<IAuditLog>(audit);
             ctx.Services.AddSingleton(options);
             ctx.Services.AddSingleton(Options.Create(fencing));
-            ctx.Services.AddSingleton<IAdminReauthenticator>(new AdminReauthenticator(
-                Options.Create(new AuthOptions { AdminPassword = adminPassword })));
-            var auth = ctx.AddAuthorization();
-            auth.SetAuthorized("admin");
-            auth.SetClaims(new Claim(ClaimTypes.Sid, SessionId));
-            return Task.FromResult(new Env(ctx, identity, agents, cache, service, audit) { Auth = auth });
+            var accounts = TestAdmin.Accounts();
+            ctx.Services.AddSingleton<IAdminReauthenticator>(new AdminReauthenticator(accounts));
+            var auth = ctx.SignIn(role);
+            auth.SetClaims([.. TestAdmin.Session(role, SessionId).Claims]);
+            return Task.FromResult(new Env(ctx, identity, agents, cache, service, audit) { Auth = auth, Accounts = accounts });
         }
 
         public FakeAgent Agent(string nodeId) => _agents[nodeId];

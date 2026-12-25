@@ -586,6 +586,7 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* Product addition, phase 1: with nothing to attend to the label is muted, and with only warnings it has the busy colour, like the count. */
 .c-actbtn.c-calm .c-lbl { color: var(--ss-text-muted); }
 .c-actbtn.c-warn .c-lbl { color: var(--ss-busy); }
+.c-acctname { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1360px) { .c-acctbtn { width: auto; padding: 0 8px; gap: 6px; } .c-acctbtn .c-lbl { display: inline; } }
 @media (min-width: 1580px) { .c-actbtn { width: auto; padding: 0 8px; gap: 6px; } .c-actbtn .c-lbl { display: inline; } .c-actbtn .c-dot { display: none; } }
 @media (max-width: 1759px) { .c-searchbtn { min-width: 0; } .c-searchbtn .c-lbl { display: none; } }

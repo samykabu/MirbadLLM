@@ -140,20 +140,15 @@ public sealed class ServicesPageTests
         string description = "", bool managed = false, string? deniedBy = null) =>
         new(name, unit, kind, description, HostServiceState.Running, "running", "enabled", ram, gpu, managed, deniedBy is not null, deniedBy);
 
-    private sealed class FakeReauth(bool enabled) : IAdminReauthenticator
+    private sealed class FakeReauth : IAdminReauthenticator
     {
-        public bool LoginEnabled => enabled;
-
         public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user) => AdminReauthOutcome.Verified;
     }
 
-    private static (BunitContext Ctx, FakeHostServiceManager Manager) Setup(bool loginEnabled = true, bool signedIn = true)
+    private static (BunitContext Ctx, FakeHostServiceManager Manager) Setup(UserRole role = UserRole.Admin)
     {
         var ctx = new BunitContext();
-        var auth = ctx.AddAuthorization();
-        auth.SetAuthorized("admin");
-        auth.SetClaims(TestAdmin.User.Claims.ToArray());
-        if (!signedIn) auth.SetNotAuthorized();
+        ctx.SignIn(role);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         var manager = new FakeHostServiceManager();
         manager.Services.AddRange(
@@ -175,7 +170,7 @@ public sealed class ServicesPageTests
             Found("grafana", "grafana", HostServiceKind.Container, 300 * MiB, null, "grafana/grafana:11"),
         ]);
         ctx.Services.AddSingleton<IHostServiceManager>(manager);
-        ctx.Services.AddSingleton<IAdminReauthenticator>(new FakeReauth(loginEnabled));
+        ctx.Services.AddSingleton<IAdminReauthenticator>(new FakeReauth());
         ctx.Services.AddSingleton<IMemoryProbe>(new FakeMemoryProbe(new MemorySnapshot(121, 50)));
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry());
         ctx.Services.AddSingleton<IModelRuntime>(new FakeModelRuntime());
@@ -539,27 +534,6 @@ public sealed class ServicesPageTests
     }
 
     [Fact]
-    public void AddDialog_AnonymousSession_StaysOpenAndChangesNothing()
-    {
-        var (ctx, manager) = Setup(signedIn: false);
-        using var _ = ctx;
-        var cut = ctx.Render<Services>();
-        cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
-        cut.Find("[data-testid=discovered-kind-containers]").Click();
-        cut.Find("[data-testid=add-containers-grafana]").Click();
-
-        cut.Find("[data-testid=whitelist-confirm]").Input("grafana");
-        cut.Find("[data-testid=whitelist-dialog-confirm]").Click();
-
-        Assert.Empty(manager.Adds);
-        Assert.Equal("true", cut.Find("[data-testid=whitelist-dialog]").GetAttribute("data-open"));
-        // The refusal stays in the dialog, beside what was asked.
-        Assert.Contains("Sign in to the portal", cut.Find("[data-testid=whitelist-dialog-refusal]").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=whitelist-password]"));
-        Assert.False(cut.Find("[data-testid=whitelist-dialog-confirm]").HasAttribute("disabled"));
-    }
-
-    [Fact]
     public void Unprotect_AsksForNameAndSession_RemoveOnlyForAConfirm()
     {
         var (ctx, manager) = Setup();
@@ -581,19 +555,20 @@ public sealed class ServicesPageTests
     }
 
     [Fact]
-    public void LoginDisabled_ExplainsAndKeepsTheDialogFromConfirming()
+    public void AsAnOperator_TheServicesAreListed_AndNoneCanBeChanged()
     {
-        var (ctx, manager) = Setup(loginEnabled: false);
+        var (ctx, manager) = Setup(UserRole.Operator);
         using var _ = ctx;
         var cut = ctx.Render<Services>();
+
+        Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]"));
+        string[] changes = ["start", "stop", "restart", "protect", "unprotect", "remove", "autostart"];
+        Assert.All(changes, change => Assert.Empty(cut.FindAll($"button[data-testid^={change}-], input[data-testid^={change}-]")));
+        Assert.All(cut.FindAll("[data-testid^=select-]"), box => Assert.True(box.HasAttribute("disabled")));
+
         cut.Find("[data-testid=services-tabs-tab-discovered]").Click();
-
-        Assert.Contains("MirbadLLM__AdminPassword", cut.Find("[data-testid=whitelist-login-disabled]").TextContent, StringComparison.Ordinal);
-        cut.Find("[data-testid=add-system-smartmontools]").Click();
-
-        Assert.NotNull(cut.Find("[data-testid=whitelist-dialog-login-disabled]"));
-        Assert.Empty(cut.FindAll("[data-testid=whitelist-password]"));
-        Assert.True(cut.Find("[data-testid=whitelist-dialog-confirm]").HasAttribute("disabled"));
+        Assert.Contains("needs the Admin role", cut.Find("[data-testid=whitelist-needs-admin]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid^=add-system-]"));
         Assert.Empty(manager.Adds);
     }
 
@@ -887,25 +862,6 @@ public sealed class ServicesPageTests
         Assert.Equal("Stop managing…", cut.Find("[data-testid=remove-comfyui]").TextContent.Trim());
         Assert.Equal("Unprotect…", cut.Find("[data-testid=unprotect-sharp_wing]").TextContent.Trim());
         Assert.Contains("c-bad", cut.Find("[data-testid=service-row-dgx-dashboard]").ClassName, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void LoginOff_ProtectSaysWhyItIsOff_AndTheDialogsSaySo()
-    {
-        var (ctx, manager) = Setup(loginEnabled: false);
-        using var _ = ctx;
-
-        var cut = ctx.Render<Services>();
-
-        var protect = cut.Find("[data-testid=protect-comfyui]");
-        Assert.Equal("SPAN", protect.TagName);
-        Assert.Equal("Protect: needs admin login", protect.TextContent.Trim());
-
-        cut.Find("[data-testid=remove-comfyui]").Click();
-        Assert.NotNull(cut.Find("[data-testid=whitelist-dialog-login-disabled]"));
-        Assert.True(cut.Find("[data-testid=whitelist-dialog-confirm]").HasAttribute("disabled"));
-        Assert.Equal("Needs admin login: off", cut.Find("[data-testid=whitelist-dialog-why]").TextContent);
-        Assert.Empty(manager.Removed);
     }
 
     [Fact]

@@ -28,6 +28,8 @@ import json
 import pathlib
 import sys
 
+from signin import session_for
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SIZES = [(1366, 768), (1920, 1080), (400, 800)]
 
@@ -117,7 +119,9 @@ JS = r"""(rebuilt) => {
   }
   // no dead ends: an empty state and a failed reading offer the next step
   for (const el of all('.c-empty, [data-region=error]')) {
-    if (vis(el) && !el.querySelector('a[href], button:not([disabled])'))
+    // a role that may not take the step reads which one may ("Needs the Operator role"): that is its next step
+    const asks = [...el.querySelectorAll('[aria-describedby]')].some(b => b.getAttribute('aria-describedby').split(' ').some(id => /^Needs the \w+ role/.test(document.getElementById(id)?.textContent.trim() ?? '')));
+    if (vis(el) && !asks && !el.querySelector('a[href], button:not([disabled])'))
       out.dead.push(`no next step in ${el.matches('.c-empty') ? 'the empty state' : 'the error state'}: "${el.textContent.trim().slice(0, 40)}"`);
   }
   // sideways scrolling inside a card at desktop widths hides columns (XC-11)
@@ -137,8 +141,12 @@ JS = r"""(rebuilt) => {
 
 KINDS = ("wide", "align", "clip", "dead")
 SWITCHES = "[role=tab]:visible:not([disabled]), .c-seg button:visible:not([disabled])"  # a switch that is off says why (the dead rule) and cannot be pressed
-OPENERS = "[aria-haspopup=dialog]:visible:not([disabled])"  # an opener that is off is checked by "dead" (its reason), not pressed
+OPENERS = "[aria-haspopup=dialog]:visible:not(:disabled)"  # an opener that is off is checked by "dead" (its reason), not pressed
 OPENED = "dialog[open], .c-drawer.c-open"
+# The circuit has attached its handlers; a page without Blazor's script (before sign-in) has none to wait for.
+LIVE = "() => !window.Blazor || [...document.querySelectorAll('button')].some(b => Object.keys(b).some(k => k.startsWith('_blazorEvents_')))"
+IS_OPEN = f"() => !!document.querySelector('{OPENED}')"
+IS_CLOSED = f"() => !document.querySelector('{OPENED}')"
 
 
 def options(argv):
@@ -182,9 +190,19 @@ def name_of(route):
 
 
 def open_route(page, url, route):
+    session_for(page.context, url, route)
     page.goto(url + route)
     page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(900)  # the circuit attaches its handlers and the first live reading arrives
+    settle(page, LIVE)  # a stall of the machine is not a dead button
+    page.wait_for_timeout(900)  # the first live reading arrives
+
+
+def settle(page, condition):
+    """Waits until the condition holds; after 10 s the checks report what they see."""
+    try:
+        page.wait_for_function(condition, timeout=10000)
+    except Exception:
+        pass
 
 
 def main(argv):
@@ -213,8 +231,8 @@ def main(argv):
                 for route in rebuilt:
                     errs.clear()
                     open_route(page, opt["url"], route)
-                    if page.url.rstrip("/").endswith("/login") and not route.startswith("/login"):
-                        note(route, key, "error", ["the application asks for a sign-in: run the check against the demo image, which has none"])
+                    if "/login" in page.url and not route.startswith("/login"):
+                        note(route, key, "error", ["the application asks for a sign-in: run the check against the demo image, whose users signin.py knows"])
                         continue
                     r = page.evaluate(JS, True)
                     if r["kit"] == 0:
@@ -235,7 +253,7 @@ def main(argv):
 
                         def press(i, label, tag):
                             try:
-                                page.locator(SWITCHES).nth(i).click(timeout=2000)
+                                page.locator(SWITCHES).nth(i).click(timeout=10000)
                                 page.wait_for_timeout(250)
                             except Exception:
                                 note(route, key, "dead", [f"could not press tab or switch \"{label}\""])
@@ -267,7 +285,11 @@ def main(argv):
                                 loc = page.locator(OPENERS).nth(i)
                                 try:
                                     label = (loc.get_attribute("aria-label") or loc.text_content() or "").strip()[:24]
-                                    loc.click(timeout=2000)
+                                    if loc.get_attribute("data-password-ask") is not None:
+                                        for n, field in enumerate(page.locator("input[type=password]:visible").all()):
+                                            field.fill("not-sent-current" if n == 0 else "not-sent-password")  # it asks only when the fields are filled; Esc below sends nothing
+                                    loc.click(timeout=10000)
+                                    settle(page, IS_OPEN)
                                     page.wait_for_timeout(300)
                                     if page.locator(OPENED).count() == 0:
                                         note(route, key, "dead", [f"\"{label}\" has aria-haspopup=dialog and opened nothing"])
@@ -277,6 +299,7 @@ def main(argv):
                                         for kind in KINDS:
                                             note(route, f"{key}@dialog {label}", kind, rr[kind])
                                     page.keyboard.press("Escape")
+                                    settle(page, IS_CLOSED)
                                     page.wait_for_timeout(200)
                                     if page.locator(OPENED).count() > 0:
                                         note(route, key, "dead", [f"Esc does not close what \"{label}\" opened"])
@@ -284,6 +307,8 @@ def main(argv):
                                 except Exception:
                                     note(route, key, "dead", [f"opener #{i} could not be pressed (covered or off screen)"])
                                     open_route(page, opt["url"], route)
+                    if page.locator("[data-testid=needs-role]").count():
+                        errs[:] = [e for e in errs if "403 (Forbidden)" not in e]  # the page's own answer to this role
                     note(route, key, "error", list(dict.fromkeys(errs)))
                 if theme == "dark" and w == 1366:
                     for route in others:

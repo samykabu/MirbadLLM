@@ -27,6 +27,7 @@ public sealed partial class NodeAdminService
     public Task<AgentUpdateStartResult> StartAgentUpdateAsync(
         string nodeId, AgentUpdateStartRequest request, NodeApiCaller caller, AgentOperationRunner runner, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.NodeAgentUpdate, nodeId, caller, async () =>
@@ -66,6 +67,7 @@ public sealed partial class NodeAdminService
     /// <summary>Signs and sends the order (no password: the caller decided, e.g. the fleet's automatic update).</summary>
     public async Task<AgentUpdateStartResult> PushAgentUpdateAsync(string nodeId, AgentOperationRunner runner, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(runner);
         NodeRecord record = await RequireAsync(nodeId, ct);
         RefuseRevoked(record);

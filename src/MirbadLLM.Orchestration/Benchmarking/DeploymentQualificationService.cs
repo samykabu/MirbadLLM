@@ -54,8 +54,11 @@ public sealed class DeploymentQualificationService(
         })];
     }
 
-    public async Task<DeploymentProbeEvidence> ProbeAsync(string modelId, DeploymentProbeTask task, CancellationToken ct = default) =>
-        (await RunProbeAsync(modelId, task, ct).ConfigureAwait(false)).Evidence;
+    public async Task<DeploymentProbeEvidence> ProbeAsync(string modelId, DeploymentProbeTask task, CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Admin);
+        return (await RunProbeAsync(modelId, task, ct).ConfigureAwait(false)).Evidence;
+    }
 
     /// <summary>
     /// One probe. <c>Contacted</c> is true when the deployment returned HTTP response headers,

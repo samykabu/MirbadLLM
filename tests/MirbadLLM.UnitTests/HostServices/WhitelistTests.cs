@@ -243,9 +243,9 @@ public sealed class WhitelistTests
     }
 
     [Fact]
-    public async Task WhitelistChanges_AreRefusedWhenAdminLoginIsDisabled()
+    public async Task WhitelistChanges_NeedTheAdminRole()
     {
-        var reauth = new FakeReauth() { LoginEnabled = false };
+        var reauth = new FakeReauth() { IsAdmin = false };
         var (manager, docker, _, file) = ServicesTestSetup.Create(reauth: reauth);
         docker.Add("grafana");
         var ct = TestContext.Current.CancellationToken;
@@ -253,14 +253,17 @@ public sealed class WhitelistTests
         {
             var add = await Assert.ThrowsAsync<AdminReauthenticationException>(() =>
                 manager.AddToWhitelistAsync(new(HostServiceKind.Container, "grafana", null, false, "grafana", Password, "ip") { User = TestAdmin.User }, ct));
-            var remove = await Assert.ThrowsAsync<AdminReauthenticationException>(() => manager.RemoveFromWhitelistAsync("comfyui", ct));
+            using (RoleGate.Enter(UserRole.Operator))
+            {
+                await Assert.ThrowsAsync<RoleRequiredException>(() => manager.RemoveFromWhitelistAsync("comfyui", ct));
+            }
 
-            Assert.Contains("MirbadLLM__AdminPassword", add.Message, StringComparison.Ordinal);
-            Assert.Equal(AdminReauthOutcome.LoginDisabled, remove.Outcome);
+            Assert.Equal(AdminReauthOutcome.RoleRequired, add.Outcome);
 
             // No reauthenticator registered at all behaves the same.
             var (bare, _, _, bareFile) = ServicesTestSetup.Create();
-            await Assert.ThrowsAsync<AdminReauthenticationException>(() => bare.RemoveFromWhitelistAsync("comfyui", ct));
+            await Assert.ThrowsAsync<AdminReauthenticationException>(() =>
+                bare.AddToWhitelistAsync(new(HostServiceKind.Container, "grafana", null, false, "grafana", Password, "ip") { User = TestAdmin.User }, ct));
             File.Delete(bareFile);
         }
         finally
@@ -303,8 +306,7 @@ public sealed class WhitelistTests
     public void SessionAuthorization_RequiresAnAuthenticatedSession_WithoutSpendingLoginAttempts()
     {
         using var guard = new AdminPasswordGuard();
-        var reauth = new AdminReauthenticator(Options.Create(new AuthOptions { AdminPassword = Password }));
-        Assert.True(reauth.LoginEnabled);
+        var reauth = TestAdmin.Reauth();
         Assert.Equal(AdminReauthOutcome.LoginRequired, reauth.Verify(null));
         Assert.Equal(AdminReauthOutcome.LoginRequired, reauth.Verify(new System.Security.Claims.ClaimsPrincipal()));
         var legacy = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity("Cookies"));
@@ -313,8 +315,7 @@ public sealed class WhitelistTests
         for (int i = 0; i < AdminPasswordGuard.PermitLimit; i++) Assert.True(guard.TryAcquire("login-client"));
         Assert.False(guard.TryAcquire("login-client"));
         Assert.Equal(AdminReauthOutcome.Verified, reauth.Verify(TestAdmin.User));
-        var disabled = new AdminReauthenticator(Options.Create(new AuthOptions()));
-        Assert.Equal(AdminReauthOutcome.LoginDisabled, disabled.Verify(TestAdmin.User));
+        Assert.Equal(AdminReauthOutcome.RoleRequired, reauth.Verify(TestAdmin.Session(UserRole.Operator)));
     }
 
     // ---- Admin API ----
