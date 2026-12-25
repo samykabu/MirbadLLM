@@ -49,8 +49,7 @@ build 0 warnings, 0 errors.
   type these fields. The new editor's save matches them.
 - **Demo state `imagepin`.** The fake agent's Docker Engine lists `DevFakeRuntime:Images` (tag and id); demo-dgx lists
   `lmsysorg/sglang:v0.5.4` on an id other than the pin of the stopped SGLang model `fake-pinned`
-  (`deploy/demo/imagepin/fake-pinned.json`, POST then PUT; the POST drops a pin of a model new on its node, the PUT keeps
-  it). Its refresh is refused in words (not installed from a recipe), so check.py's dialog pass changes nothing.
+  (`deploy/demo/imagepin/models.json`, the master's model store before its start; the API ignores a sent pin). Its refresh is refused in words (not installed from a recipe), so check.py's dialog pass changes nothing.
 
 ## 2. What another package may rely on
 
@@ -137,16 +136,14 @@ Screenshots (1366 dark, demo `attention,runtimes,imagepin`): `runtime-editor-bas
   (new), `Components/Ui/FleetStatus.cs` and `AttentionWords.cs` (owned), `MlxEditing.cs` (one filter: Available, item 9),
   `Orchestration/Multinode/LaunchSpecBuilder.cs` (the refusal's words moved into `ImageChangedRefusal`, same text),
   `Agent/Fakes/DevFakeRuntime*.cs` (fake image list, Development only), `deploy/demo/demo.sh` and
-  `deploy/demo/imagepin/fake-pinned.json`, `tools/ui-check/README.md` (one row for `imagepin`),
+  `deploy/demo/imagepin/models.json`, `tools/ui-check/README.md` (one row for `imagepin`),
   `tests/.../Deploy/DeployArtifactsTests.Release.cs` (the state list), `tests/.../Web/ModelsPageTests.cs` (one test).
 - No rule wanted in `c.css`. Long ids wrap through the component's own rules: `.c-ms-break` in `ModelEditor.razor.css`,
   `.c-ic-refusal` in `ImageChangedCallout.razor.css`.
 - Routes: `/models/fake-pinned/overview` and `/models/fake-pinned/settings` exist only with `imagepin`; add them to
   `routes.json` if the CI job runs that state.
-- Finding: `PUT /api/models/{id}` accepts a `container.pinnedImageId` the client sends (`AdminApiEndpoints.KeepPin` keeps
-  the stored pin only when the body has none), although its comment says the pin is set by the master only. The demo
-  uses this to make `fake-pinned`. If the API should refuse or ignore a sent pin, the demo needs another way (a
-  hand-written store before the master starts).
+- Finding, fixed since: `PUT /api/models/{id}` accepted a `container.pinnedImageId` the client sent. The API now ignores
+  it, and the demo makes `fake-pinned` with a hand-written store before the master starts.
 - The MCP tool and the console write the same audit action; the detail starts "MCP …" or "Console …".
 - Not checked: a real recipe refresh against a real node (never touched); a native Basalt process node in the browser
   (the demo has none; the agent-too-old reason goes through the same code as the version reason, covered by the backend

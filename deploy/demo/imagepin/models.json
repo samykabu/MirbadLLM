@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "models": [
+    {
+      "Id": "fake-pinned", "ServedName": "demo/qwen3-8b-pinned", "AlmanacFamily": "Qwen3 8B",
+      "ModelPath": "fake-model", "MaxModelLen": 8192, "MaxNumSeqs": 4, "MemoryBudgetGiB": 16, "Runtime": "sglang",
+      "Container": {
+        "Image": "lmsysorg/sglang:v0.5.4",
+        "PinnedImageId": "sha256:0e1d2c3b4a5968778695a4b3c2d1e0f00e1d2c3b4a5968778695a4b3c2d1e0f0"
+      },
+      "AutoStart": false, "Tags": [ "chat", "demo-imagepin" ],
+      "Placement": { "NodeId": "demo-dgx" },
+      "StartOnRequest": false
+    }
+  ]
+}

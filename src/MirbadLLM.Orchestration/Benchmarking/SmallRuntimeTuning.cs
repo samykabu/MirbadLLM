@@ -275,7 +275,8 @@ public static class SmallRuntimeTuning
     /// <summary><paramref name="args"/> with <paramref name="flag"/> set once, whichever form it was written in.</summary>
     public static IReadOnlyList<string> SetFlag(IReadOnlyList<string> args, string flag, string value) => [.. RemoveFlag(args, flag), flag, value];
 
-    private static List<string> RemoveFlag(IReadOnlyList<string> args, string flag)
+    /// <summary><paramref name="args"/> without <paramref name="flag"/> and its value, whichever form it was written in.</summary>
+    public static IReadOnlyList<string> RemoveFlag(IReadOnlyList<string> args, string flag)
     {
         var kept = new List<string>(args.Count);
         for (int i = 0; i < args.Count; i++)

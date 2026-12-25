@@ -199,6 +199,33 @@ public sealed class AdminApiTests
     }
 
     [Fact]
+    public async Task AnImagePinAClientSendsIsIgnoredAndTheStoredOneStaysWithItsImage()
+    {
+        const string Stored = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+        const string Sent = "sha256:2222222222222222222222222222222222222222222222222222222222222222";
+        static ModelDefinition Model(string id, string image, string? pin) => SampleModel with
+        {
+            Id = id, ServedName = id, Runtime = RuntimeKind.Sglang, Container = new ContainerRuntimeSettings { Image = image, PinnedImageId = pin },
+        };
+        await using var host = await StartAsync([Model("pinned", "a:1", Stored), Model("unpinned", "a:1", null)]);
+
+        Assert.Equal(Stored, await SaveAsync(HttpMethod.Put, "/api/models/pinned", Model("pinned", "a:1", Sent)));
+        Assert.Null(await SaveAsync(HttpMethod.Put, "/api/models/unpinned", Model("unpinned", "a:1", Sent)));
+        Assert.Null(await SaveAsync(HttpMethod.Post, "/api/models", Model("created", "a:1", Sent)));
+        // POST also replaces a model of the same id: the same rule.
+        Assert.Equal(Stored, await SaveAsync(HttpMethod.Post, "/api/models", Model("pinned", "a:1", Sent)));
+        Assert.Null(await SaveAsync(HttpMethod.Put, "/api/models/pinned", Model("pinned", "a:2", Sent)));
+
+        async Task<string?> SaveAsync(HttpMethod method, string path, ModelDefinition model)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(model, options: JsonOptions) };
+            using var response = await host.Client.SendAsync(request, TestContext.Current.CancellationToken);
+            Assert.True(response.IsSuccessStatusCode, response.StatusCode.ToString());
+            return (await host.Registry.GetAsync(model.Id, TestContext.Current.CancellationToken))!.Container!.PinnedImageId;
+        }
+    }
+
+    [Fact]
     public async Task PutUnknownModelReturns404()
     {
         await using var host = await StartAsync();
