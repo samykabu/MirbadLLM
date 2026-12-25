@@ -69,6 +69,7 @@ public sealed partial class ModelJobService
     public async Task ExecuteScenarioPlanAsync(IReadOnlyList<ScenarioRevision> scenarios, IReadOnlyList<string> models,
         IReadOnlyList<int> windows, int repetitions, bool unload, bool usePresetProtocol, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         if (scenarios.Count is < 1 or > 32 || models.Count is < 1 or > 8 || windows.Count is < 1 or > 8 ||
             windows.Any(n => n is < 256 or > 2097152) || repetitions is < 1 or > 10)
             throw new ArgumentException("Choose 1–32 scenarios, 1–8 models, 1–8 windows between 256 and 2097152 tokens, and 1–10 repetitions.");

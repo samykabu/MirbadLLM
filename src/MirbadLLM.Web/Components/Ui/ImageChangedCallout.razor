@@ -97,7 +97,7 @@
         {
             return Outcome.Fail($"The recipe image was not refreshed: {ex.Message}");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException and not RoleRequiredException)
         {
             return Outcome.Fail($"The recipe image was not refreshed: {NodeId} did not answer. Try again.");
         }

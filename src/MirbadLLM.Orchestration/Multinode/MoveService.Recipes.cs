@@ -135,6 +135,7 @@ public sealed partial class MoveService
     /// <summary>Install through the same durable placement operation as Move, from an unplaced, stopped definition.</summary>
     public async Task<OwnershipRecord> InstallRecipeAsync(string recipeId, string nodeId, MoveCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         var recipe = InstallRecipe.Find(recipeId);
         var model = ResolveInstallModel(recipe);
         RequireRecipeTarget(await PreviewRecipeAsync(recipe, model, nodeId, ct).ConfigureAwait(false));
@@ -159,6 +160,7 @@ public sealed partial class MoveService
     /// </summary>
     public async Task<RecipeImageRefresh> RefreshRecipeImageAsync(string modelId, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(actor);
         // One submission per model at a time on this controller: the open-reference check and the submit below must not
         // interleave with a second request for the same model. Only one controller is active at a time (fencing).
@@ -243,6 +245,7 @@ public sealed partial class MoveService
     /// </summary>
     public async Task<RecipeImageRefresh> GetRecipeImageRefreshAsync(string modelId, string operationId, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator); // reading a finished refresh pins its image
         var reference = await _runner.GetReferenceAsync(operationId, ct).ConfigureAwait(false);
         if (reference is null || !AuditOwners.IsRecipeRefreshOf(reference.Owner, modelId) || reference.Action != OperationKinds.ImagePull)
             throw new MoveRefusedException(ErrorCodes.NotFound, $"Operation '{operationId}' is not a recipe image refresh of model '{modelId}'.");
