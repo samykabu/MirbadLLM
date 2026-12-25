@@ -1,3 +1,4 @@
+@inject IServiceProvider Services
 <!DOCTYPE html>
 <html lang="en">
 
@@ -32,6 +33,9 @@
 <body>
     <Routes />
     <ReconnectModal />
+    @* Not on the pages before sign-in: they are plain forms, and /_blazor answers only a session. *@
+    @if (Services.Can(UserRole.Viewer))
+    {
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
     <script>
         // The server pings every second (Program.cs); treat 4 s of silence as a lost connection so the
@@ -44,6 +48,7 @@
             }
         });
     </script>
+    }
     <script src="@Assets["js/shell.js"]"></script>
     <script src="@Assets["js/frame.js"]"></script>
     <script src="@Assets["js/tour.js"]"></script>

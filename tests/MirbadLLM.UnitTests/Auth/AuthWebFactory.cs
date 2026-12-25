@@ -68,6 +68,7 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         StartAgent();
+        builder.UseSetting("MirbadLLM:DataPath", DataDir); // Program reads it for the cookie keys before the settings below arrive
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var settings = new Dictionary<string, string?>

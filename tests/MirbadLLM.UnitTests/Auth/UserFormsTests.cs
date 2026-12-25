@@ -46,11 +46,8 @@ public sealed partial class UserFormsTests
         using var factory = new AuthWebFactory { AdminPassword = null, SeedUsers = false };
         using var client = Client(factory);
         Assert.Equal(HttpStatusCode.Unauthorized, await ApiAsync(client));
-        Assert.StartsWith("[", await client.GetStringAsync("/_blazor/initializers", Ct), StringComparison.Ordinal); // the sign-in pages load Blazor's script
-        using (var circuit = await client.PostAsync("/_blazor/negotiate?negotiateVersion=1", null, Ct))
-        {
-            Assert.NotEqual(HttpStatusCode.OK, circuit.StatusCode);
-        }
+        // The pages before sign-in are plain forms: /_blazor would refuse them, a script error on each.
+        Assert.DoesNotContain("Blazor.start", await client.GetStringAsync("/first-admin", Ct), StringComparison.Ordinal);
 
         using (var login = await client.GetAsync("/login", Ct))
         {
@@ -61,6 +58,7 @@ public sealed partial class UserFormsTests
         Assert.Equal("/first-admin?state=name", await SendAsync(client, "/first-admin", SignInForms.FirstPath, ("username", "n o"), ("next", NewPassword), ("confirm", NewPassword)));
         Assert.Equal("/", await SendAsync(client, "/first-admin", SignInForms.FirstPath, ("username", "noor"), ("email", ""), ("next", NewPassword), ("confirm", NewPassword)));
         Assert.Equal(HttpStatusCode.OK, await ApiAsync(client));
+        Assert.Contains("Blazor.start", await client.GetStringAsync("/profile", Ct), StringComparison.Ordinal);
 
         using var late = Client(factory);
         using var page = await late.GetAsync("/first-admin", Ct);
