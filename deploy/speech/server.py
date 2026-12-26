@@ -13,6 +13,9 @@ from omnivoice.models.omnivoice import OmniVoice
 from pydantic import BaseModel, Field
 from scipy.signal import resample_poly
 from transformers import Qwen3ASRForConditionalGeneration, Qwen3ASRProcessor
+from transformers.models.higgs_audio_v2_tokenizer.modeling_higgs_audio_v2_tokenizer import (
+    HiggsAudioV2TokenizerPreTrainedModel,
+)
 
 torch.set_num_threads(4)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -36,6 +39,8 @@ def load_voice(tag, language, speed, seed):
 
 
 def release():
+    # The pinned Transformers LRU keys include self and retain each entire CUDA tokenizer.
+    HiggsAudioV2TokenizerPreTrainedModel._get_conv1d_layers.cache_clear()
     gc.collect()
     torch.cuda.empty_cache()
 

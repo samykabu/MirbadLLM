@@ -18,6 +18,13 @@ This integration requires unified memory and a fixed worker on the configured no
 and discovery do not load weights. An unavailable agent prevents new loads. To check
 residency run `docker exec mirbad-speech curl -fsS http://localhost:9000/scheduler/state`.
 Run the offline concurrency checks with `python3 -B -m unittest discover -s deploy/speech`.
+For a real memory regression check on a staging DGX, run the following with at least 4 GiB
+free above the node reserve. It starts a separate temporary process and loads one voice
+at a time. Do not run it against a busy production node.
+
+```sh
+docker compose -f deploy/speech/compose.yaml run --rm -T --no-deps --entrypoint python3 speech - < deploy/speech/check_cuda.py
+```
 
 ## Installation
 

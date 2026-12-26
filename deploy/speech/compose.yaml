@@ -14,6 +14,8 @@ services:
     shm_size: 1g
     environment:
       HOME: /tmp
+      # Keep small CUDA workspaces from pinning entire weight allocations after an unload.
+      PYTORCH_CUDA_ALLOC_CONF: "expandable_segments:True"
       HF_HUB_OFFLINE: "1"
       PYTHONPATH: /app:/worker
       PYTHONDONTWRITEBYTECODE: "1"
