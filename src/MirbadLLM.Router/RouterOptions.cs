@@ -8,6 +8,12 @@ public sealed class RouterOptions
     /// <summary>Optional private, fixed speech worker origin. Never taken from an inference request.</summary>
     public Uri? SpeechEndpoint { get; set; }
 
+    /// <summary>Agent sharing unified memory with the speech worker.</summary>
+    public string? SpeechNodeId { get; set; }
+
+    /// <summary>Idle limit per checkpoint. Zero disables idle unloading.</summary>
+    public int SpeechIdleMinutes { get; set; } = 5;
+
     /// <summary>Configuration section.</summary>
     public const string SectionName = "MirbadLLM:Router";
 

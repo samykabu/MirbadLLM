@@ -22,7 +22,8 @@ public sealed partial class IdleStopService(
     ILogger<IdleStopService> logger,
     TimeProvider? timeProvider = null,
     IMaintenanceMode? maintenance = null,
-    IOwnershipStore? ownership = null) : BackgroundService
+    IOwnershipStore? ownership = null,
+    ISpeechMemory? speech = null) : BackgroundService
 {
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, DateTimeOffset> _readySince = new(StringComparer.Ordinal);
@@ -94,6 +95,18 @@ public sealed partial class IdleStopService(
                 {
                     IdleStopFailed(logger, ex, model.Id);
                 }
+            }
+
+            if (speech is null) return;
+            foreach (var item in await speech.ListAsync(ct).ConfigureAwait(false))
+            {
+                var model = item.Model;
+                if (model.IdleStopMinutes is not { } limit || now - item.LastUsed < TimeSpan.FromMinutes(limit) ||
+                    stats.InUse(model.ServedName) || await AutoStopGuard.HoldsAsync(model, maintenance, ownership, ct).ConfigureAwait(false))
+                    continue;
+
+                using var audit = AuditScope.Begin(AuditActors.SystemIdleStop);
+                if (await speech.UnloadAsync(item, ct).ConfigureAwait(false)) IdleStopped(logger, model.Id, limit);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

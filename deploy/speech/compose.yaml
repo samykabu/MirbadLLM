@@ -20,6 +20,7 @@ services:
     volumes:
       - ./models:/models:ro
       - ./server.py:/worker/server.py:ro
+      - ./speech_pool.py:/worker/speech_pool.py:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
       interval: 10s

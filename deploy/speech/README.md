@@ -1,9 +1,23 @@
 # Speech on an ARM64 DGX
 
 This optional worker loads Qwen3-ASR and two OmniVoice checkpoints on one NVIDIA GPU.
-It is a long-running Docker Compose service. It shares the controller's inference authentication
-and global maintenance gate. It does not participate in agent placement, eviction, model
-benchmarks or per-node maintenance. Allow memory for the worker before starting large models.
+The worker starts cold. Recognition, Syrian speech and Saudi speech each load on first use.
+The agent reserves 3 GiB for recognition or 4 GiB for a voice through the unified-memory
+start gate, in addition to the configured node reserve. It releases the reservation once the
+worker finishes loading. Subsequent probes see the actual allocation. Leave one worker process
+per DGX and attach only the controller, agent and trusted services to the private network.
+
+The controller sweeps every 15 seconds. Each checkpoint unloads after five idle minutes.
+Set `MIRBADLLM_SPEECH_IDLE_MINUTES` in the controller deployment environment to change this
+limit (zero disables idle expiry). Under pressure the scheduler considers the worker's measured
+resident tensor sizes alongside eligible models on the same node, oldest use first. Active or
+queued speech is protected, and each unload requires a matching usage token. A cold request
+can retry once after eviction. CUDA context memory can remain until the worker exits.
+
+This integration requires unified memory and a fixed worker on the configured node. Health
+and discovery do not load weights. An unavailable agent prevents new loads. To check
+residency run `docker exec mirbad-speech curl -fsS http://localhost:9000/scheduler/state`.
+Run the offline concurrency checks with `python3 -B -m unittest discover -s deploy/speech`.
 
 ## Installation
 
@@ -25,12 +39,13 @@ Run from the repository root. Create the internal network once.
 ```sh
 docker network create --internal mirbad-audio
 docker compose -p mirbad-speech -f deploy/speech/compose.yaml up -d --wait
-docker compose -p mirbadllm -f deploy/compose.multinode.yaml -f deploy/speech/controller.yaml up -d --no-deps --wait master
+docker compose -p mirbadllm -f deploy/compose.multinode.yaml -f deploy/speech/controller.yaml up -d --no-deps --wait master agent
 ```
 
 Set `MIRBADLLM_SPEECH_ENABLED=1` in the host deployment env file for
 `ci-deploy-multinode.sh` to keep the overlay on upgrades. For manual upgrades keep the
-second compose file. The worker has no published
+second compose file. Deploy the controller and agent before replacing an existing worker. Update
+both Python files and the worker compose file together, then recreate the worker. The worker has no published
 ports. Use a trusted HTTPS reverse proxy for remote clients. Keep the token on the application
 server. To roll back, redeploy the previous controller image and original environment without
 the overlay, then stop the speech Compose project.

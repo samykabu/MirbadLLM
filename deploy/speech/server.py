@@ -1,6 +1,7 @@
 """Private, offline inference worker. Only the authenticated MirbadLLM router publishes its API."""
 import io
-import threading
+import gc
+from speech_pool import SpeechPool, Unavailable
 import wave
 from typing import Literal
 
@@ -15,13 +16,14 @@ from transformers import Qwen3ASRForConditionalGeneration, Qwen3ASRProcessor
 
 torch.set_num_threads(4)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-gpu = threading.Lock()
-recognizer, info = Qwen3ASRForConditionalGeneration.from_pretrained(
-    "/models/qwen3-asr-hf", dtype=torch.bfloat16, device_map="cuda", output_loading_info=True)
-if info["missing_keys"] or info["unexpected_keys"] or info["mismatched_keys"]:
-    raise RuntimeError("Incompatible ASR checkpoint")
-recognizer.eval()
-processor = Qwen3ASRProcessor.from_pretrained("/models/qwen3-asr-hf")
+
+
+def load_recognizer():
+    recognizer, info = Qwen3ASRForConditionalGeneration.from_pretrained(
+        "/models/qwen3-asr-hf", dtype=torch.bfloat16, device_map="cuda", output_loading_info=True)
+    if info["missing_keys"] or info["unexpected_keys"] or info["mismatched_keys"]:
+        raise RuntimeError("Incompatible ASR checkpoint")
+    return recognizer.eval(), Qwen3ASRProcessor.from_pretrained("/models/qwen3-asr-hf")
 
 
 def load_voice(tag, language, speed, seed):
@@ -33,8 +35,42 @@ def load_voice(tag, language, speed, seed):
     return model, language, speed, seed, prompt
 
 
-voices = {"sy": load_voice("sy", "levantine arabic", 0.82, 42),
-          "sa": load_voice("sa", "najdi arabic", 1.0, 29)}
+def release():
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+pool = SpeechPool({
+    "qwen3-asr-0.6b": load_recognizer,
+    "harf-sy": lambda: load_voice("sy", "levantine arabic", 0.82, 42),
+    "harf-sa": lambda: load_voice("sa", "najdi arabic", 1.0, 29),
+}, torch.cuda.memory_allocated, release)
+
+
+@app.exception_handler(Unavailable)
+async def unavailable(request, exc):
+    missing = exc.args[0]
+    return Response(str(missing), status_code=409 if missing > 0 else 503)
+
+
+@app.get("/scheduler/next")
+def next_start():
+    return pool.next_start() or Response(status_code=204)
+
+
+@app.post("/scheduler/decision/{ticket}")
+def decide(ticket: str, allow: bool, missing: float = 0):
+    return Response(status_code=204 if pool.decide(ticket, allow, missing) else 409)
+
+
+@app.get("/scheduler/state")
+def state():
+    return pool.state()
+
+
+@app.post("/scheduler/unload/{key}/{epoch}")
+def unload(key: str, epoch: str):
+    return Response(status_code=204 if pool.unload(key, epoch) else 409)
 
 
 @app.get("/health")
@@ -53,8 +89,8 @@ class Speech(BaseModel):
 def speech(request: Speech):
     if not request.input.strip():
         raise HTTPException(400, "Empty text")
-    model, language, speed, seed, prompt = voices[request.voice]
-    with gpu, torch.inference_mode(), torch.random.fork_rng(devices=[0]):
+    with pool.use("harf-" + request.voice) as voice, torch.inference_mode(), torch.random.fork_rng(devices=[0]):
+        model, language, speed, seed, prompt = voice
         torch.manual_seed(seed)
         audio = model.generate(text=request.input, language=language, voice_clone_prompt=prompt,
                                speed=speed, num_step=16, guidance_scale=2.0, t_shift=0.1, denoise=True)[0]
@@ -80,7 +116,7 @@ def transcribe(file: UploadFile, model: str = Form(), language: str = Form("ar")
         raise HTTPException(400, "Expected at most 60 seconds of mono PCM16 WAV") from exc
     if rate != 16000:
         samples = resample_poly(samples, 16000, rate)
-    with gpu, torch.inference_mode():
+    with pool.use(model) as (recognizer, processor), torch.inference_mode():
         inputs = processor.apply_transcription_request(samples, language=language, return_tensors="pt")
         inputs = inputs.to("cuda", dtype=torch.bfloat16)
         ids = recognizer.generate(**inputs, max_new_tokens=384, do_sample=False)

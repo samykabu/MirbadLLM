@@ -136,6 +136,9 @@ public sealed partial class AgentOptions
     /// </summary>
     public string DownloadHelperUser { get; set; } = NodeRuntime.DownloadHelperUser.Auto;
 
+    /// <summary>Private speech worker on this unified-memory node. Null disables speech admission.</summary>
+    public Uri? SpeechEndpoint { get; set; }
+
     // ---- Ports and admission (today's PortRangeStart / MemoryReserveGiB) ----
 
     /// <summary>First loopback host port handed out to model containers (today's <c>PortRangeStart</c>).</summary>
