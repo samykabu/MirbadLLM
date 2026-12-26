@@ -170,7 +170,7 @@ public sealed record FleetStatus
     public static ModelCounts CountModels(LiveSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        return CountModels(snapshot.Models ?? [], snapshot.Statuses);
+        return CountWithSpeech(snapshot, null);
     }
 
     /// <summary>The counts of the models placed on <paramref name="nodeId"/>.</summary>
@@ -178,7 +178,15 @@ public sealed record FleetStatus
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(nodeId);
-        return CountModels((snapshot.Models ?? []).Where(m => string.Equals(m.Placement?.NodeId, nodeId, StringComparison.Ordinal)), snapshot.Statuses);
+        return CountWithSpeech(snapshot, nodeId);
+    }
+
+    private static ModelCounts CountWithSpeech(LiveSnapshot snapshot, string? nodeId)
+    {
+        bool Includes(ModelDefinition d) => nodeId is null || d.Placement?.NodeId == nodeId;
+        return ModelCounts.Of((snapshot.Models ?? []).Where(Includes)
+            .Select(d => snapshot.Statuses?.GetValueOrDefault(d.Id)?.State)
+            .Concat(snapshot.Speech.Where(s => Includes(s.Definition)).Select(s => s.State)));
     }
 
     /// <summary>The counts of any set of models; one without an entry in <paramref name="statuses"/> is Unknown.</summary>

@@ -1,4 +1,5 @@
 using System.Net;
+using MirbadLLM.Core;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -47,13 +48,8 @@ internal sealed partial class SpeechAdmissionService(AgentOptions options, Agent
     internal static async Task AdmitAsync(Ticket ticket, HttpClient client, IReservationManager manager,
         double reserve, CancellationToken ct)
     {
-        // Allow for CUDA initialization and inference workspace in addition to the weights.
-        double budget = ticket.Key switch
-        {
-            "qwen3-asr-0.6b" => 3,
-            "harf-sy" or "harf-sa" => 4,
-            _ => throw new InvalidDataException(),
-        };
+        double budget = SpeechModel.Catalog.FirstOrDefault(c => c.Key == ticket.Key)?.BudgetGiB
+            ?? throw new InvalidDataException();
         string id = Guid.NewGuid().ToString("N");
         var result = await manager.TryReserveAsync(new StartReservationRequest
         {

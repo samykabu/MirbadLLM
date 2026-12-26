@@ -26,7 +26,8 @@ public static class RouterExtensions
     public static IServiceCollection AddMirbadLLMRouter(this IServiceCollection services)
     {
         services.AddSingleton<RouterStats>();
-        services.AddSingleton<ISpeechMemory, SpeechMemory>();
+        services.AddSingleton<SpeechMemory>();
+        services.AddSingleton<ISpeechMemory>(sp => sp.GetRequiredService<SpeechMemory>());
         services.AddSingleton<IRouterStats>(sp => sp.GetRequiredService<RouterStats>());
         services.AddSingleton<IChatClient, RouterChatClient>();
         // Stable names: the composition registers IStableNames (Orchestration's store); without one there are none.

@@ -40,7 +40,7 @@
             </thead>
             <tbody>
                 <tr class="c-group"><td colspan="8" data-testid="model-table-running">Running · @Rows.Count</td></tr>
-                @if (Rows.Count == 0)
+                @if (Rows.Count == 0 && Speech.Count == 0)
                 {
                     <tr><td colspan="8" class="c-txt c-muted" data-testid="monitoring-no-models">@EmptyText @(NotRunning.Count > 0 ? "Start one below or on " : "Start one on ")<a href="models">Models</a>.</td></tr>
                 }
@@ -147,6 +147,34 @@
                     }
                 }
             </tbody>
+            @if (Speech.Count > 0)
+            {
+                <tbody data-testid="overview-speech">
+                    <tr class="c-group"><td colspan="8">Speech · @Speech.Count</td></tr>
+                    @foreach (var item in Speech)
+                    {
+                        var model = item.Definition;
+                        <tr @key="model.Id">
+                            <td><span class="c-name">@model.ServedName</span><span class="c-sub">@model.Placement!.NodeId</span></td>
+                            <td>
+                                @if (item.State is { } state)
+                                {
+                                    <StateBadge State="state" />
+                                }
+                                else
+                                {
+                                    <StateBadge Text="Unknown" Tone="Tone.Idle" Icon="info" />
+                                }
+                            </td>
+                            <td colspan="5" class="c-txt">
+                                @(item.Resident is { } live ? $"{UiFormat.GiB(live.Model.MemoryBudgetGiB)} loaded" : item.Online ? "Starts on request" : "Worker unavailable")
+                                @(item.Busy ? " · In use" : "")
+                            </td>
+                            <td class="c-act"><ActionButton Small="true" Href="@($"models?find={model.Id}")" Label="@($"Manage {model.ServedName}")">Manage</ActionButton></td>
+                        </tr>
+                    }
+                </tbody>
+            }
             @if (Stopped.Count > 0)
             {
                 <tbody id="@StoppedId" hidden="@(!_stoppedOpen)" data-testid="model-table-stopped">
@@ -329,9 +357,12 @@
 
     private Sort Current => Sorts.First(s => s.Key == _sortKey);
 
+    [Parameter]
+    public IReadOnlyList<MirbadLLM.Router.SpeechCheckpoint> Speech { get; set; } = [];
+
     private string HeadNote => string.IsNullOrEmpty(Note)
-        ? UiFormat.Whole(Rows.Count + NotRunning.Count)
-        : $"{UiFormat.Whole(Rows.Count + NotRunning.Count)} · {Note}";
+        ? UiFormat.Whole(Rows.Count + NotRunning.Count + Speech.Count)
+        : $"{UiFormat.Whole(Rows.Count + NotRunning.Count + Speech.Count)} · {Note}";
 
     private string StoppedId => $"model-table-stopped-{GetHashCode():x}";
 

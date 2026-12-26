@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using MirbadLLM.Core;
+using MirbadLLM.Router;
 
 namespace MirbadLLM.Web;
 
@@ -39,6 +40,9 @@ public sealed record LiveSnapshot(
     string? Error,
     IReadOnlyList<MaintenanceState>? MaintenanceWindows = null)
 {
+    // Keep the private checkpoints out of container jobs, model editors and inference aliases.
+    public IReadOnlyList<SpeechCheckpoint> Speech { get; init; } = [];
+
     public bool Covers(LiveNeeds needs) => (Needs & needs) == needs;
 
     /// <summary>
@@ -405,6 +409,8 @@ public sealed class LiveDataService : IAsyncDisposable
             windows)
         {
             StatusesNotRead = statusesNotRead,
+            Speech = needs.HasFlag(LiveNeeds.Statuses) && _services.GetService<SpeechMemory>() is { } worker
+                ? await worker.InventoryAsync(ct).ConfigureAwait(false) : [],
             LastStatuses = _lastStatuses,
             LastStatusesAt = _lastStatusesAt,
         };
