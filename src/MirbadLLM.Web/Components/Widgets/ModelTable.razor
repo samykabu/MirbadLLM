@@ -167,8 +167,8 @@
                                 }
                             </td>
                             <td colspan="5" class="c-txt">
-                                @(item.Resident is { } live ? $"{UiFormat.GiB(live.Model.MemoryBudgetGiB)} loaded" : item.Online ? "Starts on request" : "Worker unavailable")
-                                @(item.Busy ? " · In use" : "")
+                                @(item.Resident is { } live ? $"{UiFormat.GiB(live.Model.MemoryBudgetGiB)} loaded" : item.Online ? (item.Policy.KeepLoaded ? "Waiting to load" : "Starts on request") : "Worker unavailable")
+                                @(item.Busy ? " · In use" : "")@(item.Policy.KeepLoaded ? " · Keep loaded" : "")
                             </td>
                             <td class="c-act"><ActionButton Small="true" Href="@($"models?find={model.Id}")" Label="@($"Manage {model.ServedName}")">Manage</ActionButton></td>
                         </tr>

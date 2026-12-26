@@ -217,6 +217,27 @@
         }
     </GridRow>
 </div>
+@if (_editingSpeech is { } editing)
+{
+    var defaultLimit = _speech!.DefaultIdleMinutes is { } minutes ? $"{minutes} min" : "no idle stop";
+    <ConfirmDialog @bind-Open="_policyOpen" Title="@($"{editing.Definition.ServedName} · Memory")" ConfirmLabel="Save"
+                   Action="SaveSpeechPolicyAsync" TestId="speech-policy" ConfirmTestId="speech-policy-save">
+        <p><label for="speech-minutes">Unload after this many idle minutes</label></p>
+        <input id="speech-minutes" class="c-input" inputmode="numeric" autocomplete="off" disabled="@_keepLoaded"
+               placeholder="@($"Server default ({defaultLimit})")" aria-describedby="speech-default"
+               @bind="_idleInput" @bind:event="oninput" data-testid="speech-minutes" />
+        <p id="speech-default">Leave blank to use the server default (@defaultLimit). Idle time counts from the last use.</p>
+        <label class="c-n"><input type="checkbox" @bind="_keepLoaded" data-testid="speech-keep" /> Keep loaded</label>
+        @if (_keepLoaded)
+        {
+            <p>Load now and after restarts. This reserves memory for this model even when idle. If there isn’t enough memory, the scheduler will retry.</p>
+        }
+        else
+        {
+            <p>The next request can reload this model. The scheduler may unload it sooner to free memory.</p>
+        }
+    </ConfirmDialog>
+}
 @if (_askedSpeech is { } asked)
 {
     string action = asked.Resident is null ? "Start" : "Stop";
@@ -821,6 +842,45 @@
     private SpeechCheckpoint? _askedSpeech;
     private bool _speechOpen;
 
+    private SpeechCheckpoint? _editingSpeech;
+    private bool _policyOpen;
+    private bool _keepLoaded;
+    private string _idleInput = "";
+
+    private void EditSpeechPolicy(SpeechCheckpoint item)
+    {
+        _editingSpeech = item;
+        _keepLoaded = item.Policy.KeepLoaded;
+        _idleInput = item.Policy.IdleMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _policyOpen = true;
+    }
+
+    private async Task<string> SpeechActorAsync() =>
+        Services.GetService<CurrentUser>() is { } me && await me.GetAsync() is { } user
+            ? AuditActors.User(user.Id) : AuditActors.Admin("console");
+
+    private async Task<Outcome?> SaveSpeechPolicyAsync()
+    {
+        if (Services.Lacks(UserRole.Operator) is { } reason) return Outcome.Fail(reason);
+        var item = _editingSpeech!;
+        int? minutes = null;
+        if (!string.IsNullOrWhiteSpace(_idleInput))
+        {
+            if (!int.TryParse(_idleInput.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value) || value <= 0)
+            {
+                if (!_keepLoaded) return Outcome.Fail("Enter whole minutes greater than zero, or leave the field blank.");
+                minutes = item.Policy.IdleMinutes;
+            }
+            else minutes = value;
+        }
+        var error = await _speech!.SavePolicyAsync(item, new SpeechPolicy(minutes, _keepLoaded),
+            await SpeechActorAsync(), _cts?.Token ?? CancellationToken.None);
+        await LoadAsync();
+        if (error is not null) return Outcome.Fail(error);
+        _toasts?.Ok($"Memory settings saved for {item.Definition.ServedName}.");
+        return null;
+    }
+
     private void AskSpeech(SpeechCheckpoint item)
     {
         _askedSpeech = item;
@@ -831,8 +891,7 @@
     {
         var item = _askedSpeech!;
         if (Services.Lacks(UserRole.Operator) is { } reason) return Outcome.Fail(reason);
-        string actor = Services.GetService<CurrentUser>() is { } me && await me.GetAsync() is { } user
-            ? AuditActors.User(user.Id) : AuditActors.Admin("console");
+        string actor = await SpeechActorAsync();
         bool start = item.Resident is null;
         var error = await _speech!.ChangeAsync(item, start, actor, _cts?.Token ?? CancellationToken.None);
         await LoadAsync();
@@ -847,6 +906,8 @@
         var node = d.Placement!.NodeId;
         var resident = item.Resident;
         var action = resident is null ? "Start" : "Stop";
+        var policyLabel = item.Policy.KeepLoaded ? "Keep loaded"
+            : d.IdleStopMinutes is { } minutes ? $"Idle stop after {minutes} min" : "No idle stop";
         var reason = !item.Online ? "Speech worker unavailable" : item.Busy ? "In use by an audio request" : null;
         <tr @key="d.Id" data-state="@(!item.Online ? "unknown" : resident is null ? "stopped" : "ready")" data-testid="@($"models-row-{d.Id}")">
             <td>
@@ -872,21 +933,26 @@
                 else
                 {
                     <StateBadge State="@(resident is null ? ModelState.Stopped : ModelState.Ready)" TestId="@($"state-{d.Id}")" />
-                    <span class="c-sub">@(item.Busy ? "In use" : resident is null ? "Starts on request" : $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded")</span>
+                    <span class="c-sub">@(item.Busy ? "In use" : resident is null ? (item.Policy.KeepLoaded ? "Waiting to load" : "Starts on request") : $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded")</span>
                 }
             </td>
             <td class="c-p2 c-r" data-testid="@($"models-memory-{d.Id}")">@UiFormat.Decimal1(d.MemoryBudgetGiB)</td>
             <td colspan="6" class="c-p2 c-txt c-wrap">
                 @(resident is null ? item.Online ? "Weights unloaded" : "Worker unavailable" : item.Busy ? $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded" : $"Idle for {UiFormat.Duration(_now - resident.LastUsed)}")
-                @if (item.Online)
-                {
-                    <span class="c-sub c-ml-wrap">@(d.IdleStopMinutes is { } minutes ? $"Idle stop after {minutes} min · " : "")May stop to make room</span>
-                }
+                <span class="c-sub c-ml-wrap" data-testid="@($"memory-policy-{d.Id}")">@(item.PolicyError ?? (item.Policy.KeepLoaded ? "Keep loaded · protected from eviction" : $"{policyLabel} · may stop to make room"))</span>
             </td>
             <td class="c-act">
-                <ActionButton Needs="UserRole.Operator" Small="true" Icon="@(resident is null ? "play" : "stop")"
-                              DisabledReason="@reason" Label="@($"{action} {d.ServedName}")" aria-haspopup="dialog"
-                              TestId="@($"{action.ToLowerInvariant()}-{d.Id}")" OnClick="@(() => AskSpeech(item))">@action</ActionButton>
+                <div class="c-btns">
+                    @if (!item.Policy.KeepLoaded)
+                    {
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="@(resident is null ? "play" : "stop")"
+                                      DisabledReason="@(reason ?? item.PolicyError)" Label="@($"{action} {d.ServedName}")" aria-haspopup="dialog"
+                                      TestId="@($"{action.ToLowerInvariant()}-{d.Id}")" OnClick="@(() => AskSpeech(item))">@action</ActionButton>
+                    }
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="clock" IconOnly="@(!item.Policy.KeepLoaded)"
+                                  DisabledReason="@item.PolicyError" Label="@($"Memory settings for {d.ServedName}")" Title="@($"Memory settings · {policyLabel}")"
+                                  aria-haspopup="dialog" TestId="@($"policy-{d.Id}")" OnClick="@(() => EditSpeechPolicy(item))">@(item.Policy.KeepLoaded ? "Keep loaded" : "")</ActionButton>
+                </div>
             </td>
         </tr>
     };

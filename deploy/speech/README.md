@@ -7,7 +7,7 @@ start gate, in addition to the configured node reserve. It releases the reservat
 worker finishes loading. Subsequent probes see the actual allocation. Leave one worker process
 per DGX and attach only the controller, agent and trusted services to the private network.
 
-The controller sweeps every 15 seconds. Each checkpoint unloads after five idle minutes.
+The controller sweeps every 15 seconds. By default each checkpoint unloads after five idle minutes.
 Set `MIRBADLLM_SPEECH_IDLE_MINUTES` in the controller deployment environment to change this
 limit (zero disables idle expiry). Under pressure the scheduler considers the worker's measured
 resident tensor sizes alongside eligible models on the same node, oldest use first. Active or
@@ -39,8 +39,19 @@ Stop unloads just that checkpoint. A request that uses the model after the dialo
 opens invalidates the stop. A later request can load it again. Unknown means the
 inventory could not be read. A stopped model remains available through the API.
 
-The worker owns the fixed model files. Manage the files and idle interval through
-the deployment. Keep the controller, agent and worker on matching releases. After
+Open the clock on a model row to set **Memory**. Enter a positive number of idle
+minutes or clear the field to follow the server default. The timeout runs from
+the last use, so shortening it can take effect at the next 15-second sweep.
+Settings persist in `speech-policies.json` in the controller data directory.
+
+**Keep loaded** requests a start even without an audio request. It preserves the
+previous timeout and excludes those weights from idle and memory-pressure eviction.
+Turn it off to stop the model manually. The controller checks again on each sweep,
+including after a restart. A load waits for the worker, maintenance to end and
+enough free memory. It never overrides the DGX reserve. Keeping weights loaded
+reduces the space available for other models.
+
+The worker owns the fixed model files. Keep the controller, agent and worker on matching releases. After
 upgrading the controller and agent, copy the release's `deploy/speech/server.py`
 and `speech_pool.py` to the worker Compose directory. With the worker idle, run
 `docker compose -p mirbad-speech up -d --no-deps --force-recreate --wait speech`

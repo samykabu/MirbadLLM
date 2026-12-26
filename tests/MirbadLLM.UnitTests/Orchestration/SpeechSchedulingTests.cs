@@ -1,4 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MirbadLLM.Router;
 using Microsoft.Extensions.Logging.Abstractions;
 using MirbadLLM.Agent.Admission;
 using MirbadLLM.Core;
@@ -39,6 +43,100 @@ public sealed class SpeechSchedulingTests
         handler.Handler = (_, _) => throw new HttpRequestException();
         await Assert.ThrowsAsync<HttpRequestException>(() => SpeechAdmissionService.AdmitAsync(ticket, client, manager, 8, Ct));
         Assert.Empty(manager.List());
+    }
+
+    [Fact]
+    public async Task SpeechPreferencesPersistAndProtectAgainstIdlePressureAndStaleStops()
+    {
+        var folder = Directory.CreateTempSubdirectory("speech-settings-");
+        try
+        {
+            var host = Options.Create(new MirbadLLMOptions { DataPath = folder.FullName });
+            var router = Options.Create(new RouterOptions { SpeechNodeId = "pc", SpeechEndpoint = new Uri("http://worker/") });
+            var epoch = Guid.NewGuid();
+            bool sy = true, sa = true, refuse = false;
+            int starts = 0;
+            using var handler = new FakeUpstreamHandler
+            {
+                Handler = (req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    if (path == "/scheduler/state")
+                    {
+                        var state = new List<object>();
+                        if (sy) state.Add(new { key = "harf-sy", epoch, gib = 1.9, age = 120, busy = false });
+                        if (sa) state.Add(new { key = "harf-sa", epoch, gib = 1.9, age = 120, busy = false });
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(state) });
+                    }
+                    if (path == "/scheduler/load/harf-sy")
+                    {
+                        starts++;
+                        if (refuse) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Conflict));
+                        sy = true;
+                    }
+                    else if (path == $"/scheduler/unload/harf-sa/{epoch:D}") sa = false;
+                    else if (path == $"/scheduler/unload/harf-sy/{epoch:D}") sy = false;
+                    else throw new InvalidOperationException(path);
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+                },
+            };
+            var services = new ServiceCollection();
+            services.AddHttpClient("speech").ConfigurePrimaryHttpMessageHandler(() => handler);
+            using var provider = services.BuildServiceProvider();
+            var factory = provider.GetRequiredService<IHttpClientFactory>();
+            using var service = new SpeechMemory(router, factory, TimeProvider.System, host);
+            var inventory = await service.InventoryAsync(Ct);
+            var first = inventory.Single(c => c.Voice == "sy");
+            var second = inventory.Single(c => c.Voice == "sa");
+            using (RoleGate.Enter(UserRole.Viewer))
+                await Assert.ThrowsAsync<RoleRequiredException>(() => service.SavePolicyAsync(first, new(1), "test", Ct));
+            Assert.NotNull(await service.SavePolicyAsync(first, new(0), "test", Ct));
+            Assert.Null(await service.SavePolicyAsync(first, new(2, true), "test", Ct));
+            Assert.NotNull(await service.SavePolicyAsync(first, new(3), "test", Ct));
+            Assert.Null(await service.SavePolicyAsync(second, new(1), "test", Ct));
+            Assert.False(await service.UnloadAsync(first.Resident!, Ct));
+            Assert.False(await service.UnloadAsync(second.Resident!, Ct));
+            Assert.NotNull(await service.ChangeAsync(first, false, "test", Ct));
+            Assert.Equal("harf-sa", Assert.Single(await service.ListAsync(Ct)).Model.ModelPath);
+            var room = new RoomMaker(new FakeModelRegistry(), new SwapRuntime(), new SwapUse(),
+                NullLogger<RoomMaker>.Instance, speech: service);
+            Assert.False(await room.TryMakeRoomForSpeechAsync("pc", 3, Ct));
+            Assert.True(sy && sa);
+
+            using var restarted = new SpeechMemory(router, factory, TimeProvider.System, host);
+            using var sweep = new IdleStopService(new FakeModelRegistry(), new SwapRuntime(), new SwapUse(),
+                NullLogger<IdleStopService>.Instance, speech: restarted);
+            await sweep.SweepAsync(Ct);
+            Assert.True(sy);
+            Assert.False(sa);
+            Assert.Equal(0, starts);
+            sy = false;
+            refuse = true;
+            await sweep.SweepAsync(Ct);
+            Assert.False(sy);
+            refuse = false;
+            await sweep.SweepAsync(Ct);
+            Assert.True(sy);
+            Assert.Equal(2, starts);
+            var after = await restarted.InventoryAsync(Ct);
+            Assert.Equal(5, after.Single(c => c.Voice is null).Definition.IdleStopMinutes);
+            var pinned = after.Single(c => c.Voice == "sy");
+            Assert.Null(pinned.Definition.IdleStopMinutes);
+            Assert.False(pinned.Definition.StopToMakeRoom);
+            Assert.Equal(2, pinned.Policy.IdleMinutes);
+            Assert.Null(await restarted.SavePolicyAsync(pinned, pinned.Policy with { KeepLoaded = false }, "test", Ct));
+            await sweep.SweepAsync(Ct);
+            Assert.False(sy);
+            var stopped = (await restarted.InventoryAsync(Ct)).Single(c => c.Voice == "sy");
+            Assert.Null(await restarted.SavePolicyAsync(stopped, new(KeepLoaded: true), "test", Ct));
+            Assert.True(sy);
+            Assert.Equal(3, starts);
+            File.WriteAllText(Path.Combine(folder.FullName, "speech-policies.json"), "{");
+            using var invalid = new SpeechMemory(router, factory, TimeProvider.System, host);
+            Assert.Empty(await invalid.ListAsync(Ct));
+            Assert.NotNull(await invalid.SavePolicyAsync(stopped, new(), "test", Ct));
+        }
+        finally { folder.Delete(recursive: true); }
     }
 
     private sealed class Audio(DateTimeOffset last) : ISpeechMemory

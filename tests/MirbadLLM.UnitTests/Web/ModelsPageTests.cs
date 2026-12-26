@@ -119,6 +119,15 @@ public sealed class ModelsPageTests
         cut.ClickAt(sy);
         cut.ClickAt("[data-testid=speech-dialog-cancel]");
         Assert.Empty(posts);
+        cut.ClickAt("[data-testid=policy-speech-harf-sy]");
+        Assert.Contains("5 min", Text(cut, "speech-policy"), StringComparison.Ordinal);
+        await cut.InvokeAsync(() => cut.Find("#speech-minutes").InputAsync(new ChangeEventArgs { Value = "-1" }));
+        cut.ClickAt("[data-testid=speech-policy-save]");
+        Assert.Contains("whole minutes", Text(cut, "speech-policy"), StringComparison.Ordinal);
+        cut.ChangeAt("[data-testid=speech-keep]", true);
+        Assert.True(cut.Find("#speech-minutes").HasAttribute("disabled"));
+        cut.ClickAt("[data-testid=speech-policy-cancel]");
+        Assert.Empty(posts);
         cut.ClickAt(sy);
         cut.ClickAt("[data-testid=speech-confirm]");
         cut.WaitForElement("[data-testid=stop-speech-harf-sy]", Wait);
