@@ -86,4 +86,7 @@ public interface IRoomMaker
     /// request made room on the node while this one waited. False when nothing was stopped.
     /// </summary>
     Task<bool> TryMakeRoomAsync(string modelId, ModelMemoryAdmissionException refusal, CancellationToken ct = default);
+
+    /// <summary>One retry for a private speech worker after a unified-memory refusal.</summary>
+    Task<bool> TryMakeRoomForSpeechAsync(string nodeId, double missingGiB, CancellationToken ct) => Task.FromResult(false);
 }

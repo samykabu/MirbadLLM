@@ -221,6 +221,10 @@ public static class AgentServiceCollectionExtensions
                 nodeMemory: discrete ? sp.GetRequiredService<AdmissionNodeMemory>().Reader : null);
         });
         services.TryAddSingleton<IReservationManager>(sp => sp.GetRequiredService<ReservationManager>());
+        if (options.SpeechEndpoint is not null)
+        {
+            services.AddHostedService<SpeechAdmissionService>();
+        }
         services.TryAddSingleton<IPortAllocator>(sp => sp.GetRequiredService<ReservationManager>());
 
         // The container driver, the Docker-only part of the composition: never registered on a node without Docker (its

@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
+using MirbadLLM.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -44,12 +47,37 @@ internal static class SpeechProxy
             return;
         }
 
+        var services = context.RequestServices;
+        var node = services.GetRequiredService<IOptions<RouterOptions>>().Value.SpeechNodeId;
+        if (services.GetService<IMaintenanceMode>()?.Active.Any(w => w.IsGlobal || (node != null && w.NodeId == node)) == true)
+        {
+            await OpenAiError.WriteAsync(context, 503, "Speech node in maintenance.", "server_error", "speech_unavailable");
+            return;
+        }
+
+        var stats = services.GetRequiredService<RouterStats>();
+        string name = asr ? "qwen3-asr-0.6b" : "harf-arabic";
         using var client = factory.CreateClient("speech");
         using var content = new ByteArrayContent(body.Array!, body.Offset, body.Count);
         content.Headers.ContentType = type;
+        stats.RequestStarted(name);
+        bool completed = false;
         try
         {
-            using var response = await client.PostAsync(new Uri(endpoint, "/v1/" + path), content, ct);
+            var uri = new Uri(endpoint, "/v1/" + path);
+            using var first = await client.PostAsync(uri, content, ct);
+            using var retry = first.StatusCode == HttpStatusCode.Conflict && !string.IsNullOrWhiteSpace(node) &&
+                services.GetService<IRoomMaker>() is { } rooms &&
+                double.TryParse(await first.Content.ReadAsStringAsync(ct), CultureInfo.InvariantCulture, out var missing) &&
+                await rooms.TryMakeRoomForSpeechAsync(node, missing, ct)
+                ? await client.PostAsync(uri, content, ct) : null;
+            var response = retry ?? first;
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                await OpenAiError.WriteAsync(context, 503, "Insufficient speech memory.", "server_error", "speech_unavailable");
+                return;
+            }
+
             if ((int)response.StatusCode is >= 400 and < 500)
             {
                 await OpenAiError.WriteAsync(context, 400, "Check model, voice, language and audio format.",
@@ -63,12 +91,17 @@ internal static class SpeechProxy
                 context.Response.ContentType = expected;
                 context.Response.Headers.CacheControl = "no-store";
                 await response.Content.CopyToAsync(context.Response.Body, ct);
+                completed = true;
                 return;
             }
         }
         catch (Exception e) when (e is HttpRequestException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
             if (context.Response.HasStarted) throw;
+        }
+        finally
+        {
+            stats.RequestCompleted(name, !completed);
         }
 
         await OpenAiError.WriteAsync(context, 503, "Speech worker unavailable.", "server_error", "speech_unavailable");

@@ -29,7 +29,8 @@ public sealed partial class RoomMaker(
     IRouterStats? stats,
     ILogger<RoomMaker> logger,
     IMaintenanceMode? maintenance = null,
-    IOwnershipStore? ownership = null) : IRoomMaker
+    IOwnershipStore? ownership = null,
+    ISpeechMemory? speech = null) : IRoomMaker
 {
     private readonly ConcurrentDictionary<string, NodeGate> _gates = new(StringComparer.Ordinal);
 
@@ -45,6 +46,18 @@ public sealed partial class RoomMaker(
             return false;
         }
 
+        return await MakeRoomAsync(modelId, nodeId, details.NeedGiB - details.FreeGiB, details.Gpu, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> TryMakeRoomForSpeechAsync(string nodeId, double missingGiB, CancellationToken ct) =>
+        MakeRoomAsync("speech", nodeId, missingGiB, null, ct);
+
+    private async Task<bool> MakeRoomAsync(string modelId, string nodeId, double missing, string? gpu, CancellationToken ct)
+    {
+        if (stats is null || !double.IsFinite(missing) || missing <= 0 ||
+            maintenance?.Active.Any(w => w.IsGlobal || w.NodeId == nodeId) == true) return false;
+
         var gate = _gates.GetOrAdd(nodeId, static _ => new NodeGate());
         int roundsSeen = Volatile.Read(ref gate.Rounds);
         await gate.Lock.WaitAsync(ct).ConfigureAwait(false);
@@ -55,16 +68,19 @@ public sealed partial class RoomMaker(
                 return true; // Another request made room here while this one waited: ask admission again before stopping more.
             }
 
-            double missing = details.NeedGiB - details.FreeGiB;
             var models = await registry.ListAsync(ct).ConfigureAwait(false);
             var ready = (await runtime.ListStatusAsync(ct).ConfigureAwait(false))
                 .Where(s => s.State == ModelState.Ready).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+            var audio = speech is null || gpu is not null ? [] : await speech.ListAsync(ct).ConfigureAwait(false);
+            var checkpoints = audio.Where(s => s.Model.Placement?.NodeId == nodeId && !models.Any(m => m.Id == s.Model.Id))
+                .ToDictionary(s => s.Model.Id, StringComparer.Ordinal);
+            ready.UnionWith(checkpoints.Keys);
             var victims = new List<ModelDefinition>();
             double freed = 0;
-            foreach (var candidate in models
+            foreach (var candidate in models.Concat(checkpoints.Values.Select(s => s.Model))
                 .Where(m => m.StopToMakeRoom && m.Id != modelId && m.Placement?.NodeId == nodeId && ready.Contains(m.Id) &&
-                    HeldGiB(m, details.Gpu) > 0 && !stats.InUse(m.ServedName))
-                .OrderBy(m => stats.LastRequestAt(m.ServedName) ?? DateTimeOffset.MinValue)
+                    HeldGiB(m, gpu) > 0 && !stats.InUse(m.ServedName))
+                .OrderBy(m => checkpoints.GetValueOrDefault(m.Id)?.LastUsed ?? stats.LastRequestAt(m.ServedName) ?? DateTimeOffset.MinValue)
                 .ThenBy(m => m.Id, StringComparer.Ordinal))
             {
                 if (freed >= missing)
@@ -75,7 +91,7 @@ public sealed partial class RoomMaker(
                 if (!await AutoStopGuard.HoldsAsync(candidate, maintenance, ownership, ct).ConfigureAwait(false))
                 {
                     victims.Add(candidate);
-                    freed += HeldGiB(candidate, details.Gpu);
+                    freed += HeldGiB(candidate, gpu);
                 }
             }
 
@@ -91,7 +107,14 @@ public sealed partial class RoomMaker(
             {
                 try
                 {
-                    await runtime.StopAsync(victim.Id, ct).ConfigureAwait(false);
+                    if (checkpoints.TryGetValue(victim.Id, out var checkpoint))
+                    {
+                        if (!await speech!.UnloadAsync(checkpoint, ct).ConfigureAwait(false)) continue;
+                    }
+                    else
+                    {
+                        await runtime.StopAsync(victim.Id, ct).ConfigureAwait(false);
+                    }
                     stopped++;
                     Stopped(logger, victim.Id, nodeId, modelId);
                 }
