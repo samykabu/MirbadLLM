@@ -440,7 +440,7 @@
     private bool Loading => _snapshot is null || (_good is null && _readProblem is not null && _snapshot.Models is null);
 
     /// <summary>The model list was read and holds nothing: the page leads with the next step.</summary>
-    private bool FirstRun => !Loading && _snapshot?.Models is { Count: 0 };
+    private bool FirstRun => !Loading && _snapshot is { Models.Count: 0, Speech.Count: 0 };
 
     private bool MultiNode => _scopeNodes.Count > 1;
 
@@ -1016,7 +1016,7 @@
 
         // Counts come from the one definition (FleetStatus): Ready, Starting, Stopping, Failed and Stopped apart, for the
         // scope's models. "Should run" is the rule of the availability bar: Ready, Starting and Failed; Stopped is out.
-        _scopeCounts = FleetStatus.CountModels(scopeModelRows.Select(r => r.Definition), snapshot.Statuses);
+        _scopeCounts = Scoped ? FleetStatus.CountModelsOn(snapshot, _nodeId!) : FleetStatus.CountModels(snapshot);
         _scopeReady = _scopeCounts.Ready;
         _scopeShouldRun = _scopeCounts.Ready + _scopeCounts.Starting + _scopeCounts.Failed;
         _generationCount = FleetStatus.CountModels(scopeModelRows.Select(r => r.Definition).Where(d => !_poolingIds.Contains(d.Id)), snapshot.Statuses).Ready;
@@ -2051,7 +2051,7 @@
         }
         else
         {
-            <ModelTable @ref="_table" Rows="_tableRows" NotRunning="_off" SelectedId="@_selectedModelId" SelectedIdChanged="OnModelSelected" Charted="_charted"
+            <ModelTable @ref="_table" Speech="@(_snapshot?.Speech.Where(s => !Scoped || s.Definition.Placement?.NodeId == _nodeId).ToArray() ?? [])" Rows="_tableRows" NotRunning="_off" SelectedId="@_selectedModelId" SelectedIdChanged="OnModelSelected" Charted="_charted"
                         OnStart="OpenStartAsync" OnCancelStart="CancelStart" Note="@(Scoped ? SelectedNodeName : MultiNode ? "every node" : "this host")" WindowLabel="@TrendLabel" ShowNode="MultiNode" Now="_now"
                         EmptyText="@(Scoped ? $"No model is Ready on {SelectedNodeName}." : MultiNode ? "No model is Ready on any node." : "No model is Ready.")" />
         }

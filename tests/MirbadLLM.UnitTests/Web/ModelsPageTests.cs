@@ -99,6 +99,8 @@ public sealed class ModelsPageTests
         ctx.Services.Configure<RouterOptions>(o => { o.SpeechEndpoint = new Uri("http://worker/"); o.SpeechNodeId = "dgx"; });
         ctx.Services.AddSingleton(TimeProvider.System);
         ctx.Services.AddSingleton<SpeechMemory>();
+        await using var liveData = new LiveDataService(ctx.Services);
+        ctx.Services.AddSingleton(liveData);
         var cut = ctx.Render<Models>();
         string sy = "[data-testid='start-speech-harf-sy']";
         cut.WaitForElement(sy, Wait);
@@ -122,6 +124,10 @@ public sealed class ModelsPageTests
         cut.WaitForElement("[data-testid=stop-speech-harf-sy]", Wait);
         Assert.Contains("GiB loaded", Text(cut, "models-row-speech-harf-sy"), StringComparison.Ordinal);
         Assert.Equal(1.85, Assert.Single(await worker.ListAsync(ct)).Model.MemoryBudgetGiB);
+        var snapshot = liveData.Current!;
+        Assert.Equal(4, FleetStatus.CountModels(snapshot).Total);
+        Assert.Equal(2, FleetStatus.CountModelsOn(snapshot, "dgx").Ready);
+        Assert.Single(snapshot.Models!);
         cut.ClickAt("[data-testid=stop-speech-harf-sy]");
         cut.ClickAt("[data-testid=speech-confirm]");
         cut.WaitForElement(sy, Wait);

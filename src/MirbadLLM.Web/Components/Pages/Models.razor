@@ -263,6 +263,7 @@
     private IReadOnlyList<StableNameView>? _names;
 
     /// <summary><c>?model={id}</c> opened the list's side panel; the model's own page took its place, so the address goes there.</summary>
+    [SupplyParameterFromQuery(Name = "find")] public string? FindQuery { get; set; }
     [SupplyParameterFromQuery(Name = "model")] public string? ModelQuery { get; set; }
 
     /// <summary><c>?node={id}</c>: show only that node's models (the Overview's node scope, same control).</summary>
@@ -540,6 +541,11 @@
 
     protected override void OnParametersSet()
     {
+        if (FindQuery != _lastFindQuery)
+        {
+            _lastFindQuery = FindQuery;
+            _text = FindQuery ?? "";
+        }
         _selectedNode = string.IsNullOrWhiteSpace(NodeQuery) ? null : NodeQuery;
         _view = string.IsNullOrWhiteSpace(ViewQuery) ? null : ViewQuery;
         if (!string.IsNullOrWhiteSpace(ModelQuery))
@@ -673,12 +679,12 @@
         }
 
         // Speech uses a private worker. Never pass its rows to the container launcher or stable-name editor.
-        if (_speech is not null)
+        if (snapshot.Speech.Count > 0)
         {
-            foreach (var item in await _speech.InventoryAsync(ct))
+            foreach (var item in snapshot.Speech)
             {
                 var d = item.Definition;
-                var status = item.Online ? new ModelStatus(d.Id, item.Resident is null ? ModelState.Stopped : ModelState.Ready) : null;
+                var status = item.State is { } state ? new ModelStatus(d.Id, state) : null;
                 rows.Add(new Row(d, status, null, null, Speech: item));
             }
             rows.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Definition.ServedName, b.Definition.ServedName));
@@ -810,6 +816,7 @@
         <Pager Total="shown" @bind-Page="_page" @bind-Size="_size" ResetKey="@PagerResetKey" PageStarts="starts" AriaLabel="Models pages" TestId="models-pager"><span data-testid="models-pager-note">@(split ? "A group larger than a page continues on the next page." : "Groups are never split across pages.")</span></Pager>
     </text>;
 
+    private string? _lastFindQuery;
     private SpeechMemory? _speech;
     private SpeechCheckpoint? _askedSpeech;
     private bool _speechOpen;
@@ -865,13 +872,16 @@
                 else
                 {
                     <StateBadge State="@(resident is null ? ModelState.Stopped : ModelState.Ready)" TestId="@($"state-{d.Id}")" />
-                    <span class="c-sub">@(item.Busy ? "In use" : resident is null ? "Starts on request" : $"Idle for {UiFormat.Duration(_now - resident.LastUsed)}")</span>
+                    <span class="c-sub">@(item.Busy ? "In use" : resident is null ? "Starts on request" : $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded")</span>
                 }
             </td>
             <td class="c-p2 c-r" data-testid="@($"models-memory-{d.Id}")">@UiFormat.Decimal1(d.MemoryBudgetGiB)</td>
             <td colspan="6" class="c-p2 c-txt c-wrap">
-                @(resident is null ? item.Online ? "Weights unloaded" : "Worker unavailable" : $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded")
-                <span class="c-sub c-ml-wrap">@OnDemand(d)</span>
+                @(resident is null ? item.Online ? "Weights unloaded" : "Worker unavailable" : item.Busy ? $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded" : $"Idle for {UiFormat.Duration(_now - resident.LastUsed)}")
+                @if (item.Online)
+                {
+                    <span class="c-sub c-ml-wrap">@(d.IdleStopMinutes is { } minutes ? $"Idle stop after {minutes} min · " : "")May stop to make room</span>
+                }
             </td>
             <td class="c-act">
                 <ActionButton Needs="UserRole.Operator" Small="true" Icon="@(resident is null ? "play" : "stop")"

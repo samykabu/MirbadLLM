@@ -8,7 +8,10 @@ namespace MirbadLLM.Router;
 
 /// <summary>One fixed speech checkpoint. An unread worker is distinct from a stopped checkpoint.</summary>
 public sealed record SpeechCheckpoint(ModelDefinition Definition, string ApiName, string? Voice,
-    bool Online, SpeechResident? Resident, bool Busy);
+    bool Online, SpeechResident? Resident, bool Busy)
+{
+    public ModelState? State => !Online ? null : Resident is null ? ModelState.Stopped : ModelState.Ready;
+}
 
 /// <summary>Private worker inventory and controls. Only idle residents go to the eviction scheduler.</summary>
 public sealed class SpeechMemory(IOptions<RouterOptions> settings, IHttpClientFactory factory,
