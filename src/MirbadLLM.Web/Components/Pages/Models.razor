@@ -1003,6 +1003,7 @@
                         else if (state == ModelState.Failed)
                         {
                             @MenuAction("play", "Start again as it is…", "Start", ModelControls.StartOff(facts), $"start-{d.Id}", l => l.AskStartAsync(d.Id))
+                            @MenuAction("close", "Clear error", "Clear error", null, $"models-clear-error-{d.Id}", l => l.ClearModelErrorAsync(d.Id), dialog: false)
                         }
                         <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelLogs(d.Id)" data-testid="@($"models-logs-{d.Id}")"><Icon Name="logs" />Logs</a>
                         @if (state == ModelState.Ready)
@@ -1027,7 +1028,7 @@
     };
 
     /// <summary>A menu item that opens a dialog of the lifecycle, or the same words with the reason while it is off.</summary>
-    private RenderFragment MenuAction(string icon, string label, string word, string? off, string testId, Func<ModelLifecycle, Task> ask, bool danger = false) => __builder =>
+    private RenderFragment MenuAction(string icon, string label, string word, string? off, string testId, Func<ModelLifecycle, Task> ask, bool danger = false, bool dialog = true) => __builder =>
     {
         if (!Services.Can(UserRole.Operator))
         {
@@ -1045,7 +1046,7 @@
         }
         else
         {
-            <button type="button" role="menuitem" tabindex="-1" class="@(danger ? "c-danger-item" : null)" aria-haspopup="dialog" data-testid="@testId" @onclick="@(() => AskAsync(ask))"><Icon Name="@icon" />@label</button>
+            <button type="button" role="menuitem" tabindex="-1" class="@(danger ? "c-danger-item" : null)" aria-haspopup="@(dialog ? "dialog" : null)" data-testid="@testId" @onclick="@(() => AskAsync(ask))"><Icon Name="@icon" />@label</button>
         }
     };
 }

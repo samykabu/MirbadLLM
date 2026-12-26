@@ -129,7 +129,7 @@ public sealed class SavedRunDeleteTests : IAsyncDisposable
         var lines = audit.Lines;
         Assert.Equal(2, lines.Count);
         Assert.All(lines, l => Assert.Equal((AuditActions.RunDelete, "admin:abc", "qwen"), (l.Action, l.Actor, l.ModelId)));
-        Assert.Equal((AuditResults.Succeeded, "20261209T221000Z", "tuning run"), (lines[0].Result, lines[0].Target, lines[0].Detail));
+        Assert.Equal((AuditResults.Succeeded, "20261209T221000Z", "tuning run: 0 results, 0 evidence items"), (lines[0].Result, lines[0].Target, lines[0].Detail));
         Assert.Equal((AuditResults.Refused, "missing", "benchmark run not found"), (lines[1].Result, lines[1].Target, lines[1].Detail));
     }
 

@@ -722,6 +722,7 @@ else
                     {
                         <ActionButton Small="true" Href="@ObjectLinks.Node(open)">Open @open</ActionButton>
                     }
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="close" OnClick="@(() => AskAsync(l => l.ClearModelErrorAsync(Id)))" TestId="overview-clear-error">Clear error</ActionButton>
                 </Actions>
             </Callout>
         }

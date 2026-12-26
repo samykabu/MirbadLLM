@@ -85,8 +85,8 @@
                                 <ul class="c-jr-list c-small" aria-label="Pinned scenarios">
                                     @foreach (var id in pinned.Revisions)
                                     {
-                                        var title = _scenarios!.FirstOrDefault(s => s.Revision == id)?.Title;
-                                        <li>@(title ?? "Archived scenario") <span class="c-muted c-mono">@Revision(id)</span></li>
+                                        var pin = _allScenarios.FirstOrDefault(s => s.Revision == id);
+                                        <li>@(pin?.Title ?? "Missing scenario") <span class="c-muted c-mono">@Revision(id)</span>@(_scenarios!.Contains(pin) ? "" : pin is null ? "" : " · archived")</li>
                                     }
                                 </ul>
                             </div>
@@ -441,6 +441,7 @@
     private ScenarioSuite? _suite;
     private string _suiteName = "", _mode = "scenarios";
     private IReadOnlyList<ScenarioRevision>? _scenarios;
+    private IReadOnlyList<ScenarioRevision> _allScenarios = []; // with the archived ones, which a suite can still name
     private IReadOnlyList<ModelDefinition> _registryModels = [];
     private IReadOnlyList<ModelDefinition>? _models;
     private IReadOnlyList<ModelDefinition> _allModels = [];
@@ -494,7 +495,8 @@
     {
         try
         {
-            _scenarios = (await Store.ScenarioRevisionsAsync()).OrderByDescending(s => s.SavedAt).ToArray();
+            _allScenarios = await Store.AllScenarioRevisionsAsync();
+            _scenarios = [.. _allScenarios.Where(s => !Store.IsScenarioArchived(s.Id)).OrderByDescending(s => s.SavedAt)];
             _suites = await Store.ScenarioSuitesAsync();
             _registryModels = await Registry.ListAsync();
             _loadFailed = false;
@@ -687,9 +689,14 @@
         : EffectiveTargets.Count > MaxTargets ? "Check is off: tick at most 8 targets."
         : !BaselineOnly && _suite is null && _selected.Count == 0 ? "Check is off: tick at least one scenario or choose a suite."
         : !BaselineOnly && _suite is null && _selected.Count > MaxScenarios ? "Check is off: tick at most 32 scenarios."
+        : !BaselineOnly && ArchivedInSuite is { } archived ? $"Check is off: {archived} is archived. Unarchive it in Scenarios to run this suite."
         : WindowsError is not null ? "Check is off until the context windows are numbers from 256 to 2,097,152."
         : RepeatError is not null ? "Check is off until the repetitions are 1 to 10."
         : null;
+
+    /// <summary>The title of an archived scenario the chosen suite holds; the queue refuses such a suite.</summary>
+    private string? ArchivedInSuite => _suite is null ? null
+        : _allScenarios.FirstOrDefault(s => _suite.Revisions.Contains(s.Revision) && !_scenarios!.Contains(s))?.Title;
 
     private bool Blocked => _preview.Any(n => n.Blocker is not null);
 
@@ -709,7 +716,7 @@
             IncludeBaseline: _mode != "scenarios");
     }
 
-    /// <summary>The scenario revisions a plan names that are still listed (an archived one is decided by the job itself).</summary>
+    /// <summary>The scenario revisions a plan names that are still listed (the job refuses an archived one).</summary>
     private IReadOnlyList<ScenarioRevision> PlanScenarios(ScenarioPlan plan) =>
         [.. plan.Revisions.Select(id => _scenarios?.FirstOrDefault(s => s.Revision == id)).OfType<ScenarioRevision>()];
 

@@ -214,10 +214,10 @@ public sealed class ScenariosPageTests : IDisposable
         string body = Text(page, "scenario-archive-dialog");
         Assert.Contains("Archive \"Bakery\" with all 2 revisions?", body, StringComparison.Ordinal);
         Assert.Contains("revisions 1 and 2, the one open now included", body, StringComparison.Ordinal);
-        Assert.Contains("can no longer be added to a suite", body, StringComparison.Ordinal);
+        Assert.Contains("moves to Archived and cannot run until you unarchive it", body, StringComparison.Ordinal);
         Assert.Contains("The job that used it keeps its prompt, outputs, scores and reviews.", body, StringComparison.Ordinal);
-        Assert.Contains("keeps running the revision it holds", body, StringComparison.Ordinal);
-        Assert.Contains("This screen has no way to bring an archived scenario back.", body, StringComparison.Ordinal);
+        Assert.Contains("A saved suite that contains it cannot run while it is archived.", body, StringComparison.Ordinal);
+        Assert.Contains("Unarchive, under Archived in the list.", body, StringComparison.Ordinal);
         Assert.Equal("Archive all 2 revisions", Text(page, "scenario-archive-dialog-confirm").Trim());
 
         await page.Find("[data-testid=scenario-archive-dialog-cancel]").ClickAsync(new MouseEventArgs());
@@ -228,6 +228,17 @@ public sealed class ScenariosPageTests : IDisposable
         page.WaitForAssertion(() => Assert.Equal("Badge", Text(page, "scenario-name")));
         Assert.DoesNotContain(await _store.ScenarioRevisionsAsync(Ct), r => r.Title == "Bakery");
         Assert.Single(page.FindAll(".c-sc-list button"));
+
+        // Under Archived it is read only and cannot run; Unarchive brings it back.
+        await page.Find("[data-testid=scenarios-archived]").ClickAsync(new MouseEventArgs());
+        Assert.Equal("Bakery", Text(page, "scenario-name"));
+        Assert.NotNull(page.Find("[data-testid=scenario-archived]"));
+        Assert.Empty(page.FindAll("[data-testid=scenario-run]"));
+        await page.Find("[data-testid=scenario-unarchive]").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".c-sc-list button").Count));
+        Assert.Equal("Bakery", Text(page, "scenario-name"));
+        Assert.Empty(page.FindAll("[data-testid=scenarios-archived]")); // nothing is archived any more
+        Assert.Equal(3, (await _store.ScenarioRevisionsAsync(Ct)).Count);
     }
 
     [Fact]

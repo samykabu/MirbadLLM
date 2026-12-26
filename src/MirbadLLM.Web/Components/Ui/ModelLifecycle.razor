@@ -2,6 +2,7 @@
 @using MirbadLLM.Orchestration
 @using MirbadLLM.Orchestration.Multinode
 @using MirbadLLM.Orchestration.Nodes
+@using Microsoft.AspNetCore.Components.Authorization
 @implements IDisposable
 @inject IModelRuntime Runtime
 @inject IServiceProvider ServiceProvider
@@ -13,7 +14,8 @@
      is a toast on the page the user is on; Changed fires after every attempt and Deleted after a delete.
    - StartAsync and StopAsync act at once, with the over-memory "Start anyway?" dialog. The Models page and the
      Overview's own start dialog use them; they read IsBusy, IsQueued and Error.
-   Both go through the same held-model guard, per-node start queue and admission refusal. *@
+   - ClearModelErrorAsync takes a failed model's error out of its current state at once: nothing starts or stops.
+   Starts and stops go through the same held-model guard, per-node start queue and admission refusal. *@
 <ConfirmDialog @bind-Open="_forceOpen" Title="@($"Start {_forceName} anyway?")" ConfirmLabel="Start anyway" Destructive="true"
                OnConfirm="ForceStartAsync" TestId="force-start-dialog">
     <p data-testid="force-start-numbers">
@@ -260,6 +262,26 @@
     {
         Open(Ask.Delete, id, out _);
         return Task.CompletedTask;
+    }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>Clear error: the model reads Stopped again; its error stays in the audit log and in its logs.</summary>
+    public async Task ClearModelErrorAsync(string id)
+    {
+        string name = Models.FirstOrDefault(m => m.Id == id)?.ServedName ?? id;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(ServiceProvider, AuthenticationState);
+            if (await EvidenceCleanup.ClearModelErrorAsync(ServiceProvider, caller.Actor, id)) _toasts?.Ok($"Error of {name} cleared. It stays in the audit log.");
+            else _toasts?.Warn($"{name} has no error to clear any more.");
+        }
+        catch (RoleRequiredException ex)
+        {
+            _toasts?.Fail(ex.Message);
+        }
+
+        await Changed.InvokeAsync();
     }
 
     /// <summary>Restart…: "Restart X?" with the fit preview and the time clients get 503 (the Apply dialog, asked plainly).</summary>

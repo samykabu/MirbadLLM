@@ -268,6 +268,10 @@ public sealed class ModelJobServiceTests : IDisposable
         var suite = Assert.Single(await h.Store.ScenarioSuitesAsync(ct));
         Assert.Equal(saved.Id, suite.Id);
         var plan = suite.Plan([first.Id, second.Id], baseline);
+        var archived = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.QueueScenarioPlanAsync(plan, [], ct));
+        Assert.Contains("is archived. Unarchive it in Scenarios", archived.Message, StringComparison.Ordinal);
+        Assert.Empty(await h.Store.ScenarioJobsAsync(ct));
+        h.Store.UnarchiveScenario(revision.Id);
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.PreviewScenarioPlanAsync(plan with { Repetitions = 2 }, ct));
         var id = await h.Jobs.QueueScenarioPlanAsync(plan, [], ct);
         await h.Jobs.WhenIdleAsync().WaitAsync(ct);

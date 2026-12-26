@@ -166,6 +166,14 @@ public sealed class OverviewListsTests
         Assert.True(more.HasAttribute("data-activity-open"));
         Assert.Equal(["Fix", "Logs"], vision.QuerySelectorAll(".c-btns a").Select(a => a.TextContent).ToArray());
 
+        // Clear error is on the failed model only, and only where the page can clear it.
+        Assert.Empty(cut.FindAll("[data-testid^=needs-you-clear-]"));
+        string? asked = null;
+        cut.Render(p => p.Add(x => x.ClearError, (string id) => asked = id));
+        Assert.Single(cut.FindAll("[data-testid^=needs-you-clear-]"));
+        cut.Find("[data-testid=needs-you-clear-fake-vision]").Click();
+        Assert.Equal("fake-vision", asked);
+
         // A short cause is not clamped and has no "more".
         Assert.Empty(cut.FindAll("[data-testid=needs-you-more-node-demo-old]"));
         Assert.Equal("Recovery is waiting for demo-old to reconcile.", cut.Find($"[data-testid=needs-you-cause-job-{JobId:N}]").TextContent);

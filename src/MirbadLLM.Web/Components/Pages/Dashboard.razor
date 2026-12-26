@@ -162,7 +162,8 @@
         <div class="@CClass.Join("c-ov-v3", calm ? "c-ov-v3--calm" : null)" data-testid="overview-v3" data-layout="@(calm ? "calm" : "busy")">
             <div class="c-ov-o1">
                 <NeedsYouCard Items="_fleet.Attention" NodeId="@(Scoped ? _nodeId : null)" NodeName="@(Scoped ? SelectedNodeName : null)"
-                              Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now" />
+                              Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now"
+                              ClearError="@(id => _lifecycle?.ClearModelErrorAsync(id) ?? Task.CompletedTask)" />
             </div>
             <div class="c-ov-o2">@LoadCard()</div>
             <div class="c-ov-o3">@ModelsCard()</div>

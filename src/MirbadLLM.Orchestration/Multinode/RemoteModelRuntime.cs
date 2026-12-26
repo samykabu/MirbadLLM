@@ -211,6 +211,8 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         }
 
         await RefreshCacheAsync(id).ConfigureAwait(false);
+        _recovery?.ClearError(id, _cache.GetRuntime(id)); // stopped by hand or by a job: its last error is no longer its state
+        _cache.ErrorCleared(id);
     }
 
     // ---------------------------------------------------------------- launcher reads
@@ -921,7 +923,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         var changed = saved is { Container.PinnedImageId: not null, Placement: { } placed }
             ? ImageChange.Of(saved, (_cache.GetNode(placed.NodeId)?.Capabilities ?? (await _nodes.GetAsync(placed.NodeId, ct).ConfigureAwait(false))?.LastCapabilities)?.Images)
             : null;
-        if (runtime is null)
+        if (runtime is null || _recovery?.IsErrorCleared(runtime) == true)
         {
             return new ModelStatus(id, ModelState.Stopped) { ImageChanged = changed };
         }

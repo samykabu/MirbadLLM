@@ -507,6 +507,10 @@ public sealed record BenchmarkRun(
     bool Cancelled,
     TuningGoal? Preset = null)
 {
+    /// <summary>Left out of the default lists (<see cref="BenchmarkStore.SetRunArchivedAsync"/>); omitted from the file while false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Archived { get; init; }
+
     /// <summary>
     /// Data path of the load (design §6.5 item 5, <see cref="BenchmarkDataPaths"/>): <c>agent-mtls-loopback</c>,
     /// <c>agent-mtls-lan</c> or <c>direct</c>; null on runs recorded before it existed (direct).
@@ -899,6 +903,10 @@ public sealed record TuningRun(
     IReadOnlyList<string> Notes,
     int SchemaVersion = 1)
 {
+    /// <summary>Left out of the default lists (<see cref="BenchmarkStore.SetRunArchivedAsync"/>); omitted from the file while false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Archived { get; init; }
+
     /// <summary>Workload presets with the confirmation stage (search, then top-2 + baseline re-measured).</summary>
     public const int CurrentSchemaVersion = 2;
 

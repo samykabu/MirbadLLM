@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -372,6 +373,27 @@ public sealed class NodeMonitorTests
         }
     }
 
+    [Fact]
+    public async Task ClearErrorTakesTheFailureOutOfTheCurrentStateAuditsItAndASecondClearHasNothingToDo()
+    {
+        await using var env = await MonitorEnv.StartAsync();
+        await env.WaitForAsync(n => n.State == NodeState.Online, "Online");
+        await env.LaunchAsync("model-a");
+        await env.WaitForAsync(_ => env.Cache.GetRuntime("model-a")?.State == ModelState.Ready, "model-a Ready");
+        env.Agent.FailInstance("model-a", "CUDA out of memory");
+        await env.WaitForAsync(_ => env.Cache.GetRuntime("model-a")?.State == ModelState.Failed, "model-a Failed");
+        var audit = new MirbadLLM.UnitTests.Web.PerNodeApiTests.RecordingAuditLog();
+        await using var services = new ServiceCollection().AddSingleton(env.Recovery).AddSingleton<INodeStatusCache>(env.Cache).AddSingleton<IAuditLog>(audit).BuildServiceProvider();
+
+        Assert.True(await MirbadLLM.Web.EvidenceCleanup.ClearModelErrorAsync(services, "user:o", "model-a"));
+
+        Assert.Null(env.Cache.GetRuntime("model-a"));
+        Assert.False(await MirbadLLM.Web.EvidenceCleanup.ClearModelErrorAsync(services, "user:o", "model-a"));
+        Assert.Equal([(AuditActions.ModelClearError, AuditResults.Succeeded, "model-a"), (AuditActions.ModelClearError, AuditResults.Refused, "model-a")],
+            audit.Lines.Select(l => (l.Action, l.Result, l.ModelId!)));
+        Assert.Equal("1 error cleared: CUDA out of memory", audit.Lines[0].Detail); // the error stays in the history
+    }
+
     // ---- Fencing ----
 
     [Fact]
@@ -689,7 +711,7 @@ file sealed class MonitorEnv : IAsyncDisposable
             await env.Factory.RefreshAsync();
             env.Taps = new TapFactory(env.Factory);
             var options = new NodeMonitorOptions();
-            env.Cache = new NodeStatusCache(env.Taps, env.Identity, env.Clock, models, options: options);
+            env.Cache = new NodeStatusCache(env.Taps, env.Identity, env.Clock, models, options: options, errorCleared: env.Recovery.IsErrorCleared);
             env.Runner = new AgentOperationRunner(env.Taps, env.References, env.Registry, env.Clock);
             env.Monitor = new NodeMonitor(env.Registry, env.Cache, env.Clock, env.Runner, env.References, recovery: env.Recovery);
             if (start)

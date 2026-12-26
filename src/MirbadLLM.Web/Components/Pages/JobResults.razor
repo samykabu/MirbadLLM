@@ -14,7 +14,8 @@
    progress and the actions; the tabs carry counts: What failed (a job that failed, stopped part way or needs recovery,
    and the page opens on it, 4.25), Trials, Compare, Outputs, Baseline and All jobs, the one list of every job (4.16).
    A tab opens from the address (ObjectLinks.Job plus #<tab>), and #recover opens What failed at "What to do next".
-   Cancel, Retry restoration and Re-run keep the product's calls and ask first; nothing acts on load. *@
+   Cancel, Retry restoration and Re-run keep the product's calls and ask first, and so do Delete job… and Clear the board…;
+   nothing acts on load. *@
 
 <PageTitle>@(_selected is { } current ? $"{JobWords.Title(current)} · Evidence Board" : "Evidence Board") · MirbadLLM</PageTitle>
 
@@ -53,7 +54,7 @@
         <GridRow Fill="true">
             <Card Span="12" Label="Job not found" TestId="jobs-not-found">
                 <EmptyState Icon="search" Title="This job could not be found">
-                    <ChildContent>The link names job @JobKey, which is not among the @JobWords.Plural(_groups.Count(g => g.Job is not null), "saved job"). It may have been deleted with its suite.</ChildContent>
+                    <ChildContent>The link names job @JobKey, which is not among the @JobWords.Plural(_groups.Count(g => g.Job is not null), "saved job"). It may have been deleted.</ChildContent>
                     <Actions>
                         <ActionButton Kind="ButtonKind.Primary" Icon="archive" Href="@ObjectLinks.AllJobs">All jobs</ActionButton>
                         <ActionButton Href="@ObjectLinks.EvaluateSummary">Summary</ActionButton>
@@ -122,6 +123,8 @@
                     {
                         <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="job-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
                     }
+                    <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="trash" OnClick="() => AskDeleteAsync(job)" aria-haspopup="dialog"
+                                  TestId="job-delete">@(job.Job is null ? "Delete records…" : "Delete job…")</ActionButton>
                 </div>
             </div>
             <div class="c-o2">
@@ -265,6 +268,8 @@
             }
         </ConfirmDialog>
     }
+
+    <EvidenceDelete @ref="_delete" Deleted="OnDeletedAsync" />
 </CPage>
 
 @code {
@@ -285,6 +290,7 @@
     private string? _tabFor;
     private string? _hashRead;
     private bool _loadFailed, _cancelOpen, _retryOpen, _rerunOpen;
+    private EvidenceDelete? _delete;
     private DateTimeOffset? _readAt;
     private IReadOnlyList<(string Name, bool? Fits, string Message)>? _fits;
     private IReadOnlyList<ScenarioPreflight>? _rerunPreview;
@@ -387,7 +393,7 @@
         {
             var jobs = await Store.ScenarioJobsAsync();
             var runs = await Store.ScenarioExecutionsAsync();
-            _revisions = await Store.ScenarioRevisionsAsync();
+            _revisions = await Store.AllScenarioRevisionsAsync();
             var publications = await Store.PublicationsAsync();
             _models = (await Registry.ListAsync()).ToDictionary(m => m.Id, StringComparer.Ordinal);
             // A standalone sweep is live only while a benchmark job on its model runs that started no later than it did:
@@ -531,6 +537,22 @@
 
     // ------------------------------------------------------------------ actions
 
+    private Task AskDeleteAsync(JobGroup group) =>
+        _delete!.AskAsync(group.Job is { } job ? new EvidenceTarget(EvidenceKind.Job, job.Id) : new EvidenceTarget(EvidenceKind.Standalone), JobWords.Title(group));
+
+    private async Task OnDeletedAsync(EvidenceTarget target)
+    {
+        await Refresh();
+        if (!string.IsNullOrWhiteSpace(JobKey) && _selected is null)
+        {
+            Nav.NavigateTo(ObjectLinks.AllJobs, replace: true); // the address named what is gone
+        }
+        else
+        {
+            ReadTab();
+        }
+    }
+
     private bool CanRetry(JobGroup job) =>
         job.Job is { Restoration: JobRecovery.RecoveryRequired } saved && !Jobs.IsScenarioPlanRunning(saved.Id);
 
@@ -620,7 +642,6 @@
 
         var plan = saved.Plan with { ModelIds = [.. lacking.Select(m => m.ModelId)], IncludeBaseline = false };
         var scenarios = _revisions.Where(r => plan.Revisions.Contains(r.Revision)).ToList();
-        // shortcut: archived revisions are not in _revisions, so their trials are left out of the count; the queue still runs them.
         int trials = lacking.Sum(m => _models.GetValueOrDefault(m.ModelId) is { } model
             ? ModelJobService.PlanScenarioTarget(model, plan, scenarios).Trials
             : m.Scenarios.Sum(s => s.Cells.Count));
@@ -986,6 +1007,8 @@
                         }
                     </select>
                     <span class="c-right" data-testid="jobs-count">@JobWords.Plural(filtered.Count(g => g.Job is not null), "job")@(model is null ? "" : $" with {ModelName(model)}") · newest first</span>
+                    <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="jobs-clear-board"
+                                  OnClick="@(() => _delete!.AskAsync(new EvidenceTarget(EvidenceKind.Board), "the Evidence Board"))">Clear the board…</ActionButton>
                 </Tools>
                 <ChildContent>
                     <Region Status="@(filtered.Count == 0 ? RegionStatus.NoMatch : RegionStatus.Ready)" TestId="jobs-list">
@@ -1019,7 +1042,7 @@
                         </NoMatch>
                         <ChildContent>
                             <table class="c-tbl" aria-label="Every job, newest first">
-                                <thead><tr><th>Job</th><th>State</th><th>Trials<small>and what stopped it</small></th><th>Serving restoration</th><th class="c-p2">Published<small>of done trials</small></th></tr></thead>
+                                <thead><tr><th>Job</th><th>State</th><th>Trials<small>and what stopped it</small></th><th>Serving restoration</th><th class="c-p2">Published<small>of done trials</small></th><th class="c-min" aria-label="Delete"></th></tr></thead>
                                 <tbody>
                                     @foreach (var g in Pager.Slice(filtered, _page, _size, 8))
                                     {
@@ -1047,6 +1070,8 @@
                                             <td><StateBadge Text="@restoration.Word" Tone="@restoration.Tone" Icon="@restoration.Icon" TestId="@($"job-restoration-{g.Key}")" />
                                                 <span class="c-sub">@g.SettledModels of @g.Models.Count settled</span></td>
                                             <td class="c-p2">@g.Models.Sum(m => m.PublishedTrials) of @g.TrialsDone</td>
+                                            <td class="c-act"><ActionButton Needs="UserRole.Operator" Small="true" Icon="trash" OnClick="() => AskDeleteAsync(g)" aria-haspopup="dialog"
+                                                                            Label="@($"Delete {JobWords.Title(g)}")" TestId="@($"job-delete-{g.Key}")">Delete…</ActionButton></td>
                                         </tr>
                                     }
                                 </tbody>

@@ -78,9 +78,10 @@ public sealed class EvidenceBoardPageTests : IDisposable
         if (Directory.Exists(_dataPath)) Directory.Delete(_dataPath, recursive: true);
     }
 
-    private BunitContext Page(string address, Dictionary<string, string?>? config = null, HttpMessageHandler? http = null)
+    private BunitContext Page(string address, Dictionary<string, string?>? config = null, HttpMessageHandler? http = null, UserRole? role = null)
     {
         var ctx = new BunitContext();
+        if (role is { } signedIn) ctx.SignIn(signedIn);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddSingleton<IModelRegistry>(_registry);
         ctx.Services.AddSingleton(_jobs);
@@ -110,6 +111,60 @@ public sealed class EvidenceBoardPageTests : IDisposable
         };
 
     private static string Text(IRenderedComponent<JobResults> page, string testId) => page.Find($"[data-testid={testId}]").TextContent;
+
+    [Fact]
+    public async Task DeleteJob_CountsWhatGoes_DeletesNothingBeforeTheConfirm_AndLeavesTheGoneJobsAddress()
+    {
+        var job = Job("Completed", "Verified");
+        var other = Job("Completed", "Verified");
+        await _store.SaveScenarioJobAsync(job);
+        await _store.SaveScenarioJobAsync(other);
+        await _store.SaveExecutionAsync(Execution(job.Id, Alpha, First, [Ok(4096, 1), Ok(4096, 2)]));
+        using var ctx = Page($"jobs?job={job.Id:N}");
+        var page = ctx.Render<JobResults>();
+
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=job-delete]")));
+        await page.ClickAtAsync("[data-testid=job-delete]");
+        page.WaitForAssertion(() => Assert.Equal("1 result, 2 evidence items, 1 job", Text(page, "evidence-delete-goes").Trim()));
+        Assert.Equal(2, (await _store.ScenarioJobsAsync(TestContext.Current.CancellationToken)).Count);
+
+        await page.ClickAtAsync("[data-testid=evidence-delete-dialog-confirm]");
+        page.WaitForAssertion(() => Assert.DoesNotContain(job.Id.ToString("N"), ctx.Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal));
+        Assert.Equal(other.Id, Assert.Single(await _store.ScenarioJobsAsync(TestContext.Current.CancellationToken)).Id);
+    }
+
+    [Fact]
+    public async Task ClearTheBoard_SaysWhatStays_AndARunningJobCannotBeDeleted()
+    {
+        var running = Job("Queued", "Waiting");
+        var done = Job("Completed", "Verified");
+        await _store.SaveScenarioJobAsync(running);
+        await _store.SaveScenarioJobAsync(done);
+        using var ctx = Page($"jobs?job={done.Id:N}#all");
+        var page = ctx.Render<JobResults>();
+
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=jobs-clear-board]")));
+        await page.ClickAtAsync($"[data-testid=job-delete-{running.Id:N}]");
+        page.WaitForAssertion(() => Assert.Equal("Off: it is running or waits for recovery.", Text(page, "evidence-delete-dialog-why").Trim()));
+        Assert.True(page.Find("[data-testid=evidence-delete-dialog-confirm]").HasAttribute("disabled"));
+
+        await page.ClickAtAsync("[data-testid=jobs-clear-board]");
+        page.WaitForAssertion(() => Assert.Contains("1 running or waiting for recovery", Text(page, "evidence-delete-kept"), StringComparison.Ordinal));
+        await page.ClickAtAsync("[data-testid=evidence-delete-dialog-confirm]");
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"[data-testid=job-{done.Id:N}]")));
+        Assert.Equal(running.Id, Assert.Single(await _store.ScenarioJobsAsync(TestContext.Current.CancellationToken)).Id);
+    }
+
+    [Fact]
+    public async Task AViewer_SeesNoDeleteOnTheBoard()
+    {
+        var done = Job("Completed", "Verified");
+        await _store.SaveScenarioJobAsync(done);
+        using var ctx = Page($"jobs?job={done.Id:N}#all", role: UserRole.Viewer);
+        var page = ctx.Render<JobResults>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find($"[data-testid=job-{done.Id:N}]")));
+        Assert.Empty(page.FindAll($"button[data-testid=job-delete], button[data-testid=jobs-clear-board], button[data-testid=job-delete-{done.Id:N}]"));
+    }
 
     [Fact]
     public async Task AFailedJob_OpensOnWhatFailed_AndTheAddressOpensATab()

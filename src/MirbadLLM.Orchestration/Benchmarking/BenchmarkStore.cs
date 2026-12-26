@@ -33,12 +33,20 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
         return WriteAsync(Path.Combine(_root, "tuning", run.ModelId), run.Id, run, ct);
     }
 
-    /// <summary>Newest first.</summary>
-    public Task<IReadOnlyList<BenchmarkRun>> ListBenchmarksAsync(string modelId, CancellationToken ct = default) =>
+    /// <summary>Newest first, without the archived ones.</summary>
+    public async Task<IReadOnlyList<BenchmarkRun>> ListBenchmarksAsync(string modelId, CancellationToken ct = default) =>
+        [.. (await ListAllBenchmarksAsync(modelId, ct).ConfigureAwait(false)).Where(r => !r.Archived)];
+
+    /// <summary>Newest first, without the archived ones.</summary>
+    public async Task<IReadOnlyList<TuningRun>> ListTuningAsync(string modelId, CancellationToken ct = default) =>
+        [.. (await ListAllTuningAsync(modelId, ct).ConfigureAwait(false)).Where(r => !r.Archived)];
+
+    /// <summary>Newest first, archived ones included.</summary>
+    public Task<IReadOnlyList<BenchmarkRun>> ListAllBenchmarksAsync(string modelId, CancellationToken ct = default) =>
         ReadAllAsync<BenchmarkRun>(Path.Combine(_root, "benchmarks", Safe(modelId)), ct);
 
-    /// <summary>Newest first.</summary>
-    public Task<IReadOnlyList<TuningRun>> ListTuningAsync(string modelId, CancellationToken ct = default) =>
+    /// <summary>Newest first, archived ones included.</summary>
+    public Task<IReadOnlyList<TuningRun>> ListAllTuningAsync(string modelId, CancellationToken ct = default) =>
         ReadAllAsync<TuningRun>(Path.Combine(_root, "tuning", Safe(modelId)), ct);
 
     /// <summary>
@@ -70,13 +78,21 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
         }
 
         string path = Path.Combine(_root, kind, modelId, runId + ".json");
-        if (!File.Exists(path))
+        EvidenceGate.Wait();
+        try
         {
-            return false;
-        }
+            if (!File.Exists(path))
+            {
+                return false;
+            }
 
-        File.Delete(path);
-        return true;
+            File.Delete(path);
+            return true;
+        }
+        finally
+        {
+            EvidenceGate.Release();
+        }
     }
 
     /// <summary>A single file or folder name that stays inside its folder: no separator, no "..", no reserved character.</summary>

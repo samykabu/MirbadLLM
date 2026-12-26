@@ -73,6 +73,7 @@ public sealed partial class ModelJobService
         if (scenarios.Count is < 1 or > 32 || models.Count is < 1 or > 8 || windows.Count is < 1 or > 8 ||
             windows.Any(n => n is < 256 or > 2097152) || repetitions is < 1 or > 10)
             throw new ArgumentException("Choose 1–32 scenarios, 1–8 models, 1–8 windows between 256 and 2097152 tokens, and 1–10 repetitions.");
+        store.RequireRunnable(scenarios, [.. scenarios.Select(s => s.Revision)]);
         var targets = new List<ModelDefinition>();
         foreach (string id in models.Distinct(StringComparer.Ordinal))
         {

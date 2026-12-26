@@ -286,7 +286,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<IModelRegistry>(),
                 sp.GetRequiredService<ILogger<NodeStatusCache>>(),
                 options: null,
-                degradedReason: trust.PendingReason);
+                degradedReason: trust.PendingReason,
+                errorCleared: sp.GetRequiredService<ModelRecoveryState>().IsErrorCleared);
         });
         services.AddSingleton<INodeStatusCache>(sp => sp.GetRequiredService<NodeStatusCache>());
 

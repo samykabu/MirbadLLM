@@ -805,6 +805,11 @@ public sealed partial class ModelJobService(
             throw new InvalidOperationException($"Tuning run '{runId}' belongs to model '{run.ModelId}', not '{modelId}'.");
         }
 
+        if (run.Archived)
+        {
+            throw new InvalidOperationException($"Tuning run '{runId}' is archived. Unarchive it in Saved runs to apply one of its candidates.");
+        }
+
         var candidate = run.Candidates.FirstOrDefault(c => c.Index == candidateIndex)
             ?? throw new KeyNotFoundException($"Tuning run '{runId}' has no candidate at index {candidateIndex}.");
 

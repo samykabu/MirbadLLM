@@ -416,12 +416,12 @@
             string[] tuned = record.Source.Split('/');
             if (benchmark is ["benchmark", var model, var runId])
             {
-                if (!benchmarks.TryGetValue(model, out var runs)) benchmarks[model] = runs = await Store.ListBenchmarksAsync(model);
+                if (!benchmarks.TryGetValue(model, out var runs)) benchmarks[model] = runs = await Store.ListAllBenchmarksAsync(model);
                 rows.Add(RunRow(record, model, runId, "Benchmark", runs.FirstOrDefault(r => r.Id == runId)?.StartedAt));
             }
             else if (tuned is ["tuning", var tunedModel, var tunedId])
             {
-                if (!tuning.TryGetValue(tunedModel, out var runs)) tuning[tunedModel] = runs = await Store.ListTuningAsync(tunedModel);
+                if (!tuning.TryGetValue(tunedModel, out var runs)) tuning[tunedModel] = runs = await Store.ListAllTuningAsync(tunedModel);
                 rows.Add(RunRow(record, tunedModel, tunedId, "Tuning run", runs.FirstOrDefault(r => r.Id == tunedId)?.StartedAt));
             }
             else if (record.ScenarioTrial is (var executionId, var window, var repetition))

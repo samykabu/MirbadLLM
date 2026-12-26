@@ -80,7 +80,8 @@ internal static partial class ScenarioHistoryFiles
                 if (!selected.ContainsKey($"scenario-executions/{ballot.Run:N}.json") ||
                     ballot.Opponent is { } opponent && !selected.ContainsKey($"scenario-executions/{opponent:N}.json")) continue;
             }
-            else if (!scenarioIds.Contains(Guid.ParseExact(Path.GetFileName(path), "N"))) continue;
+            // A deleted built-in scenario has only its mark; without it the restored controller would install it again.
+            else if (Guid.ParseExact(Path.GetFileName(path), "N") is var archived && !scenarioIds.Contains(archived) && ScenarioCatalog.Find(archived) is null) continue;
             Add([entry]);
         }
         return (selected.Values.ToArray(), candidates.Count - selected.Count - active.Count + inaccessibleDirectories, active.Count);

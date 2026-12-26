@@ -13,8 +13,10 @@ public sealed partial class ModelRecoveryState
 {
     private readonly string? _path;
     private readonly string? _pausePath;
+    private readonly string? _clearedPath;
     private readonly int _crashLimit;
     private readonly Dictionary<string, CrashRestart> _crashes = new(StringComparer.Ordinal);
+    private Dictionary<string, string>? _cleared;
     private readonly IMaintenanceMode? _maintenance;
     private readonly ILogger _logger;
     private readonly Lock _gate = new();
@@ -30,6 +32,7 @@ public sealed partial class ModelRecoveryState
         ArgumentNullException.ThrowIfNull(options);
         _path = string.IsNullOrEmpty(options.Value.DataPath) ? null : Path.Combine(options.Value.DataPath, "running-models.json");
         _pausePath = string.IsNullOrEmpty(options.Value.DataPath) ? null : Path.Combine(options.Value.DataPath, "restart-pauses.json");
+        _clearedPath = string.IsNullOrEmpty(options.Value.DataPath) ? null : Path.Combine(options.Value.DataPath, "cleared-errors.json");
         _crashLimit = Math.Max(1, options.Value.CrashRestartLimit);
         _maintenance = maintenance;
         _logger = (ILogger?)logger ?? NullLogger.Instance;
@@ -85,6 +88,15 @@ public sealed partial class ModelRecoveryState
                 pending.ExceptWith(stopped);
                 pending.ExceptWith(active); // Instances adopted after an agent restart need no new launch.
                 running.UnionWith(pending);
+
+                // The node came back without the model: its last error is no longer the model's state. A model that is
+                // still being restarted keeps its count, unless the node itself restarted.
+                LoadPauses();
+                foreach (var crash in _crashes.Values.Where(c => c.NodeId == node.NodeId && (c.Paused || previous?.BootId != node.BootId) &&
+                    node.Runtimes.All(r => r.ModelId != c.ModelId)).ToArray())
+                {
+                    ResetCrashes(crash.ModelId);
+                }
             }
             else
             {
@@ -213,6 +225,73 @@ public sealed partial class ModelRecoveryState
                 SavePauses();
             }
         }
+    }
+
+    /// <summary>
+    /// Forgets a model's crashes and, when its instance still reads Failed, hides that one failure from the current state.
+    /// Another failure, of a new instance or after another restart of this one, shows again.
+    /// </summary>
+    public void ClearError(string modelId, NodeModelRuntime? current)
+    {
+        lock (_gate)
+        {
+            ResetCrashes(modelId);
+            if (current is { State: ModelState.Failed })
+            {
+                Cleared()[modelId] = FailureKey(current);
+                try
+                {
+                    if (_clearedPath is not null)
+                    {
+                        WriteAtomically(_clearedPath, Cleared());
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    ClearedUnavailable(_logger, ex, _clearedPath);
+                }
+            }
+        }
+    }
+
+    /// <summary>True when <see cref="ClearError"/> cleared exactly this failure.</summary>
+    public bool IsErrorCleared(NodeModelRuntime runtime)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        if (runtime.State != ModelState.Failed)
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            return Cleared().GetValueOrDefault(runtime.ModelId) == FailureKey(runtime);
+        }
+    }
+
+    private static string FailureKey(NodeModelRuntime runtime) => runtime.InstanceId is { Length: > 0 } instance
+        ? $"{runtime.NodeId}/{instance}/{runtime.RestartCount}"
+        : $"{runtime.NodeId}/{runtime.Since:O}/{runtime.Error}";
+
+    private Dictionary<string, string> Cleared()
+    {
+        if (_cleared is null)
+        {
+            _cleared = new(StringComparer.Ordinal);
+            try
+            {
+                if (_clearedPath is not null && File.Exists(_clearedPath))
+                {
+                    _cleared = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_clearedPath), MasterStateJson.Options) ?? _cleared;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                ClearedUnavailable(_logger, ex, _clearedPath); // Cleared errors show again and can be cleared again.
+            }
+        }
+
+        return _cleared;
     }
 
     /// <summary>The boot id a fleet recovery seeds with (<see cref="WriteSeed"/>); no agent ever reports it.</summary>
@@ -376,6 +455,9 @@ public sealed partial class ModelRecoveryState
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Cannot read or persist the paused automatic restarts in {Path}; paused models are retried again after a controller restart.")]
     private static partial void PausesUnavailable(ILogger logger, Exception exception, string? path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cannot read or persist the cleared model errors in {Path}; they show again after a controller restart.")]
+    private static partial void ClearedUnavailable(ILogger logger, Exception exception, string? path);
 
     private sealed record Entry(string NodeUid, string BootId, HashSet<string> Running, HashSet<string> Pending, HashSet<string> Stopped);
 }
