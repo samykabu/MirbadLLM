@@ -28,7 +28,9 @@ docker compose -p mirbad-speech -f deploy/speech/compose.yaml up -d --wait
 docker compose -p mirbadllm -f deploy/compose.multinode.yaml -f deploy/speech/controller.yaml up -d --no-deps --wait master
 ```
 
-Keep the second compose file on subsequent controller upgrades. The worker has no published
+Set `MIRBADLLM_SPEECH_ENABLED=1` in the host deployment env file for
+`ci-deploy-multinode.sh` to keep the overlay on upgrades. For manual upgrades keep the
+second compose file. The worker has no published
 ports. Use a trusted HTTPS reverse proxy for remote clients. Keep the token on the application
 server. To roll back, redeploy the previous controller image and original environment without
 the overlay, then stop the speech Compose project.
