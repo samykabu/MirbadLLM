@@ -1,0 +1,33 @@
+# Use with the multinode controller. The worker has no published host port.
+services:
+  speech:
+    image: palashdeb/omnivoice-studio@sha256:ebc9d0ac672757e61af7a1e218a3effc77365fc21f56935cf3deee9ed05ea481
+    container_name: mirbad-speech
+    entrypoint: ["python3", "-m", "uvicorn", "server:app", "--host", "0.0.0.0", "--port", "9000", "--limit-concurrency", "12", "--no-access-log"]
+    restart: unless-stopped
+    user: "1000:1000"
+    gpus: all
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,size=2g"]
+    shm_size: 1g
+    environment:
+      HOME: /tmp
+      HF_HUB_OFFLINE: "1"
+      PYTHONPATH: /app:/worker
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./models:/models:ro
+      - ./server.py:/worker/server.py:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+    networks: [audio]
+networks:
+  audio:
+    external: true
+    name: mirbad-audio

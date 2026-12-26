@@ -5,6 +5,9 @@ namespace MirbadLLM.Router;
 /// <summary>Router limits, bound from <c>MirbadLLM:Router</c> (design §7.2 "Bounded resources").</summary>
 public sealed class RouterOptions
 {
+    /// <summary>Optional private, fixed speech worker origin. Never taken from an inference request.</summary>
+    public Uri? SpeechEndpoint { get; set; }
+
     /// <summary>Configuration section.</summary>
     public const string SectionName = "MirbadLLM:Router";
 

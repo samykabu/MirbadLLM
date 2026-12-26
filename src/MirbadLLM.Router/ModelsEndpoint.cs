@@ -37,7 +37,15 @@ internal static class ModelsEndpoint
                 ? new ModelListStableName(stable.Name.Mode.ToString().ToLowerInvariant(), [.. stable.Targets.Select(t => t.Label)])
                 : null,
         }).ToArray();
+        if (SpeechProxy.Endpoint(context) is { } endpoint && await SpeechProxy.ReadyAsync(context, endpoint, ct))
+        {
+            data = [.. data, Audio("qwen3-asr-0.6b", true), Audio("harf-arabic", false)];
+        }
         return Results.Json(new ModelListResponse("list", data));
+
+        static ModelListEntry Audio(string name, bool asr) => new(name, "model", 0, "mirbadllm", null,
+            new ModelListCapabilities(false, false, false, false, false, asr, !asr), null, null,
+            Voices: asr ? null : ["sy", "sa"]);
 
         ModelListEntry Entry(ServedModel m)
         {
@@ -130,7 +138,8 @@ internal static class ModelsEndpoint
         [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListCapabilities? Capabilities,
         [property: JsonPropertyName("default_reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultReasoningEffort,
         [property: JsonPropertyName("mirbad"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListQualification? Qualification,
-        [property: JsonPropertyName("stable_name"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListStableName? StableName = null);
+        [property: JsonPropertyName("stable_name"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListStableName? StableName = null,
+        [property: JsonPropertyName("voices"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Voices = null);
 
     private sealed record ModelListStableName(
         [property: JsonPropertyName("mode")] string Mode,
@@ -155,5 +164,7 @@ internal static class ModelsEndpoint
         [property: JsonPropertyName("embeddings")] bool Embeddings,
         [property: JsonPropertyName("tool_calling")] bool ToolCalling,
         [property: JsonPropertyName("vision")] bool Vision,
-        [property: JsonPropertyName("reranking"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Reranking);
+        [property: JsonPropertyName("reranking"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Reranking,
+        [property: JsonPropertyName("transcription"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Transcription = false,
+        [property: JsonPropertyName("speech"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Speech = false);
 }

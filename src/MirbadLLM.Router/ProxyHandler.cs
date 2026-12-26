@@ -68,6 +68,13 @@ internal static partial class ProxyHandler
             return;
         }
 
+        if (path is "audio/transcriptions" or "audio/speech" &&
+            SpeechProxy.Endpoint(context) is { } speech)
+        {
+            await SpeechProxy.ForwardAsync(context, speech, path, body, httpClientFactory, ct);
+            return;
+        }
+
         // A route that speaks another API (OllamaApi) turns the body, read above under the upload budget, into its /v1 form.
         if (context.Features.Get<IProxyRequestTranslation>() is { } translation)
         {

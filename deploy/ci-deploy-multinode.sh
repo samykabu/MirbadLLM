@@ -50,7 +50,8 @@ run() {
   fi
 }
 step() { echo "==> $*"; }
-compose() { run env MIRBADLLM_IMAGE="$1" MIRBADLLM_AGENT_IMAGE="$2" MIRBADLLM_REVISION="${sha:0:12}" docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "${@:3}"; }
+speech_files=()
+compose() { run env MIRBADLLM_IMAGE="$1" MIRBADLLM_AGENT_IMAGE="$2" MIRBADLLM_REVISION="${sha:0:12}" docker compose -f "$COMPOSE_FILE" "${speech_files[@]}" --env-file "$ENV_FILE" "${@:3}"; }
 have_docker() { command -v docker >/dev/null 2>&1; }
 # Read-only, so it runs in dry-run mode too when Docker is there.
 inspect() { have_docker || return 0; docker inspect --type container "$@" 2>/dev/null || true; }
@@ -94,6 +95,11 @@ for key in $( { [ -r "$ENV_FILE" ] && grep -oE '^SPARK_SERVE_[A-Z0-9_]+' "$ENV_F
   if [ -n "${!key:-}" ]; then export "$new=${!key}"; else export "$new=$(env_value "$key")"; fi
 done
 [ -z "$legacy_keys" ] || echo "::warning::The env file uses pre-rename keys (read as MIRBADLLM_*; rename them):$legacy_keys"
+
+# Attach the master to the private worker network only on speech-enabled installations.
+if [ "${MIRBADLLM_SPEECH_ENABLED:-$(env_value MIRBADLLM_SPEECH_ENABLED)}" = 1 ]; then
+  speech_files=(-f deploy/speech/controller.yaml)
+fi
 
 # Bind sources: the pre-rename folder when only it exists (the defaults of compose.multinode.yaml otherwise).
 for pair in DATA:data BACKUPS:backups MODELS:models CACHE:cache; do
