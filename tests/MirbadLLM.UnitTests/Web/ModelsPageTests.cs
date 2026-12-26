@@ -1,4 +1,5 @@
 using Bunit;
+using MirbadLLM.Router;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -64,6 +65,73 @@ public sealed class ModelsPageTests
 
     private static ModelKpis Kpis(ModelMetrics load) =>
         new(load, 0, null, null, null, null, null, null, 0, new Dictionary<string, double>(), 0);
+
+    [Fact]
+    public async Task SpeechRows_UsePrivateWorkerAndKeepBusyWeightsOutOfEviction()
+    {
+        var runtime = new FakeModelRuntime();
+        using var ctx = Context(runtime, models: [MakeModel("chat")]);
+        var epoch = Guid.NewGuid();
+        bool loaded = false, online = true;
+        var posts = new List<string>();
+        using var handler = new Router.Fakes.FakeUpstreamHandler
+        {
+            Handler = (request, _) =>
+            {
+                var path = request.RequestUri!.AbsolutePath;
+                if (path == "/scheduler/state")
+                {
+                    if (!online) throw new HttpRequestException();
+                    var live = new List<object> { new { key = "harf-sa", epoch, gib = 1.9, age = 1, busy = true } };
+                    if (loaded) live.Add(new { key = "harf-sy", epoch, gib = 1.85, age = 7, busy = false });
+                    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                        { Content = System.Net.Http.Json.JsonContent.Create(live) });
+                }
+                Assert.Equal(HttpMethod.Post, request.Method);
+                posts.Add(path);
+                if (path == "/scheduler/load/harf-sy") loaded = true;
+                else if (path == $"/scheduler/unload/harf-sy/{epoch:D}") loaded = false;
+                else return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Conflict));
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NoContent));
+            },
+        };
+        ctx.Services.AddHttpClient("speech").ConfigurePrimaryHttpMessageHandler(() => handler);
+        ctx.Services.Configure<RouterOptions>(o => { o.SpeechEndpoint = new Uri("http://worker/"); o.SpeechNodeId = "dgx"; });
+        ctx.Services.AddSingleton(TimeProvider.System);
+        ctx.Services.AddSingleton<SpeechMemory>();
+        var cut = ctx.Render<Models>();
+        string sy = "[data-testid='start-speech-harf-sy']";
+        cut.WaitForElement(sy, Wait);
+        Assert.Contains("4 models", Text(cut, "models-count"), StringComparison.Ordinal);
+        Assert.Contains("In use", Text(cut, "models-row-speech-harf-sa"), StringComparison.Ordinal);
+        Assert.Contains("audio request", WhyOff(cut, "stop-speech-harf-sa"), StringComparison.Ordinal);
+        var worker = ctx.Services.GetRequiredService<SpeechMemory>();
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        Assert.Empty(await worker.ListAsync(ct));
+        var asr = (await worker.InventoryAsync(ct)).Single(c => c.Voice is null);
+        using (RoleGate.Enter(UserRole.Viewer))
+            await Assert.ThrowsAsync<RoleRequiredException>(() => worker.ChangeAsync(asr, true, "test", ct));
+        Assert.Empty(posts);
+        await cut.InvokeAsync(() => cut.Find("#models-find-input").InputAsync(new ChangeEventArgs { Value = "harf-arabic" }));
+        Assert.Equal(2, cut.FindAll("[data-testid^=models-row-]").Count);
+        cut.ClickAt(sy);
+        cut.ClickAt("[data-testid=speech-dialog-cancel]");
+        Assert.Empty(posts);
+        cut.ClickAt(sy);
+        cut.ClickAt("[data-testid=speech-confirm]");
+        cut.WaitForElement("[data-testid=stop-speech-harf-sy]", Wait);
+        Assert.Contains("GiB loaded", Text(cut, "models-row-speech-harf-sy"), StringComparison.Ordinal);
+        Assert.Equal(1.85, Assert.Single(await worker.ListAsync(ct)).Model.MemoryBudgetGiB);
+        cut.ClickAt("[data-testid=stop-speech-harf-sy]");
+        cut.ClickAt("[data-testid=speech-confirm]");
+        cut.WaitForElement(sy, Wait);
+        Assert.Equal(["/scheduler/load/harf-sy", $"/scheduler/unload/harf-sy/{epoch:D}"], posts);
+        Assert.Empty(runtime.StartCalls);
+        Assert.Empty(runtime.StopCalls);
+        online = false;
+        Assert.All(await worker.InventoryAsync(ct), entry => Assert.False(entry.Online));
+        Assert.Empty(await worker.ListAsync(ct));
+    }
 
     [Fact]
     public void SeveralStarts_ShowQueued_AllowCancel_AndStartInNodeOrder()

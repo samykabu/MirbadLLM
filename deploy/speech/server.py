@@ -73,6 +73,15 @@ def state():
     return pool.state()
 
 
+@app.post("/scheduler/load/{key}")
+def load(key: str):
+    if key not in pool.loaders:
+        raise HTTPException(404, "Unknown speech checkpoint")
+    # Use the same reservation, GPU lock and last-use clock as a real audio request.
+    with pool.use(key):
+        return Response(status_code=204)
+
+
 @app.post("/scheduler/unload/{key}/{epoch}")
 def unload(key: str, epoch: str):
     return Response(status_code=204 if pool.unload(key, epoch) else 409)

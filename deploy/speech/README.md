@@ -26,6 +26,26 @@ at a time. Do not run it against a busy production node.
 docker compose -f deploy/speech/compose.yaml run --rm -T --no-deps --entrypoint python3 speech - < deploy/speech/check_cuda.py
 ```
 
+## Dashboard
+
+When the speech endpoint and node are configured, **Models** lists Qwen3 ASR 0.6B,
+Harf Syrian and Harf Saudi. Filter by the `speech`, `asr` or `tts` tag, or search
+for `harf-arabic` to see both voices. The budget column shows the reservation for
+startup. The loaded figure is the worker's measured tensor allocation.
+
+An Operator can start a checkpoint without sending audio. This uses the same agent
+reservation as a cold request. If memory is too low, free space and try again.
+Stop unloads just that checkpoint. A request that uses the model after the dialog
+opens invalidates the stop. A later request can load it again. Unknown means the
+inventory could not be read. A stopped model remains available through the API.
+
+The worker owns the fixed model files. Manage the files and idle interval through
+the deployment. Keep the controller, agent and worker on matching releases. After
+upgrading the controller and agent, copy the release's `deploy/speech/server.py`
+and `speech_pool.py` to the worker Compose directory. With the worker idle, run
+`docker compose -p mirbad-speech up -d --no-deps --force-recreate --wait speech`
+there. A controller-only upgrade leaves an old worker without the Start route.
+
 ## Installation
 
 Use an ARM64 GPU host with Docker Compose GPU support and the NVIDIA container runtime.

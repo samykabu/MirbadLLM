@@ -198,7 +198,14 @@
                                         <tr class="c-group"><td colspan="11" data-testid="@testId">@label · @inGroup@(rows.Count < inGroup ? $" · {rows.Count} on this page" : "")</td></tr>
                                         @foreach (var row in rows)
                                         {
-                                            @RowOf(row, row.Definition.Id == pageRows[0].Definition.Id)
+                                            @if (row.Speech is { } speech)
+                                            {
+                                                @SpeechRow(speech)
+                                            }
+                                            else
+                                            {
+                                                @RowOf(row, row.Definition.Id == pageRows[0].Definition.Id)
+                                            }
                                         }
                                     }
                                 </tbody>
@@ -210,13 +217,28 @@
         }
     </GridRow>
 </div>
+@if (_askedSpeech is { } asked)
+{
+    string action = asked.Resident is null ? "Start" : "Stop";
+    <ConfirmDialog @bind-Open="_speechOpen" Title="@($"{action} {asked.Definition.ServedName}?")" ConfirmLabel="@action"
+                   Action="ChangeSpeechAsync" Destructive="@(asked.Resident is not null)" TestId="speech-dialog" ConfirmTestId="speech-confirm">
+        @if (asked.Resident is { } current)
+        {
+            <p>Unload @UiFormat.GiB(current.Model.MemoryBudgetGiB) of weights on @asked.Definition.Placement!.NodeId. The next audio request can start this model again.</p>
+        }
+        else
+        {
+            <p>Load on @asked.Definition.Placement!.NodeId with a start budget of @UiFormat.GiB(asked.Definition.MemoryBudgetGiB). The node checks available memory first.</p>
+        }
+    </ConfirmDialog>
+}
 <ModelLifecycle @ref="_lifecycle" Models="_definitions" NodeRows="_nodeRows" ReserveGiB="_reserveGiB" Changed="LoadAsync" />
 </CPage>
 
 @code {
     /// <summary>One model of the list. <see cref="Status"/> is null when the live state was not read (D-06).</summary>
     private sealed record Row(ModelDefinition Definition, ModelStatus? Status, double? TokS, JobKind? Job, ModelProgressIssue? Progress = null,
-        CrashRestart? Crash = null, ModelState? LastState = null)
+        CrashRestart? Crash = null, ModelState? LastState = null, SpeechCheckpoint? Speech = null)
     {
         public ModelState? State => Status?.State;
     }
@@ -379,7 +401,7 @@
     private List<Row> Shown => _rows?
         .Where(r => ModelTags.HasAll(r.Definition, _selectedTags))
         .Where(r => SelectedNode is not { } node || string.Equals(KeyOf(r.Definition), node, StringComparison.Ordinal))
-        .Where(r => Matches(r.Definition))
+        .Where(r => Matches(r.Definition) || r.Speech?.ApiName.Contains(_text.Trim(), StringComparison.OrdinalIgnoreCase) == true)
         .OrderBy(GroupOf)
         .ToList() ?? [];
 
@@ -528,6 +550,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _speech = Services.GetService<SpeechMemory>();
         _history = Services.GetService<IMetricsHistory>();
         _metricsReader = Services.GetService<IModelMetricsReader>();
         _jobs = Services.GetService<ModelJobService>();
@@ -649,14 +672,26 @@
                 _notRead && snapshot.LastStatuses is { } last ? last.GetValueOrDefault(d.Id)?.State ?? ModelState.Stopped : null));
         }
 
+        // Speech uses a private worker. Never pass its rows to the container launcher or stable-name editor.
+        if (_speech is not null)
+        {
+            foreach (var item in await _speech.InventoryAsync(ct))
+            {
+                var d = item.Definition;
+                var status = item.Online ? new ModelStatus(d.Id, item.Resident is null ? ModelState.Stopped : ModelState.Ready) : null;
+                rows.Add(new Row(d, status, null, null, Speech: item));
+            }
+            rows.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Definition.ServedName, b.Definition.ServedName));
+        }
         _rows = rows;
         _counts = ModelCounts.Of(rows.Select(r => r.State));
         var generating = rows.Where(r => r.State == ModelState.Ready && PoolingDetection.Detect(r.Definition) == PoolingMode.None && UiFormat.HasValue(r.TokS)).ToList();
         _generationModels = generating.Count;
         _generation = generating.Count > 0 ? generating.Sum(r => r.TokS!.Value) : null;
         _definitions = definitions;
-        _tagCounts = ModelTags.Counts(definitions);
-        _nodeOptions = BuildNodeOptions(definitions);
+        var visible = rows.Select(r => r.Definition).ToList();
+        _tagCounts = ModelTags.Counts(visible);
+        _nodeOptions = BuildNodeOptions(visible);
         await ReadNamesAsync();
     }
 
@@ -774,6 +809,77 @@
         <span>Budget is the memory reserved before start. Requests and Failed count since the controller last started. A dash means the figure is not reported.</span>
         <Pager Total="shown" @bind-Page="_page" @bind-Size="_size" ResetKey="@PagerResetKey" PageStarts="starts" AriaLabel="Models pages" TestId="models-pager"><span data-testid="models-pager-note">@(split ? "A group larger than a page continues on the next page." : "Groups are never split across pages.")</span></Pager>
     </text>;
+
+    private SpeechMemory? _speech;
+    private SpeechCheckpoint? _askedSpeech;
+    private bool _speechOpen;
+
+    private void AskSpeech(SpeechCheckpoint item)
+    {
+        _askedSpeech = item;
+        _speechOpen = true;
+    }
+
+    private async Task<Outcome?> ChangeSpeechAsync()
+    {
+        var item = _askedSpeech!;
+        if (Services.Lacks(UserRole.Operator) is { } reason) return Outcome.Fail(reason);
+        string actor = Services.GetService<CurrentUser>() is { } me && await me.GetAsync() is { } user
+            ? AuditActors.User(user.Id) : AuditActors.Admin("console");
+        bool start = item.Resident is null;
+        var error = await _speech!.ChangeAsync(item, start, actor, _cts?.Token ?? CancellationToken.None);
+        await LoadAsync();
+        if (error is not null) return Outcome.Fail(error);
+        _toasts?.Ok($"{item.Definition.ServedName} {(start ? "started" : "stopped")}.");
+        return null;
+    }
+
+    private RenderFragment SpeechRow(SpeechCheckpoint item) => __builder =>
+    {
+        var d = item.Definition;
+        var node = d.Placement!.NodeId;
+        var resident = item.Resident;
+        var action = resident is null ? "Start" : "Stop";
+        var reason = !item.Online ? "Speech worker unavailable" : item.Busy ? "In use by an audio request" : null;
+        <tr @key="d.Id" data-state="@(!item.Online ? "unknown" : resident is null ? "stopped" : "ready")" data-testid="@($"models-row-{d.Id}")">
+            <td>
+                <span class="c-name">@d.ServedName</span>
+                <span class="c-sub c-ml-wrap">@item.ApiName@(item.Voice is null ? "" : $" · voice {item.Voice}")</span>
+            </td>
+            <td class="c-p2">
+                @if (NodeOf(node) is not null)
+                {
+                    <a href="@ObjectLinks.Node(node)">@node</a>
+                }
+                else
+                {
+                    @node
+                }
+                <span class="c-sub">@(item.Voice is null ? "Speech recognition" : "Text to speech")</span>
+            </td>
+            <td class="c-ml-state">
+                @if (!item.Online)
+                {
+                    <StateBadge Text="Unknown" Tone="Tone.Idle" Icon="info" TestId="@($"state-{d.Id}")" />
+                }
+                else
+                {
+                    <StateBadge State="@(resident is null ? ModelState.Stopped : ModelState.Ready)" TestId="@($"state-{d.Id}")" />
+                    <span class="c-sub">@(item.Busy ? "In use" : resident is null ? "Starts on request" : $"Idle for {UiFormat.Duration(_now - resident.LastUsed)}")</span>
+                }
+            </td>
+            <td class="c-p2 c-r" data-testid="@($"models-memory-{d.Id}")">@UiFormat.Decimal1(d.MemoryBudgetGiB)</td>
+            <td colspan="6" class="c-p2 c-txt c-wrap">
+                @(resident is null ? item.Online ? "Weights unloaded" : "Worker unavailable" : $"{UiFormat.GiB(resident.Model.MemoryBudgetGiB)} loaded")
+                <span class="c-sub c-ml-wrap">@OnDemand(d)</span>
+            </td>
+            <td class="c-act">
+                <ActionButton Needs="UserRole.Operator" Small="true" Icon="@(resident is null ? "play" : "stop")"
+                              DisabledReason="@reason" Label="@($"{action} {d.ServedName}")" aria-haspopup="dialog"
+                              TestId="@($"{action.ToLowerInvariant()}-{d.Id}")" OnClick="@(() => AskSpeech(item))">@action</ActionButton>
+            </td>
+        </tr>
+    };
 
     private RenderFragment RowOf(Row row, bool first) => __builder =>
     {
