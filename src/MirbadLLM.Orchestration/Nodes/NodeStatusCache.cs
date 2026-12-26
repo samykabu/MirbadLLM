@@ -130,6 +130,7 @@ public sealed partial class NodeStatusCache : INodeStatusCache
     private readonly IModelRegistry? _models;
     private readonly ILogger _logger;
     private readonly Func<string, string?>? _degradedReason;
+    private readonly Func<NodeModelRuntime, bool>? _errorCleared;
     private readonly object _gate = new();
     private readonly Dictionary<string, NodeEntry> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PendingTakeoverMark> _pendingTakeover = new(StringComparer.Ordinal);
@@ -149,6 +150,7 @@ public sealed partial class NodeStatusCache : INodeStatusCache
     /// A master-side Degraded reason per node id, or null (MN-130: the open CA rotation's <c>ca_rotation_pending</c>,
     /// <c>MasterTrustStore.PendingReason</c>); null = none (P1).
     /// </param>
+    /// <param name="errorCleared">True for a failure an operator cleared (<c>ModelRecoveryState.IsErrorCleared</c>): it is not published; null = none.</param>
     public NodeStatusCache(
         IAgentClientFactory clients,
         IMasterIdentity identity,
@@ -156,7 +158,8 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         IModelRegistry? models = null,
         ILogger<NodeStatusCache>? logger = null,
         NodeMonitorOptions? options = null,
-        Func<string, string?>? degradedReason = null)
+        Func<string, string?>? degradedReason = null,
+        Func<NodeModelRuntime, bool>? errorCleared = null)
     {
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(identity);
@@ -168,6 +171,7 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         _logger = (ILogger?)logger ?? NullLogger.Instance;
         Options = options ?? new NodeMonitorOptions();
         _degradedReason = degradedReason;
+        _errorCleared = errorCleared;
 
         // A restarted master keeps the latest takeover's unreachable nodes pending (fail-safe: one that returned since and
         // holds a lower epoch leaves the mark on its first /info).
@@ -341,6 +345,18 @@ public sealed partial class NodeStatusCache : INodeStatusCache
             }
 
             PublishLocked(entry, now);
+        }
+    }
+
+    /// <inheritdoc />
+    public void ErrorCleared(string modelId)
+    {
+        lock (_gate)
+        {
+            foreach (NodeEntry entry in _entries.Values.Where(e => e.Runtimes.ContainsKey(modelId)))
+            {
+                PublishLocked(entry, _time.GetUtcNow());
+            }
         }
     }
 
@@ -1258,7 +1274,8 @@ public sealed partial class NodeStatusCache : INodeStatusCache
 
         NodeState state = ComputeState(entry, now);
         entry.State = state;
-        ImmutableDictionary<string, NodeModelRuntime> runtimes = entry.Runtimes.ToImmutableDictionary(StringComparer.Ordinal);
+        ImmutableDictionary<string, NodeModelRuntime> runtimes = entry.Runtimes
+            .Where(r => _errorCleared?.Invoke(r.Value) != true).ToImmutableDictionary(StringComparer.Ordinal);
         NodeRecord record = entry.Record;
         var status = new NodeLiveStatus
         {

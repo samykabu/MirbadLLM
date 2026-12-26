@@ -400,6 +400,8 @@ public sealed class ModelsPageTests
         Assert.Contains("4m", cut.Find("[data-testid=models-row-failed-model]").TextContent, StringComparison.Ordinal); // how long ago it failed
         // Starting it again as it is stays possible, from the menu, and asks first.
         Assert.Equal("dialog", cut.Find("[data-testid=start-failed-model]").GetAttribute("aria-haspopup"));
+        Assert.Equal("Clear error", cut.Find("[data-testid=models-clear-error-failed-model]").TextContent.Trim()); // acts at once
+        Assert.Empty(cut.FindAll("[data-testid=models-clear-error-starting-model]"));
 
         Assert.Equal("Stopping: wait until it reads Stopped", WhyOff(cut, "start-stopping-model"));
         Assert.Contains("releasing 6.0 GiB", cut.Find("[data-testid=models-row-stopping-model]").TextContent, StringComparison.Ordinal);

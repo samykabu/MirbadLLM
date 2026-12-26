@@ -360,6 +360,27 @@ public sealed class RemoteModelRuntimeTests
         Assert.False(status.RestartPending);
     }
 
+    [Fact]
+    public async Task AClearedFailure_ReadsStopped_AndAStopClearsTheErrorByItself()
+    {
+        await using var env = await RemoteRuntimeEnv.StartAsync(new FakeModelRegistry().Add(Saved));
+        await RunSavedAsync(env, Remote);
+        var recovery = new ModelRecoveryState(Options.Create(new MirbadLLMOptions()));
+        var runtime = env.CreateRuntime(recovery);
+        env.Agent.FailInstance("m1", "CUDA out of memory");
+        Assert.Equal(ModelState.Failed, (await runtime.GetStatusAsync("m1", Ct)).State);
+
+        await env.Cache.RefreshNodeAsync(RemoteRuntimeEnv.NodeId, Ct);
+        recovery.ClearError("m1", env.Cache.GetRuntime("m1"));
+        var cleared = await runtime.GetStatusAsync("m1", Ct);
+        Assert.Equal((ModelState.Stopped, (string?)null), (cleared.State, cleared.Error));
+
+        recovery.RecordCrash(RemoteRuntimeEnv.NodeId, "m1", "CUDA out of memory");
+        await runtime.StopAsync("m1", Ct);
+        Assert.Null(recovery.CrashRestartOf("m1"));
+        Assert.Equal(ModelState.Stopped, (await runtime.GetStatusAsync("m1", Ct)).State);
+    }
+
     // ------------------------------------------------------------ CanonicalConfigTests (restart pending after the migration), parameterized
 
     [Theory]

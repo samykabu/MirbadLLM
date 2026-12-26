@@ -213,6 +213,9 @@ The container, memory, metrics and endpoint contracts in this section run on the
   the model's Overview read "Crashed 3 times, automatic restarts paused", and the Dashboard attention list (the
   status-bar badge counts it) says "Automatic restarts paused for <model> after <n> crashes: <cause>". A Start by hand
   (UI or `POST /api/models/{id}/start`) or 10 minutes of Ready clears the counter and the pause.
+  So does a successful Stop, a node that comes back without the model, and **Clear error** on the failed model (Models
+  list, model page, Overview): it takes that one failure out of the current state (`{DataPath}/cleared-errors.json`)
+  and writes it to the audit log; the next failure shows again.
 
 ### Router
 

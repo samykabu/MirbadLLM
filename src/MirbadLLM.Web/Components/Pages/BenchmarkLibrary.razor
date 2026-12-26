@@ -2,11 +2,13 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @using System.Globalization
+@using Microsoft.AspNetCore.Components.Authorization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
 @inject AlmanacPublisher Publisher
 @inject IModelRegistry Registry
 @inject NavigationManager Nav
+@inject IServiceProvider Services
 
 <PageTitle>Results library · MirbadLLM</PageTitle>
 
@@ -15,7 +17,7 @@
    (5.2). A benchmark or tuning row opens that run in Saved runs, a scenario row its job (5.1). benchmarks?model=<id>
    shows one model (owner decision, NAV-01). Publication is read on arrival as before (one portal call per source until
    one is found), in the one vocabulary of PublicationWords (5.5); its filter is off with the reason until every row is
-   settled (5.4). Nothing is published, withdrawn or written on load. *@
+   settled (5.4). Archived runs are under Archived. Delete… asks first. Nothing is published, withdrawn, deleted or written on load. *@
 <CPage TestId="library">
     <PageHeader Title="Results library">
         <Stamp>
@@ -76,11 +78,32 @@
             @RunsCard
         </GridRow>
     }
+
+    <EvidenceDelete @ref="_deleteResult" Deleted="ReloadAsync" />
+    <ConfirmDialog @bind-Open="_askDelete" Destructive="true" Title="@($"Delete the {_deleting?.Kind.ToLowerInvariant()} run of {(_deleting is null ? "" : UiFormat.ShortDate(_deleting.At))}?")"
+                   ConfirmLabel="Delete run" CancelLabel="Keep it" Action="DeleteRunAsync" TestId="library-delete-dialog">
+        @if (_deleting is { } doomed)
+        {
+            <p>The saved @doomed.Kind.ToLowerInvariant() run of <b>@doomed.Model.ServedName</b> is deleted with its figures and checks. This cannot be undone.</p>
+            <KeyValues>
+                <KeyValue Label="Goes with it" TestId="library-delete-goes">@doomed.Counts</KeyValue>
+                <KeyValue Label="Stays">the model, its other runs, and scenario jobs</KeyValue>
+            </KeyValues>
+            @if (doomed.Sources.Any(s => _ledger.GetValueOrDefault(s) is { Active: true }))
+            {
+                <Callout Tone="Tone.Busy" Icon="upload" Title="This run is published on Model Almanac" TestId="library-delete-published">
+                    What is published stays there: deleting the run here does not take it down. Withdraw it first in Saved runs to take it down.
+                </Callout>
+            }
+        }
+    </ConfirmDialog>
 </CPage>
 
 @code {
     /// <summary>Shows the runs of one model only (owner decision, NAV-01): <c>ObjectLinks.ResultsLibrary(id)</c>.</summary>
     [SupplyParameterFromQuery(Name = "model")] public string? ModelFilter { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private sealed record WinningProfile(TuningGoal Goal, int Context, string Label);
 
@@ -100,6 +123,14 @@
         public BenchmarkProvenance? Provenance { get; init; }
         public WinningProfile? Profile { get; init; }
         public (string Value, string Unit)? Headline { get; init; }
+
+        /// <summary>The saved run's id, or the scenario run's execution id.</summary>
+        public required string Id { get; init; }
+
+        public bool Archived { get; init; }
+
+        /// <summary>What a saved run takes with it when it is deleted; a scenario run is counted by its own dialog.</summary>
+        public string? Counts { get; init; }
 
         public PublicationState Publication { get; set; } = PublicationState.Checking;
 
@@ -135,7 +166,9 @@
     private HashSet<string> _registered = new(StringComparer.Ordinal);
     private string? _firstModel;
     private readonly CancellationTokenSource _gone = new();
-    private bool _loaded, _checkStarted, _configured;
+    private bool _loaded, _checkStarted, _configured, _archived, _askDelete;
+    private Row? _deleting;
+    private EvidenceDelete? _deleteResult;
     private string? _error;
     private string _query = "";
     private string? _family, _hardware, _kind;
@@ -146,7 +179,9 @@
     private int? _size;
 
     /// <summary>The rows of the model the address names, or every row.</summary>
-    private List<Row> Scoped => ModelFilter is { Length: > 0 } id ? [.. _rows.Where(r => r.ModelId == id)] : _rows;
+    private List<Row> Scoped => [.. OfModel.Where(r => r.Archived == _archived)];
+
+    private IEnumerable<Row> OfModel => ModelFilter is { Length: > 0 } id ? _rows.Where(r => r.ModelId == id) : _rows;
 
     private List<FamilyItem> Families => [.. Scoped.GroupBy(r => r.Family, StringComparer.OrdinalIgnoreCase)
         .Select(g => new FamilyItem(g.Key, g.Count(), g.Max(r => r.At), [.. g.Select(r => ModelCapabilities.MaxModelLen(r.Model)).Distinct().Order()], g.All(r => r.NoFamily)))
@@ -203,7 +238,46 @@
             _scopedFor = ModelFilter;
             _family = null;
             _hardware = null;
+            _archived = false;
         }
+    }
+
+    private void ShowArchived(bool archived)
+    {
+        ClearFilters();
+        _archived = archived;
+    }
+
+    private Task AskDeleteAsync(Row row)
+    {
+        if (row.Kind == "Scenario")
+        {
+            return _deleteResult!.AskAsync(new EvidenceTarget(EvidenceKind.Result, Guid.Parse(row.Id)), $"{row.Title} on {row.Model.ServedName}");
+        }
+
+        _deleting = row;
+        _askDelete = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task<Outcome?> DeleteRunAsync()
+    {
+        if (_deleting is not { } run) return Outcome.Fail("No run is chosen. Close this and pick the run again.");
+        bool deleted;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            deleted = await SavedRunDeletion.DeleteAsync(Services, caller.Actor, run.ModelId, run.Id, run.Kind == "Tuning");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Outcome.Fail(ex is RoleRequiredException ? ex.Message : "The run's file could not be deleted: the master could not change its data folder. Nothing was deleted. Check access to the data folder, then try again.");
+        }
+
+        await ReloadAsync();
+        if (!deleted) return Outcome.Fail("This run is already gone: another admin or the API deleted it. Close this; the table is read again.");
+        Services.GetService<Toasts>()?.Ok($"Deleted the {run.Kind.ToLowerInvariant()} run of {UiFormat.ShortDate(run.At)} of {run.Model.ServedName}.");
+        return null;
     }
 
     private async Task LoadAsync()
@@ -215,12 +289,12 @@
             _firstModel = models.FirstOrDefault()?.Id;
             foreach (var id in Store.ListHistoryModelIds())
             {
-                foreach (var b in await Store.ListBenchmarksAsync(id))
+                foreach (var b in await Store.ListAllBenchmarksAsync(id))
                 {
                     _rows.Add(BenchmarkRow(id, b));
                 }
 
-                foreach (var t in await Store.ListTuningAsync(id))
+                foreach (var t in await Store.ListAllTuningAsync(id))
                 {
                     _rows.Add(TuningRow(id, t));
                 }
@@ -358,7 +432,7 @@
             : b.Result?.Embeddings is not null || b.Result?.Reranking is not null ? "fixed suite" : "Classic suite";
         return new Row
         {
-            ModelId = id, Model = b.Settings, Kind = "Benchmark", Title = $"Benchmark · {workload}",
+            Id = b.Id, Archived = b.Archived, Counts = SavedRunDeletion.Counts(b), ModelId = id, Model = b.Settings, Kind = "Benchmark", Title = $"Benchmark · {workload}",
             Plan = UiFormat.ModelSpeculativeLabel(b.Settings) is var spec && spec == "Off" ? "no speculation" : spec, At = b.StartedAt, State = Word(state), Result = BenchmarkResultLine(b),
             Link = ObjectLinks.Run(id, b.Id), Sources = [$"benchmark\n{id}\n{b.Id}"], Provenance = b.Provenance,
             Headline = b.Result is { } result && (result.Embeddings?.Level(1)?.InputTokS ?? result.Level(1)?.PerRequestTokS) is { } value
@@ -374,7 +448,7 @@
             : null;
         return new Row
         {
-            ModelId = id, Model = t.Baseline, Kind = "Tuning", Title = $"Tuning · {ModelTune.GoalName(t.Goal)}",
+            Id = t.Id, Archived = t.Archived, Counts = SavedRunDeletion.Counts(t), ModelId = id, Model = t.Baseline, Kind = "Tuning", Title = $"Tuning · {ModelTune.GoalName(t.Goal)}",
             Plan = $"{t.Candidates.Count.ToString(CultureInfo.InvariantCulture)} tried", At = t.StartedAt, State = Word(t.Status.ToString()),
             Result = t.Status != TuningRunStatus.Completed ? ModelTune.Brief(ModelJobService.FailureCause(t.Error))
                 : t.Winner is { } best ? (best.Index == 0 ? "baseline stayed best" : $"{best.Label} best") : "no winner",
@@ -394,7 +468,7 @@
         var rates = run.Trials.Where(t => t.Sample?.DecodeTokensPerSecond is not null).GroupBy(t => t.Window).OrderBy(g => g.Key).FirstOrDefault();
         return new Row
         {
-            ModelId = run.Model.Id, Model = run.Model, Kind = "Scenario", Title = run.Scenario.Title,
+            Id = run.Id.ToString("N"), ModelId = run.Model.Id, Model = run.Model, Kind = "Scenario", Title = run.Scenario.Title,
             Plan = windows.Count == 0 ? "no trials" : $"{string.Join(", ", windows.Select(JobWords.Tokens))} × {repetitions.ToString(CultureInfo.InvariantCulture)}",
             At = run.StartedAt, State = Word(run.Status), Result = $"{done.ToString(CultureInfo.InvariantCulture)} of {JobWords.Plural(planned, "trial")}",
             Link = $"{ObjectLinks.Job(jobKey)}&scenario={run.Id:N}#trials", Sources = [.. Sources(run)],
@@ -585,6 +659,7 @@
         var shown = Shown;
         string? off = PublicationOffReason;
         var hardware = inFamily.GroupBy(r => r.Hardware).OrderBy(g => g.Key == Unrecorded).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+        int archived = OfModel.Count(r => r.Archived);
         var models = _rows.GroupBy(r => r.ModelId).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
         <Card Span="9" Title="Runs" Table="true" Class="lib-runs" Label="Runs of every family" TestId="library-runs">
             <NoteContent>benchmarks, tuning runs and scenario runs of @(ModelFilter is { Length: > 0 } m ? m : "every family"), newest first</NoteContent>
@@ -644,9 +719,22 @@
                                     @onclick="@(() => _kind = kind)">@kind · @inFamily.Count(r => r.Kind == kind)</button>
                         }
                     </div>
+                    @if (archived > 0 || _archived)
+                    {
+                        <div class="c-seg" role="group" aria-label="Archived runs">
+                            <button type="button" aria-pressed="@(_archived ? "true" : "false")" data-testid="library-archived" @onclick="@(() => ShowArchived(!_archived))">Archived · @archived</button>
+                        </div>
+                    }
             </Tools>
             <ChildContent>
-                @if (Scoped.Count == 0)
+                @if (Scoped.Count == 0 && (archived > 0 || _archived))
+                {
+                    <EmptyState Title="@(_archived ? "No archived runs" : "Every run here is archived")" Icon="archive" TestId="library-all-archived">
+                        <ChildContent>@(_archived ? "Benchmark and tuning runs are archived in Saved runs." : "Show the archived runs to read them.")</ChildContent>
+                        <Actions><ActionButton Small="true" OnClick="@(() => ShowArchived(!_archived))">@(_archived ? "Show the other runs" : "Show archived")</ActionButton></Actions>
+                    </EmptyState>
+                }
+                else if (Scoped.Count == 0)
                 {
                     <EmptyState Title="@($"No saved runs of {ModelFilter}")" Icon="gauge" TestId="library-model-empty">
                         <ChildContent>@(_registered.Contains(ModelFilter!) ? "Benchmark or tune this model, or run a suite on it, to start its results." : "No model of that name is registered, and no saved run carries it.")</ChildContent>
@@ -678,6 +766,7 @@
                                 <th class="lib-res">Result</th>
                                 <th class="c-r">Headline<small>tok/s or gain</small></th>
                                 <th class="lib-pubcol">Publication</th>
+                                <th class="c-min" aria-label="Delete"></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -723,6 +812,10 @@
                                         }
                                         @if (row.PublicationAt is { } at) { <span class="c-sub">@UiFormat.ShortDate(at)</span> }
                                     </td>
+                                    <td class="c-act">
+                                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="trash" IconOnly="true" Title="Delete…" OnClick="@(() => AskDeleteAsync(row))" aria-haspopup="dialog"
+                                                      Label="@($"Delete {row.Title} of {UiFormat.ShortDate(row.At)} on {row.Model.ServedName}")" TestId="library-delete" />
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -732,7 +825,7 @@
             <Footer>
                 <span>Headline: 1-client tok/s, the best candidate's gain, or the median decode tok/s at the smallest window. —: no figure.</span>
                 <Pager Total="shown.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSizes[0]" Sizes="PageSizes" QueryPrefix=""
-                       ResetKey="@($"{ModelFilter}/{_family}/{Hardware}/{_kind}/{Publication}/{_query}")" Noun="runs" TestId="library-pager" />
+                       ResetKey="@($"{_archived}/{ModelFilter}/{_family}/{Hardware}/{_kind}/{Publication}/{_query}")" Noun="runs" TestId="library-pager" />
             </Footer>
         </Card>
     };

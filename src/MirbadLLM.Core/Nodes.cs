@@ -602,6 +602,11 @@ public interface INodeStatusCache
     /// <summary>Re-reads one model's instance from its agent now (after a <c>model_not_running</c> answer, §7.1).</summary>
     Task RefreshModelAsync(string modelId, CancellationToken ct = default);
 
+    /// <summary>A model's error was cleared: publishes its node again without it, reachable or not.</summary>
+    void ErrorCleared(string modelId)
+    {
+    }
+
     /// <summary>Takes a full snapshot of one node now.</summary>
     Task RefreshNodeAsync(string nodeId, CancellationToken ct = default);
 }

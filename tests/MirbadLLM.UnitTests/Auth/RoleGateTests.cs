@@ -34,8 +34,8 @@ public sealed class RoleGateTests
         (typeof(RemoteModelFolders), O, ["DeleteAsync"]),
         (typeof(MoveService), O, ["StartMoveAsync", "CancelAsync", "UnplaceAsync", "InstallRecipeAsync", "RefreshRecipeImageAsync", "GetRecipeImageRefreshAsync"]),
         (typeof(ModelJobService), O, ["StartBenchmarkAsync", "StartTuningAsync", "Cancel", "CancelOnNode", "CancelJob", "ApplyTuningCandidateAsync",
-            "QueueScenarioPlanAsync", "ExecuteScenariosAsync", "ExecuteScenarioPlanAsync", "CancelScenarioPlan", "RetryScenarioRecoveryAsync"]),
-        (typeof(BenchmarkStore), O, ["DeleteBenchmark", "DeleteTuning", "ArchiveScenario", "SaveRevisionAsync", "SaveReviewedRevisionAsync", "SaveSuiteAsync", "RecordReviewAsync"]),
+            "QueueScenarioPlanAsync", "ExecuteScenariosAsync", "ExecuteScenarioPlanAsync", "CancelScenarioPlan", "RetryScenarioRecoveryAsync", "RemoveEvidenceAsync"]),
+        (typeof(BenchmarkStore), O, ["DeleteBenchmark", "DeleteTuning", "ArchiveScenario", "UnarchiveScenario", "SetRunArchivedAsync", "RemoveEvidenceAsync", "SaveRevisionAsync", "SaveReviewedRevisionAsync", "SaveSuiteAsync", "RecordReviewAsync"]),
         (typeof(ModelStartService), O, ["StartAsync", "Cancel"]),
         (typeof(AgentOperationRunner), O, ["SubmitAsync"]),
 

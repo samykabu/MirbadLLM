@@ -46,10 +46,11 @@ public sealed record ScenarioProtocol(IReadOnlyList<int> Windows, int Repetition
 
 public sealed partial class BenchmarkStore
 {
+    /// <summary>Every revision of the scenarios that are not archived.</summary>
     public async Task<IReadOnlyList<ScenarioRevision>> ScenarioRevisionsAsync(CancellationToken ct = default)
     {
         var all = await AllScenarioRevisionsAsync(ct).ConfigureAwait(false);
-        return [.. all.Where(s => !File.Exists(Path.Combine(_root, "scenario-archive", s.Id.ToString("N"))))];
+        return [.. all.Where(s => !IsScenarioArchived(s.Id))];
     }
 
     public void ArchiveScenario(Guid id)

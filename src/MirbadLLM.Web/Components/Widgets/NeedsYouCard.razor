@@ -75,6 +75,11 @@
                             {
                                 <ActionButton Small="true" Href="@action.Href">@action.Label</ActionButton>
                             }
+                            @if (item.Kind == AttentionKind.Model && AttentionWords.ToneOf(item) == Tone.Failed && ClearError.HasDelegate)
+                            {
+                                <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => ClearError.InvokeAsync(item.Id))" Label="@($"Clear the error of {item.Name}")"
+                                              TestId="@($"needs-you-clear-{item.Id}")">Clear error</ActionButton>
+                            }
                         </span>
                     </li>
                 }
@@ -130,6 +135,10 @@
     /// <summary>The last line, In progress: <see cref="ActivityFeed.InProgress"/> and the running downloads, in that order.</summary>
     [Parameter]
     public IReadOnlyList<ActivityEntry> InProgress { get; set; } = [];
+
+    /// <summary>Clear error on a failed model, with the model's id.</summary>
+    [Parameter]
+    public EventCallback<string> ClearError { get; set; }
 
     /// <summary>Clock for the running clocks of In progress.</summary>
     [Parameter]

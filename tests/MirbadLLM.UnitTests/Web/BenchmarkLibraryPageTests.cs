@@ -116,6 +116,28 @@ public sealed class BenchmarkLibraryPageTests : IDisposable
         return page;
     }
 
+    [Fact]
+    public async Task Delete_AsksFirst_AndArchivedRunsAreBehindTheirToggle()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _store.SaveBenchmarkAsync(Bench(Older), ct);
+        await _store.SaveBenchmarkAsync(Bench(Newer), ct);
+        await _store.SetRunArchivedAsync("qwen", Older, tuning: false, archived: true, ct);
+        using var ctx = Context("benchmarks");
+        var page = Render(ctx);
+
+        Assert.Single(Titles(page));
+        await page.ClickAtAsync("[data-testid=library-delete]");
+        Assert.StartsWith("1 result, ", page.Find("[data-testid=library-delete-goes]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(2, (await _store.ListAllBenchmarksAsync("qwen", ct)).Count);
+        await page.ClickAtAsync("[data-testid=library-delete-dialog-confirm]");
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=library-all-archived]")));
+
+        await page.ClickAtAsync("[data-testid=library-archived]");
+        Assert.Single(Titles(page));
+        Assert.Equal(Older, Assert.Single(await _store.ListAllBenchmarksAsync("qwen", ct)).Id);
+    }
+
     private static List<string> Titles(IRenderedComponent<BenchmarkLibrary> page) =>
         [.. page.FindAll("[data-testid=library-row-link]").Select(a => a.TextContent.Trim())];
 

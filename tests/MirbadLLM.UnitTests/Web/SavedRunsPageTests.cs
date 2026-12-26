@@ -70,9 +70,10 @@ public sealed class SavedRunsPageTests : IDisposable
         await _store.SaveTuningAsync(Tune(Tuned), ct);
     }
 
-    private BunitContext Context(string address, bool credential = false, HttpMessageHandler? portal = null)
+    private BunitContext Context(string address, bool credential = false, HttpMessageHandler? portal = null, UserRole? role = null)
     {
         var ctx = new BunitContext();
+        if (role is { } signedIn) ctx.SignIn(signedIn);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry().Add(Model));
         ctx.Services.AddSingleton(_store);
@@ -207,6 +208,53 @@ public sealed class SavedRunsPageTests : IDisposable
         var line = Assert.Single(_audit.Lines);
         Assert.Equal((AuditActions.RunDelete, AuditResults.Succeeded, "qwen", Newer), (line.Action, line.Result, line.ModelId, line.Target));
         Assert.NotNull(await _store.PublicationAsync($"benchmark\nqwen\n{Newer}", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Archive_MovesTheRunUnderArchived_WhereItCannotBeStarted_AndUnarchiveBringsItBack()
+    {
+        await SeedAsync();
+        using var ctx = Context(ObjectLinks.Run("qwen", Newer));
+        var page = Render(ctx);
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=run-open]")));
+        Assert.Empty(page.FindAll("[data-testid=saved-runs-archived]"));
+
+        await page.ClickAtAsync("[data-testid=run-archive]");
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll($"[data-testid=run-row-{Newer}]")));
+        Assert.Equal("All · 2", page.Find("[data-testid=saved-runs-kind-all]").TextContent);
+
+        await page.ClickAtAsync("[data-testid=saved-runs-archived]");
+        page.WaitForAssertion(() => Assert.Contains("c-sel", page.Find($"[data-testid=run-row-{Newer}]").ClassName, StringComparison.Ordinal));
+        Assert.NotNull(page.Find("[data-testid=run-archived]"));
+        Assert.Empty(page.FindAll("[data-testid=run-open]"));
+        Assert.Empty(page.FindAll("[data-testid=run-compare]"));
+        Assert.NotNull(page.Find($"[data-testid=history-benchmark-{Newer}]")); // its results stay
+
+        await page.ClickAtAsync("[data-testid=run-archive]");
+        page.WaitForAssertion(() => Assert.NotNull(page.Find($"[data-testid=run-row-{Older}]")));
+        Assert.NotNull(page.Find($"[data-testid=run-row-{Newer}]"));
+        Assert.Equal([AuditActions.RunArchive, AuditActions.RunUnarchive], _audit.Lines.Select(l => l.Action));
+    }
+
+    [Fact]
+    public async Task ALinkToAnArchivedRun_OpensItUnderArchived()
+    {
+        await SeedAsync();
+        await _store.SetRunArchivedAsync("qwen", Tuned, tuning: true, archived: true, TestContext.Current.CancellationToken);
+        using var ctx = Context(ObjectLinks.Run("qwen", Tuned));
+        var page = Render(ctx);
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("[data-testid=saved-runs-archived]").GetAttribute("aria-pressed")));
+        Assert.StartsWith("Tuning · ", Title(page), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AViewer_SeesNoArchiveAndNoDelete()
+    {
+        await SeedAsync();
+        using var ctx = Context(ObjectLinks.Run("qwen", Newer), role: UserRole.Viewer);
+        var page = Render(ctx);
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=run-detail]")));
+        Assert.Empty(page.FindAll("button[data-testid=run-archive], button[data-testid=run-delete]"));
     }
 
     [Fact]

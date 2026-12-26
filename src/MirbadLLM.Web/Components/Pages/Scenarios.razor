@@ -3,9 +3,11 @@
 @using System.Globalization
 @using System.Text.Json
 @using System.Text.Json.Nodes
+@using Microsoft.AspNetCore.Components.Authorization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
 @inject Toasts Toasts
+@inject IServiceProvider Services
 
 <PageTitle>Scenarios · MirbadLLM</PageTitle>
 
@@ -13,18 +15,19 @@
    list beside the editor; the open scenario's revisions are a numbered table naming the jobs that used each one (a
    job records the revisions it runs in its plan, ScenarioJob.Plan.Revisions). Opening another scenario or revision,
    starting a new one and leaving the page ask first when the form has unsaved changes. Archive… and loading the
-   example always ask first. Nothing saves or archives on load. *@
+   example always ask first, and so does Delete…; archived scenarios are listed under Archived. Nothing saves, archives or
+   deletes on load. *@
 <CPage TestId="scenarios">
     <LeaveGuard @ref="_guard" Dirty="Dirty" OnAsk="AskToLeave" />
     <PageHeader Title="Scenarios">
         <Stamp>
-            @if (_groups is not null)
+            @if (Groups is not null)
             {
-                <span data-testid="scenarios-stamp">@Plural(_groups.Count, "scenario") · @Plural(_groups.Sum(g => g.Revisions.Count), "revision")</span>
+                <span data-testid="scenarios-stamp">@Plural(Groups.Count, "scenario") · @Plural(Groups.Sum(g => g.Revisions.Count), "revision")</span>
             }
         </Stamp>
         <Actions>
-            @if (_groups is { Count: > 0 } || _composing)
+            @if (Groups is { Count: > 0 } || _composing)
             {
                 <ActionButton Needs="UserRole.Operator" Icon="plus" OnClick="@(() => Guard(OpenNew))" TestId="scenario-new">New scenario</ActionButton>
             }
@@ -42,14 +45,14 @@
             </Card>
         </div>
     }
-    else if (_groups is null)
+    else if (Groups is null)
     {
         <div class="c-g c-g--fill">
             <Card Span="3" Title="Scenarios" Note="reading…" Busy="true"><Region Status="RegionStatus.Loading" LoadingLabel="Reading the scenarios…" LoadingLines="4" /></Card>
             <Card Span="9" Title="Brief" Note="the form opens when the list is read" Busy="true"><Region Status="RegionStatus.Loading" LoadingLabel="Reading the scenarios…" LoadingLines="4" /></Card>
         </div>
     }
-    else if (_groups.Count == 0 && !_composing)
+    else if (Groups.Count == 0 && !_composing)
     {
         <div class="c-g c-g--fill">
             <Card Span="12" Title="Scenarios" Label="Scenarios, none yet" TestId="scenarios-empty">
@@ -60,6 +63,10 @@
                         <Actions>
                             <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" Icon="plus" OnClick="OpenNew" TestId="scenarios-first-new">New scenario</ActionButton>
                             <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenarios-first-example">Start from the invoice example</ActionButton>
+                            @if (ArchivedCount > 0)
+                            {
+                                <ActionButton Small="true" Icon="archive" OnClick="@(() => ShowArchived(true))" TestId="scenarios-show-archived">Show archived · @ArchivedCount</ActionButton>
+                            }
                         </Actions>
                     </EmptyState>
                 </ChildContent>
@@ -70,19 +77,26 @@
     {
         <div class="c-g c-g--fill">
             <section class="c-card c-s3 c-sc-listcard" aria-label="Scenarios" data-testid="scenario-list">
-                <div class="c-ch"><h2>Scenarios</h2><span class="c-count">@_groups.Count</span><span class="c-note">last saved first</span></div>
+                <div class="c-ch"><h2>Scenarios</h2><span class="c-count">@Groups.Count</span><span class="c-note">last saved first</span>
+                    @if (ArchivedCount > 0 || _archived)
+                    {
+                        <div class="c-seg c-push" role="group" aria-label="Archived scenarios">
+                            <button type="button" aria-pressed="@(_archived ? "true" : "false")" data-testid="scenarios-archived" @onclick="@(() => Guard(() => ShowArchived(!_archived)))">Archived · @ArchivedCount</button>
+                        </div>
+                    }
+                </div>
                 <div class="c-cb c-cb--flush c-sc-fix">
                     <nav class="c-secnav c-sc-list" aria-label="Scenarios">
                         @if (_open is null)
                         {
                             <button type="button" aria-current="true" data-testid="scenario-row-new">New scenario<small>not saved yet</small></button>
                         }
-                        @foreach (var g in _groups)
+                        @foreach (var g in Groups)
                         {
                             <button type="button" aria-current="@(g.Id == _open?.Id ? "true" : null)" data-testid="@($"scenario-row-{g.Id:N}")"
                                     @onclick="@(() => Guard(() => OpenRevision(g.Latest)))">@g.Latest.Title<small>@ListMeta(g)</small></button>
                         }
-                        @if (_groups.Count == 0)
+                        @if (Groups.Count == 0)
                         {
                             <p class="c-small c-muted c-sc-none">No saved scenario yet.</p>
                         }
@@ -145,9 +159,22 @@
                             {
                                 <StateBadge Badge="true" Text="@($"Saved {UiFormat.ShortDate(open.SavedAt)}")" Tone="Tone.Ready" Icon="state-ready" TestId="scenario-state" />
                             }
+                            @if (_archived)
+                            {
+                                <StateBadge Badge="true" Text="Archived" Tone="Tone.Idle" Icon="archive" TestId="scenario-archived" />
+                            }
                             <div class="c-btns">
-                                <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" Href="benchmark-jobs" TestId="scenario-run">Run in a suite</ActionButton>
-                                <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="archive" OnClick="@(() => _archiveOpen = true)" aria-haspopup="dialog" TestId="scenario-archive">Archive…</ActionButton>
+                                @if (_archived)
+                                {
+                                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="archive" OnClick="UnarchiveAsync" TestId="scenario-unarchive">Unarchive</ActionButton>
+                                }
+                                else
+                                {
+                                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="play" Href="benchmark-jobs" TestId="scenario-run">Run in a suite</ActionButton>
+                                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="archive" OnClick="@(() => _archiveOpen = true)" aria-haspopup="dialog" TestId="scenario-archive">Archive…</ActionButton>
+                                }
+                                <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="scenario-delete"
+                                              OnClick="@(() => _delete!.AskAsync(new EvidenceTarget(EvidenceKind.Scenario, open.Id), OpenGroup?.Latest.Title ?? open.Title))">Delete…</ActionButton>
                             </div>
                         }
                         else
@@ -323,18 +350,20 @@
         <p class="c-small c-muted">This question appears only when the form has unsaved changes.</p>
     </ConfirmDialog>
 
-    <ConfirmDialog @bind-Open="_archiveOpen" TestId="scenario-archive-dialog" Destructive="true"
+    <EvidenceDelete @ref="_delete" Deleted="OnDeletedAsync" />
+
+    <ConfirmDialog @bind-Open="_archiveOpen" TestId="scenario-archive-dialog"
                    Title="@ArchiveTitle" CancelLabel="Keep the scenario" ConfirmLabel="@ArchiveLabel" Action="ArchiveAsync">
         @if (OpenGroup is { } ag)
         {
-            <p>Archiving hides the whole scenario: @RevisionList(ag.Revisions.Count), the one open now included. It leaves this list and can no longer be added to a suite.</p>
+            <p>Archiving hides the whole scenario: @RevisionList(ag.Revisions.Count), the one open now included. It moves to Archived and cannot run until you unarchive it.</p>
             <dl class="c-kv">
-                <dt>Kept</dt><dd>@JobsKept(ag) A saved suite that already contains it keeps running the revision it holds.</dd>
+                <dt>Kept</dt><dd>@JobsKept(ag) A saved suite that contains it cannot run while it is archived.</dd>
                 @if (Dirty)
                 {
                     <dt>Lost</dt><dd>The @Plural(Changes.Count, "unsaved change") in the form.</dd>
                 }
-                <dt>Cannot be undone here</dt><dd>This screen has no way to bring an archived scenario back.</dd>
+                <dt>To take it back</dt><dd>Unarchive, under Archived in the list.</dd>
             </dl>
         }
     </ConfirmDialog>
@@ -353,12 +382,21 @@
     internal const int ExpectedMax = 4096, ExpectedFieldsMax = 32, ExpectedNameMax = 80;
     private const int MaxMiB = ScenarioInputs.MaxBytes / (1024 * 1024);
 
-    private sealed record Group(Guid Id, IReadOnlyList<ScenarioRevision> Revisions)
+    private sealed record Group(Guid Id, IReadOnlyList<ScenarioRevision> Revisions, bool Archived)
     {
         public ScenarioRevision Latest => Revisions[^1];
     }
 
-    private List<Group>? _groups;
+    private List<Group>? _all;
+    private bool _archived;
+    private EvidenceDelete? _delete;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>The scenarios of the list: the archived ones, or the others.</summary>
+    private List<Group>? Groups => _all?.Where(g => g.Archived == _archived).ToList();
+
+    private int ArchivedCount => _all?.Count(g => g.Archived) ?? 0;
     private IReadOnlyList<ScenarioJob> _jobs = [];
     private string? _readError;
     private bool _composing;
@@ -387,7 +425,7 @@
     protected override async Task OnInitializedAsync()
     {
         await ReadAsync();
-        if (_groups is { Count: > 0 }) OpenRevision(_groups[0].Latest);
+        if (Groups is { Count: > 0 }) OpenRevision(Groups[0].Latest);
     }
 
     private async Task ReadAsync()
@@ -395,9 +433,9 @@
         _readError = null;
         try
         {
-            var all = await Store.ScenarioRevisionsAsync();
+            var all = await Store.AllScenarioRevisionsAsync();
             _jobs = await Store.ScenarioJobsAsync();
-            _groups = [.. all.GroupBy(r => r.Id).Select(g => new Group(g.Key, [.. g.OrderBy(r => r.SavedAt)])).OrderByDescending(g => g.Latest.SavedAt)];
+            _all = [.. all.GroupBy(r => r.Id).Select(g => new Group(g.Key, [.. g.OrderBy(r => r.SavedAt)], Store.IsScenarioArchived(g.Key))).OrderByDescending(g => g.Latest.SavedAt)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -408,11 +446,11 @@
     private async Task ReadAgainAsync()
     {
         await ReadAsync();
-        if (_groups is { Count: > 0 } && _open is null && !_composing) OpenRevision(_groups[0].Latest);
+        if (Groups is { Count: > 0 } && _open is null && !_composing) OpenRevision(Groups[0].Latest);
     }
 
-    private Group? OpenGroup => _open is null ? null : _groups?.FirstOrDefault(g => g.Id == _open.Id);
-    private int NumberOf(ScenarioRevision r) => (_groups?.FirstOrDefault(g => g.Id == r.Id)?.Revisions.ToList().FindIndex(x => x.Revision == r.Revision) ?? -1) + 1;
+    private Group? OpenGroup => _open is null ? null : Groups?.FirstOrDefault(g => g.Id == _open.Id);
+    private int NumberOf(ScenarioRevision r) => (Groups?.FirstOrDefault(g => g.Id == r.Id)?.Revisions.ToList().FindIndex(x => x.Revision == r.Revision) ?? -1) + 1;
     private int NextNumber => (OpenGroup?.Revisions.Count ?? 0) + 1;
 
     private List<ScenarioJob> JobsOf(Guid revision) => [.. _jobs.Where(j => j.Plan?.Revisions?.Contains(revision) == true).OrderByDescending(j => j.StartedAt)];
@@ -449,12 +487,13 @@
         }
     }
 
-    private bool Dirty => _groups is not null && Changes.Count > 0;
+    private bool Dirty => Groups is not null && Changes.Count > 0;
 
     private bool ShowSaveBar => _open is null || Dirty || _saveOutcome is not null || _errors.Count > 0;
 
     private string? SaveOff =>
         _adding ? "Save is off while the picked file is read."
+        : _archived && _open is not null ? "Save is off while the scenario is archived. Unarchive it first."
         : _file is not null ? $"Save is off while a picked file is not added. Add {_file.Name} under Input files, or clear it."
         : _open is null && (string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_description) || string.IsNullOrWhiteSpace(_prompt))
             ? "Save is off until the brief is filled in: a title, a description and a test prompt."
@@ -502,6 +541,7 @@
     private void OpenNew()
     {
         _composing = true;
+        _archived = false;
         OpenRevision(null);
     }
 
@@ -573,19 +613,60 @@
         };
     }
 
+    private void ShowArchived(bool archived)
+    {
+        _archived = archived;
+        OpenFirst();
+    }
+
+    /// <summary>The newest scenario of the list; the list of the others when no archived one is left.</summary>
+    private void OpenFirst()
+    {
+        if (Groups is { Count: 0 }) _archived = false;
+        _composing = false;
+        OpenRevision(Groups is { Count: > 0 } groups ? groups[0].Latest : null);
+    }
+
+    private async Task OnDeletedAsync(EvidenceTarget target)
+    {
+        await ReadAsync();
+        OpenFirst();
+    }
+
+    private async Task UnarchiveAsync()
+    {
+        if (OpenGroup is not { } g) return;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await EvidenceCleanup.ArchiveScenarioAsync(Services, caller.Actor, g.Id, g.Latest.Title, archive: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Toasts.Fail(ex is RoleRequiredException ? ex.Message : "Not unarchived: the master could not remove the archive mark on its disk. Nothing changed.");
+            return;
+        }
+
+        await ReadAsync();
+        _archived = false;
+        if (!Dirty) OpenRevision(OpenGroup?.Latest);
+        Toasts.Ok($"{g.Latest.Title} unarchived. It can run again.");
+    }
+
     private async Task<Outcome?> ArchiveAsync()
     {
         if (OpenGroup is not { } g) return Outcome.Fail("No saved scenario is open.");
         try
         {
-            Store.ArchiveScenario(g.Id);
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await EvidenceCleanup.ArchiveScenarioAsync(Services, caller.Actor, g.Id, g.Latest.Title, archive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Outcome.Fail("Not archived: the master could not write the archive mark on its disk. Nothing changed.");
+            return Outcome.Fail(ex is RoleRequiredException ? ex.Message : "Not archived: the master could not write the archive mark on its disk. Nothing changed.");
         }
         await ReadAsync();
-        if (_groups is { Count: > 0 }) OpenRevision(_groups[0].Latest); else OpenNew();
+        OpenFirst();
         Toasts.Ok($"{g.Latest.Title} archived with {Plural(g.Revisions.Count, "revision")}. Jobs that used it keep their prompt.");
         return null;
     }

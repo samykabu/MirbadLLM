@@ -8,9 +8,9 @@ users: `/v1`, `/metrics` and `/mcp` keep their API keys, and nothing here change
 | | Viewer | Operator | Admin |
 |---|---|---|---|
 | Overview, Monitoring, What's new | sees | sees | sees |
-| Models: add, edit, delete, install, download, start, stop, move a stopped model | sees | does | does |
+| Models: add, edit, delete, install, download, start, stop, clear an error, move a stopped model | sees | does | does |
 | Playground | chats with models that are Ready | also starts a model | also starts a model |
-| Evaluate: benchmarks, tuning, scenarios, reviews | sees | does | does |
+| Evaluate: benchmarks, tuning, scenarios, reviews; archive and delete results, jobs, runs and scenarios | sees | does | does |
 | Publishing (Model Almanac) | no | no | does |
 | Nodes, services, backup, restore, agent updates | sees | sees | does |
 | API keys, saved tokens, users | no | no | does |

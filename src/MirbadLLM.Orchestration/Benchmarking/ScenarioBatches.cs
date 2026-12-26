@@ -11,7 +11,14 @@ public sealed record ScenarioPreflight(string NodeId, IReadOnlyList<string> Serv
 public sealed record ScenarioJob(Guid Id, ScenarioPlan Plan, IReadOnlyList<ScenarioPreflight> Preview, DateTimeOffset StartedAt,
     string Evaluation = "Queued", string Restoration = "No changes", string? NodeId = null, string? Note = null,
     ScenarioRoster? Roster = null, string? RecoveryNote = null, bool AllowPauses = false, string? ActiveModel = null, IReadOnlyList<ScenarioBaseline>? Baselines = null, string? SuiteName = null,
-    IReadOnlyList<ScenarioModelOutcome>? Outcomes = null);
+    IReadOnlyList<ScenarioModelOutcome>? Outcomes = null)
+{
+    /// <summary>The <see cref="CellKey"/> of each result deleted from this finished job, so it does not read as "not run".</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Removed { get; init; }
+
+    internal static string CellKey(string modelId, Guid revision) => $"{modelId}|{revision:N}";
+}
 
 /// <summary>How one deployment of a job ended: Completed, Partial or Failed, with the reason and what to do next when it did not complete.</summary>
 public sealed record ScenarioModelOutcome(string ModelId, string Name, string State, string? Reason = null, string? Next = null);
@@ -77,7 +84,7 @@ public sealed partial class ModelJobService
         var job = new ScenarioJob(Guid.NewGuid(), plan, previews, _time.GetUtcNow(), AllowPauses: approved.Count > 0, SuiteName: suiteName);
         var stop = new CancellationTokenSource();
         lock (_gate) _scenarioJobs.Add(job.Id, stop);
-        try { await store.SaveScenarioJobAsync(job).ConfigureAwait(false); }
+        try { await store.SaveQueuedJobAsync(job, ct).ConfigureAwait(false); }
         catch
         {
             lock (_gate) _scenarioJobs.Remove(job.Id);
@@ -126,11 +133,7 @@ public sealed partial class ModelJobService
                 throw new InvalidOperationException("This plan does not match the saved suite.");
             suiteName = saved.Name;
         }
-        var available = plan.SuiteId.HasValue ? await store.AllScenarioRevisionsAsync(ct).ConfigureAwait(false)
-            : await store.ScenarioRevisionsAsync(ct).ConfigureAwait(false);
-        var revisions = available.ToDictionary(s => s.Revision);
-        var scenarios = plan.Revisions.Distinct().Select(id => revisions.GetValueOrDefault(id)
-            ?? throw new InvalidOperationException("A selected scenario revision is unavailable.")).ToArray();
+        var scenarios = store.RequireRunnable(await store.AllScenarioRevisionsAsync(ct).ConfigureAwait(false), plan.Revisions);
         var models = (await registry.ListAsync(ct).ConfigureAwait(false)).ToDictionary(m => m.Id, StringComparer.Ordinal);
         var targets = plan.ModelIds.Distinct(StringComparer.Ordinal).Select(id =>
             models.GetValueOrDefault(id) is { Placement: not null } model && ScenarioInputs.Supports(model)
@@ -906,6 +909,20 @@ public sealed partial class ModelJobService
     {
         lock (_gate) return _scenarioJobs.ContainsKey(id);
     }
+
+    /// <summary>What <see cref="RemoveEvidenceAsync"/> would remove now. Changes nothing.</summary>
+    public Task<EvidenceRemoval> PreviewRemovalAsync(EvidenceTarget target, CancellationToken ct = default) =>
+        store.PreviewRemovalAsync(target, IsScenarioPlanRunning, IsSweepLive, ct);
+
+    /// <summary><see cref="BenchmarkStore.RemoveEvidenceAsync"/>, refusing (or, for the whole board, keeping) what runs here.</summary>
+    public Task<EvidenceRemoval> RemoveEvidenceAsync(EvidenceTarget target, CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Operator);
+        return store.RemoveEvidenceAsync(target, IsScenarioPlanRunning, IsSweepLive, ct);
+    }
+
+    private bool IsSweepLive(ScenarioExecution run) =>
+        Running.Any(j => j.Kind == JobKind.Benchmark && j.ModelId == run.Model.Id && j.StartedAt <= run.StartedAt);
 
     /// <summary>How many scenario jobs have a live runner now, queued ones included: the jobs the Evidence Board shows as running.</summary>
     public int ScenarioPlansRunning

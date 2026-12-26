@@ -38,7 +38,8 @@ public sealed partial class BenchmarkStore
         return suite;
     }
 
-    internal Task<IReadOnlyList<ScenarioRevision>> AllScenarioRevisionsAsync(CancellationToken ct) =>
+    /// <summary>Every revision, those of archived scenarios included.</summary>
+    public Task<IReadOnlyList<ScenarioRevision>> AllScenarioRevisionsAsync(CancellationToken ct = default) =>
         ReadAllAsync<ScenarioRevision>(Path.Combine(_root, "scenario-revisions"), ct);
 }
 

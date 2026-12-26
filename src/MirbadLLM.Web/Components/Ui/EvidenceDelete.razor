@@ -1,0 +1,129 @@
+@namespace MirbadLLM.Web.Components.Ui
+@using Microsoft.AspNetCore.Components.Authorization
+@using MirbadLLM.Orchestration.Benchmarking
+@inject IServiceProvider Services
+@* The one question before a result, a job, the board or a scenario is deleted for good: it counts what goes with it when it
+   opens, and its button is off while the item is in use. The page opens it with AskAsync and reads its list again on Deleted. *@
+<ConfirmDialog @bind-Open="_open" Destructive="true" Title="@_title" ConfirmLabel="@ConfirmLabel" CancelLabel="@(_target.Kind == EvidenceKind.Board ? "Keep the board" : "Keep it")"
+               Action="DeleteAsync" ConfirmDisabled="@(Off is not null)" ConfirmDisabledReason="@Off" TestId="evidence-delete-dialog">
+    <p>@Lead This cannot be undone.</p>
+    @if (_error is not null)
+    {
+        <Callout Tone="Tone.Failed" Title="@_error" TestId="evidence-delete-error" />
+    }
+    else if (_removal is { } removal)
+    {
+        <KeyValues>
+            <KeyValue Label="Goes with it" TestId="evidence-delete-goes">@EvidenceCleanup.Counts(removal)</KeyValue>
+            @if (removal.Evidence > 0)
+            {
+                <KeyValue Label="Evidence items">trials with their answers, reviews and baseline measurements</KeyValue>
+            }
+            @if (removal.Suites > 0)
+            {
+                <KeyValue Label="Suites" TestId="evidence-delete-suites">it is taken out of @JobWords.Plural(removal.Suites, "suite"); a suite with nothing left in it goes too</KeyValue>
+            }
+            @if (_target.Kind == EvidenceKind.Board && removal.InUse > 0)
+            {
+                <KeyValue Label="Stays" TestId="evidence-delete-kept">@removal.InUse running or waiting for recovery</KeyValue>
+            }
+            else
+            {
+                <KeyValue Label="Stays">the models and their saved runs</KeyValue>
+            }
+        </KeyValues>
+        @if (removal.Published > 0)
+        {
+            <Callout Tone="Tone.Busy" Icon="upload" Title="@($"{JobWords.Plural(removal.Published, "trial")} published on Model Almanac")" TestId="evidence-delete-published">
+                What is published stays there: deleting it here does not take it down. Withdraw it first to take it down.
+            </Callout>
+        }
+    }
+</ConfirmDialog>
+
+@code {
+    private EvidenceTarget _target;
+    private string _name = "", _title = "";
+    private EvidenceRemoval? _removal;
+    private string? _error;
+    private bool _open;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>The item is gone: read the list again.</summary>
+    [Parameter] public EventCallback<EvidenceTarget> Deleted { get; set; }
+
+    private string ConfirmLabel => _target.Kind switch
+    {
+        EvidenceKind.Board => "Clear the board",
+        EvidenceKind.Job => "Delete job",
+        EvidenceKind.Scenario => "Delete scenario",
+        EvidenceKind.Standalone => "Delete records",
+        _ => "Delete result",
+    };
+
+    private string Lead => _target.Kind switch
+    {
+        EvidenceKind.Board => "Every job and every standalone record on the Evidence Board is deleted.",
+        EvidenceKind.Job => "The job is deleted with every result and all evidence in it.",
+        EvidenceKind.Scenario => "The scenario is deleted with its revisions, its input files, and the results and evidence made from it.",
+        EvidenceKind.Standalone => "Every record saved without a job is deleted.",
+        _ => "The result is deleted with its trials, answers and reviews.",
+    };
+
+    private string? Off =>
+        _error is not null ? "Off: what goes with it is not known."
+        : _removal is null ? "Counting what goes with it…"
+        : _target.Kind != EvidenceKind.Board && _removal.InUse > 0 ? "Off: it is running or waits for recovery."
+        : _removal.Nothing ? (_removal.InUse > 0 ? "Off: everything on it is running or waits for recovery." : "Off: there is nothing left to delete.")
+        : null;
+
+    /// <param name="name">What the page calls the item; the title and the audit line name it.</param>
+    public async Task AskAsync(EvidenceTarget target, string name)
+    {
+        (_target, _name, _removal, _error) = (target, name, null, null);
+        _title = target.Kind switch
+        {
+            EvidenceKind.Board => "Clear the Evidence Board?",
+            EvidenceKind.Job => $"Delete the job {name}?",
+            EvidenceKind.Scenario => $"Delete the scenario \"{name}\"?",
+            EvidenceKind.Standalone => "Delete the standalone records?",
+            _ => $"Delete the result of {name}?",
+        };
+        _open = true;
+        StateHasChanged();
+        try
+        {
+            var removal = await Services.GetRequiredService<ModelJobService>().PreviewRemovalAsync(target);
+            if (_target == target) _removal = removal;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _error = "The master could not read its data folder. Nothing was deleted.";
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task<Outcome?> DeleteAsync()
+    {
+        EvidenceRemoval removed;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            removed = await EvidenceCleanup.DeleteAsync(Services, caller.Actor, _target, _name);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or RoleRequiredException)
+        {
+            return Outcome.Fail(ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return Outcome.Fail("The delete did not finish: the master could not change its data folder. Check access to the data folder, then delete again to finish it.");
+        }
+
+        Services.GetService<Toasts>()?.Ok(removed.Nothing ? $"{_name} was already gone." : $"Deleted {_name}: {EvidenceCleanup.Counts(removed)}.");
+        await Deleted.InvokeAsync(_target);
+        return null;
+    }
+}

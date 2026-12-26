@@ -53,6 +53,45 @@ public sealed class ModelRecoveryStateTests : IDisposable
         Assert.False(state.CanAutoRestart(node, "a")); // An acknowledged Stop is not a crash.
     }
 
+    private static NodeModelRuntime Failure(int restarts = 0) =>
+        new() { NodeId = "pc", ModelId = "a", State = ModelState.Failed, InstanceId = "i1", RestartCount = restarts, Error = "out of memory" };
+
+    [Fact]
+    public void AClearedError_StaysClearedAfterARestart_AndTheNextFailureShowsAgain()
+    {
+        var state = Open();
+        state.Observe(Node("boot", "a"));
+        for (int i = 0; i < 3; i++) state.RecordCrash("pc", "a", "out of memory");
+
+        state.ClearError("a", Failure());
+
+        Assert.Null(state.CrashRestartOf("a"));
+        Assert.True(state.IsErrorCleared(Failure()));
+        Assert.True(Open().IsErrorCleared(Failure())); // survives a controller restart
+        Assert.False(state.IsErrorCleared(Failure(restarts: 1)));
+        Assert.False(state.IsErrorCleared(Failure() with { InstanceId = "i2" }));
+        Assert.False(state.IsErrorCleared(Failure() with { State = ModelState.Ready }));
+    }
+
+    [Fact]
+    public void ANodeThatComesBackWithoutTheModel_ForgetsItsError_AndOneThatStillHasItDoesNot()
+    {
+        var state = Open();
+        state.Observe(Node("boot", "a", "b"));
+        for (int i = 0; i < 3; i++)
+        {
+            state.RecordCrash("pc", "a", "out of memory");
+            state.RecordCrash("pc", "b", "out of memory");
+        }
+
+        state.Observe(Node("boot", "a", "b") with { State = NodeState.Offline });
+        Assert.NotNull(state.CrashRestartOf("a")); // offline proves nothing yet
+
+        state.Observe(Node("after", "b"));
+        Assert.Null(state.CrashRestartOf("a"));
+        Assert.NotNull(state.CrashRestartOf("b"));
+    }
+
     [Fact]
     public void Reboot_QueuesOnlyPreviouslyRunningModels_AndSurvivesControllerRestarts()
     {

@@ -229,7 +229,9 @@ if (!boot.IsRecovery)
     // certificate before any agent connection is made (MN-116).
     await app.Services.GetRequiredService<CaRotationService>().InitializeAsync();
     await MasterHosting.EnsureBootstrapNodeAsync(app.Services);
-    await app.Services.GetRequiredService<BenchmarkStore>().InstallScenarioSuiteAsync();
+    var evidence = app.Services.GetRequiredService<BenchmarkStore>();
+    await evidence.FinishDeletionsAsync();
+    await evidence.InstallScenarioSuiteAsync();
 }
 
 // The Hub listener dispatches only its anonymous protocol routes and never reaches application routing.

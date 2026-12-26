@@ -251,6 +251,7 @@ public static partial class BenchmarkJobResults
                 int plannedReps = job.Plan.PresetProtocol && catalog is not null ? 3 : job.Plan.Repetitions;
                 if (executions.Count == 0)
                 {
+                    if (job.Removed?.Contains(ScenarioJob.CellKey(modelId, revision)) == true) continue;
                     var state = active ? TrialCellState.Queued : TrialCellState.NotRun;
                     var cells = plannedWindows.SelectMany(w => Enumerable.Range(1, plannedReps).Select(r =>
                         new TrialCell(w, r, state, null, active ? null
@@ -267,6 +268,8 @@ public static partial class BenchmarkJobResults
                 }
             }
 
+            // Every result of this deployment was deleted: only its baseline measurements keep it on the board.
+            if (scenarios.Count == 0 && revisionOrder.Count > 0 && job.Baselines?.Any(b => b.ModelId == modelId) != true) continue;
             var (restoration, note) = stale ? StaleRestoration(job, modelId, node) : JobRestoration(job, modelId, node, active);
             result.Add(new ModelGroup(modelId, definition?.ServedName ?? modelId, node, definition?.Runtime, restoration, note, scenarios));
         }

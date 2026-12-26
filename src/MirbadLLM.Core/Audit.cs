@@ -162,6 +162,30 @@ public static class AuditActions
     /// <summary>A saved benchmark or tuning run deleted (the run id is the target, the kind the detail).</summary>
     public const string RunDelete = "run.delete";
 
+    /// <summary>A saved benchmark or tuning run archived (the run id is the target).</summary>
+    public const string RunArchive = "run.archive";
+
+    /// <summary>A saved benchmark or tuning run brought back from the archive.</summary>
+    public const string RunUnarchive = "run.unarchive";
+
+    /// <summary>A scenario deleted with the results made from it (the detail counts them).</summary>
+    public const string ScenarioDelete = "scenario.delete";
+
+    /// <summary>A scenario archived.</summary>
+    public const string ScenarioArchive = "scenario.archive";
+
+    /// <summary>A scenario brought back from the archive.</summary>
+    public const string ScenarioUnarchive = "scenario.unarchive";
+
+    /// <summary>One scenario result, one job or the records without a job deleted from the Evidence Board or the Results library.</summary>
+    public const string EvidenceDelete = "evidence.delete";
+
+    /// <summary>The Evidence Board cleared.</summary>
+    public const string EvidenceClear = "evidence.clear";
+
+    /// <summary>A model's error cleared from its current state (the detail keeps the error).</summary>
+    public const string ModelClearError = "model.clear-error";
+
     /// <summary>Download started or cancelled.</summary>
     public const string Download = "download";
 
