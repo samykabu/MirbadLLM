@@ -38,6 +38,15 @@ public static class RouterExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(sp => new UploadBudget(sp.GetRequiredService<IOptions<RouterOptions>>(), sp.GetRequiredService<TimeProvider>()));
 
+        services.AddHttpClient("speech", client => client.MaxResponseContentBufferSize = 16 * 1024 * 1024)
+            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                UseProxy = false,
+                ConnectTimeout = TimeSpan.FromSeconds(5),
+            });
+
         services.AddHttpClient(UpstreamHttpClientName, static client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
             {

@@ -1,0 +1,50 @@
+# Speech on an ARM64 DGX
+
+This optional worker loads Qwen3-ASR and two OmniVoice checkpoints on one NVIDIA GPU.
+It is a long-running Docker Compose service. It shares the controller's inference authentication
+and global maintenance gate. It does not participate in agent placement, eviction, model
+benchmarks or per-node maintenance. Allow memory for the worker before starting large models.
+
+## Installation
+
+Use an ARM64 GPU host with Docker Compose GPU support and the NVIDIA container runtime.
+Provide the following files under `deploy/speech/models/` on that host. Weights and reference
+audio are not distributed with this repository. Review license terms before use.
+
+- `qwen3-asr-hf/` contains the Transformers-format Qwen/Qwen3-ASR-0.6B-hf checkpoint
+  (tested revision 7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c).
+- `harf-sy/` and `harf-sa/` hold the local Syrian and Saudi OmniVoice models with their
+  configuration, tokenizers, weights and `audio_tokenizer/` directories.
+- `voices/replica-sy.wav` and `voices/replica-sa.wav` are the synthetic reference clips.
+  Their transcript must match the prompt in `server.py`. Do not use student recordings.
+
+Ensure UID 1000 can read the model and worker files. Use the usual controller deployment
+environment, with an inference key required and a controller built from this revision.
+Run from the repository root. Create the internal network once.
+
+```sh
+docker network create --internal mirbad-audio
+docker compose -p mirbad-speech -f deploy/speech/compose.yaml up -d --wait
+docker compose -p mirbadllm -f deploy/compose.multinode.yaml -f deploy/speech/controller.yaml up -d --no-deps --wait master
+```
+
+Keep the second compose file on subsequent controller upgrades. The worker has no published
+ports. Use a trusted HTTPS reverse proxy for remote clients. Keep the token on the application
+server. To roll back, redeploy the previous controller image and original environment without
+the overlay, then stop the speech Compose project.
+
+## Contract
+
+The authenticated `GET /v1/models` lists the audio models when the private worker is ready.
+Use the same bearer token as for inference. Only the two routes below reach the worker.
+
+- `POST /v1/audio/transcriptions` accepts multipart form fields `model=qwen3-asr-0.6b`,
+  `language=ar` or `en`, and a mono PCM16 WAV `file` up to 60 seconds at 8, 16, 22.05,
+  24, 44.1 or 48 kHz. Returns JSON with a `text` field.
+- `POST /v1/audio/speech` accepts JSON with `model` set to `harf-arabic`, `voice` set to
+  `sy` or `sa`, `input` containing Arabic text, and `response_format` set to `wav`.
+  Returns 24 kHz mono PCM16 WAV. Send short sentences for low latency. Streaming clients
+  can queue subsequent sentences during playback.
+
+The endpoints do not accept arbitrary model paths, URLs, voice samples or custom prompts.
+Invalid audio and unsupported voices return 400. An unavailable worker returns 503.

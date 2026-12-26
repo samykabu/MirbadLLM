@@ -1,0 +1,10 @@
+# Merge with compose.multinode.yaml on a host running the optional speech worker.
+services:
+  master:
+    environment:
+      MirbadLLM__Router__SpeechEndpoint: http://mirbad-speech:9000
+    networks:
+      mirbad-audio: {}
+networks:
+  mirbad-audio:
+    external: true
