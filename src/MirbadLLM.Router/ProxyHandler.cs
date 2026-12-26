@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Net;
@@ -202,11 +203,19 @@ internal static partial class ProxyHandler
         return succeeded is null;
     }
 
+    /// <summary>The models whose ignored "thinking off" was logged since the master started.</summary>
+    private static readonly ConcurrentDictionary<string, bool> AlwaysThinksLogged = new(StringComparer.Ordinal);
+
     private static async Task<ArraySegment<byte>> ApplyDefaultEffortAsync(HttpContext context,string path,string modelId,ArraySegment<byte> body,CancellationToken ct)
     {
         if (!path.Equals("chat/completions",StringComparison.OrdinalIgnoreCase) || context.RequestServices.GetService<IModelRegistry>() is not { } registry) return body;
         var model=await registry.GetAsync(modelId,ct);
         if (model is null) return body;
+        if (NoThinking.AlwaysThinks(model) && ReasoningEffort.TurnsThinkingOff(body) && AlwaysThinksLogged.TryAdd(model.Id, true))
+        {
+            LogAlwaysThinks(Logger(context), model.ServedName);
+        }
+
         body=ReasoningEffort.ApplyThinkingOff(body,model.Runtime,model.ThinkingOff);
         return ModelCapabilities.ConfiguredEffort(model) is { } effort ? ReasoningEffort.Apply(body,model.Runtime,effort) : body;
     }
@@ -571,6 +580,9 @@ internal static partial class ProxyHandler
 
     private static ILogger Logger(HttpContext context) =>
         context.RequestServices.GetService<ILoggerFactory>()?.CreateLogger(typeof(ProxyHandler).FullName!) ?? NullLogger.Instance;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Router: a request turns thinking off for {ServedName}, which cannot: its runtime answers with the lowest reasoning effort instead. Logged once per model.")]
+    private static partial void LogAlwaysThinks(ILogger logger, string servedName);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Router: node {NodeId} unreachable for model {ModelId}: {Reason}")]
     private static partial void LogNodeUnreachable(ILogger logger, string nodeId, string modelId, string reason);

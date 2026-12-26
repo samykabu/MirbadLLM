@@ -4,6 +4,7 @@ using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Agents;
+using MirbadLLM.Orchestration.Audit;
 using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.Orchestration.Nodes;
 using MirbadLLM.Pki;
@@ -454,6 +455,54 @@ public sealed class RemoteServicesTests
         Assert.Null(await folders.InspectAsync(NodeId, AgentContractSeed.ModelFolder, Ct));
         Assert.DoesNotContain(await agent.ListImagesAsync(Ct), i => i.Ref == AgentContractSeed.Image);
         Assert.NotNull(await folders.InspectAsync(NodeId, AgentContractSeed.ScratchFolder, Ct));
+    }
+
+    [Fact]
+    public async Task ModelDeletion_AsksOnceForAnImageInUse_AgainWhenSomethingIsReleasedOrADayPassed_AndDeletesItOnceFree()
+    {
+        await using var env = await Env.StartAsync(extraFeature: AgentFeatures.ModelImageDelete);
+        var clock = new MirbadLLM.UnitTests.Pki.ManualTimeProvider(DateTimeOffset.UtcNow);
+        using var log = new JsonlAuditLog(Path.Combine(env.DataDir, "audit"), clock);
+        using var audited = new AuditingOperationReferenceStore(env.Store, log, TimeProvider.System);
+        var runner = new AgentOperationRunner(env.Factory, audited, env.Registry, TimeProvider.System);
+        var options = Options.Create(new MirbadLLMOptions { DataPath = env.DataDir });
+        using var registry = new JsonModelRegistry(options);
+        var node = await env.Registry.GetAsync(NodeId, Ct) ?? throw new InvalidOperationException();
+        var agent = env.Factory.GetClient(NodeId);
+        env.Agent.AddImage("local/child:1");
+        await env.Registry.UpsertAsync(node with { LastCapabilities = await agent.GetCapabilitiesAsync(Ct) }, Ct);
+        using var cleanup = new ModelArtifactCleanup(registry, env.Registry, new AgentBackedStatusCache(env.Factory, NodeId, node.Uid),
+            env.Factory, runner, new RemoteModelFolders(env.Factory, runner, registry), options, NullLogger<ModelArtifactCleanup>.Instance, clock);
+        await registry.UpsertAsync(Model("only", AgentContractSeed.ModelFolder, NodeId) with { Image = AgentContractSeed.Image }, Ct);
+        env.Agent.ImagesInUse = true;
+        Assert.True(await cleanup.DeleteModelAsync("only", Ct));
+
+        async Task<int> CyclesAsync()
+        {
+            for (int i = 0; i < 5; i++) await cleanup.ProcessQueueAsync(Ct);
+            return (await log.ReadAsync(new AuditQuery { Max = 100 }, Ct)).Count(r => r.Action == "agent." + OperationKinds.ImageDelete);
+        }
+
+        Assert.Equal(1, await CyclesAsync());
+        var line = Assert.Single(await log.ReadAsync(new AuditQuery(), Ct), r => r.Action == "agent." + OperationKinds.ImageDelete);
+        Assert.Equal((AuditResults.Refused, ErrorCodes.InUse), (line.Result, line.ErrorCode));
+        Assert.Contains(await agent.ListImagesAsync(Ct), i => i.Ref == AgentContractSeed.Image);
+        // The model's folder went at once and is not asked for again while the image keeps the ticket open.
+        Assert.DoesNotContain(await agent.ListModelFoldersAsync(Ct), f => f.Folder == AgentContractSeed.ModelFolder);
+        Assert.Single(await log.ReadAsync(new AuditQuery { Max = 100 }, Ct), r => r.Action == AuditActions.FolderDelete);
+
+        env.Agent.AddImage("local/other:1"); // something new cannot free it
+        Assert.Equal(1, await CyclesAsync());
+        env.Agent.RemoveImage("local/child:1"); // something gone may
+        Assert.Equal(2, await CyclesAsync());
+        clock.Advance(ModelArtifactCleanup.InUseRecheck);
+        Assert.Equal(3, await CyclesAsync());
+
+        env.Agent.ImagesInUse = false;
+        env.Agent.RemoveImage("local/other:1");
+        Assert.Equal(4, await CyclesAsync());
+        Assert.DoesNotContain(await agent.ListImagesAsync(Ct), i => i.Ref == AgentContractSeed.Image);
+        Assert.Empty(Directory.GetFiles(Path.Combine(env.DataDir, "model-artifact-cleanup")));
     }
 
     [Fact]

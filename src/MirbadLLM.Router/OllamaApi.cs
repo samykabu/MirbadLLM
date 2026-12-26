@@ -213,6 +213,8 @@ internal static class OllamaApi
         }
 
         var definition = context.RequestServices.GetService<IModelRegistry>() is { } registry ? await registry.GetAsync(endpoint.ModelId, ct) : null;
+        bool alwaysThinks = definition is not null && NoThinking.AlwaysThinks(definition);
+        noThinking &= !alwaysThinks;
         var evidence = endpoint.State == ModelState.Ready && context.RequestServices.GetService<IDeploymentQualification>() is { } qualification
             ? await qualification.ReadAsync(endpoint.ModelId, ct) : [];
         int contextLength = definition is null ? 0 : ModelCapabilities.MaxModelLen(definition);
@@ -223,7 +225,7 @@ internal static class OllamaApi
             ? new() { ["values"] = new JsonArray(false), ["default"] = false }
             : effort is not null
                 ? new() { ["values"] = JsonSerializer.SerializeToNode(ReasoningEffort.Levels), ["default"] = effort }
-                : chat && definition is not null && NoThinking.Offered(definition) ? new() { ["values"] = new JsonArray(false, true) } : null;
+                : chat && definition is not null && NoThinking.Thinks(definition) ? new() { ["values"] = alwaysThinks ? new JsonArray(true) : new JsonArray(false, true) } : null;
         return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, chat, !noThinking && thinking is not null, evidence), parameters, thinking), Json);
     }
 

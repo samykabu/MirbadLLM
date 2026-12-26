@@ -161,6 +161,9 @@ What to expect:
 - **Maintenance.** A model paused by a node's maintenance window is passed over like a model that is not Ready.
 - **`<stable name>-nothink`** works as it does for a served name: the stable name is resolved first, then thinking is
   switched off on the model that was picked.
+- **Models that always think.** Muse Glimmer and Mistral 5 on Basalt have no way to turn thinking off, so no `-nothink`
+  name is listed for them. A request that turns it off anyway (that name, `enable_thinking: false`, Ollama's
+  `"think": false`) is answered with their lowest reasoning effort, and the master logs it once per model.
 - **Names.** A stable name is 1 to 100 letters, digits, `.`, `_`, `-` or `/`, and is matched without regard to case.
   It cannot be a model's served name or end in `-nothink`, and a model cannot be saved under a served name that is a
   stable name. The list needs at least one model.

@@ -327,6 +327,103 @@ public sealed class OllamaApiTests
         Assert.False(sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
     }
 
+    private static ModelDefinition Basalt(string id, string servedName, RuntimeKind runtime = RuntimeKind.Basalt) => new()
+    {
+        Id = id, ServedName = servedName, ModelPath = id, Runtime = runtime, ToolCallParser = null, Tags = [ModelTags.Chat, ModelTags.Reasoning],
+        Basalt = runtime == RuntimeKind.Basalt ? new BasaltSettings { ModelFile = "m.basalt", ReasoningEffort = "high" } : null,
+    };
+
+    [Theory]
+    [InlineData("Muse-Glimmer-1.5-30B-Basalt", RuntimeKind.Basalt)]
+    [InlineData("qwen4", RuntimeKind.Basalt)]
+    [InlineData("plain", RuntimeKind.Vllm)]
+    [InlineData("plain", RuntimeKind.LlamaCpp)]
+    [InlineData("plain", RuntimeKind.TensorFold)]
+    public async Task ThinkingOffAndOn_ReachTheRuntimeAsTheSwitch_AndNothingSetSendsNothing(string name, RuntimeKind runtime)
+    {
+        await using var env = await Env.StartAsync(
+            services: s => s.AddSingleton<IModelRegistry>(new FakeModelRegistry().Add(Basalt("m-1", name, runtime))),
+            setup: e => e.Resolver.Set(new ModelEndpoint("m-1", name, new Uri("http://upstream-m/"), ModelState.Ready)));
+        async Task<JsonElement> SentAsync(string path, string model, string extra)
+        {
+            using var response = await env.PostAsync(path, $$"""{"model":"{{model}}","messages":[{"role":"user","content":"hi"}],"stream":false{{extra}}}""");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var sent = env.Requests[^1].Json;
+            Assert.Equal(name, sent.GetProperty("model").GetString());
+            Assert.False(sent.TryGetProperty("reasoning_effort", out _)); // the launch argument's effort (high) stays the runtime's
+            return sent;
+        }
+        static bool Switch(JsonElement sent) => sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean();
+
+        Assert.False(Switch(await SentAsync("/v1/chat/completions", name + "-nothink", "")));
+        Assert.False(Switch(await SentAsync("/v1/chat/completions", name, ""","chat_template_kwargs":{"enable_thinking":false}""")));
+        Assert.False(Switch(await SentAsync("/api/chat", name + "-nothink", "")));
+        Assert.False(Switch(await SentAsync("/api/chat", name, ""","think":false""")));
+        Assert.True(Switch(await SentAsync("/api/chat", name, ""","think":true""")));
+        Assert.False((await SentAsync("/v1/chat/completions", name, "")).TryGetProperty("chat_template_kwargs", out _));
+        Assert.False((await SentAsync("/api/chat", name, "")).TryGetProperty("chat_template_kwargs", out _));
+
+        // A level needs a configured default effort: refused with the reason, never dropped.
+        int before = env.Requests.Count;
+        using var level = await env.PostAsync("/api/chat", $$"""{"model":"{{name}}","messages":[{"role":"user","content":"hi"}],"think":"low"}""");
+        await AssertErrorAsync(level, HttpStatusCode.BadRequest, "Valid values: boolean true or false.");
+        Assert.Equal(before, env.Requests.Count);
+    }
+
+    [Fact]
+    public async Task AModelThatAlwaysThinks_ListsNoNoThinkName_SaysItThinks_AndLogsAnIgnoredOffOnce()
+    {
+        const string Glimmer = "Muse-Glimmer-1.5-30B-Basalt";
+        var logs = new LogLines();
+        await using var env = await Env.StartAsync(
+            services: s =>
+            {
+                s.AddSingleton<IModelRegistry>(new FakeModelRegistry().Add(Basalt("glimmer-log-once", Glimmer)).Add(Basalt("qwen4-1", "qwen4")));
+                s.AddSingleton<ILoggerProvider>(logs);
+            },
+            setup: e =>
+            {
+                e.Resolver.Set(new ModelEndpoint("glimmer-log-once", Glimmer, new Uri("http://upstream-g/"), ModelState.Ready));
+                e.Resolver.Set(new ModelEndpoint("qwen4-1", "qwen4", new Uri("http://upstream-q/"), ModelState.Ready));
+            });
+
+        foreach (string path in new[] { "/v1/models", "/api/tags" })
+        {
+            string list = await env.Client.GetStringAsync(new Uri(path, UriKind.Relative), Ct);
+            Assert.Contains("\"" + Glimmer + "\"", list, StringComparison.Ordinal);
+            Assert.DoesNotContain(Glimmer + "-nothink", list, StringComparison.Ordinal);
+            Assert.Contains("\"qwen4-nothink\"", list, StringComparison.Ordinal);
+        }
+
+        using var show = await env.PostAsync("/api/show", $$"""{"model":"{{Glimmer}}"}""");
+        var shown = await JsonAsync(show);
+        Assert.Contains("thinking", shown.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+        Assert.True(Assert.Single(shown.GetProperty("thinking").GetProperty("values").EnumerateArray()).GetBoolean());
+
+        foreach (string model in new[] { Glimmer, Glimmer, "qwen4" })
+        {
+            using var off = await env.PostAsync("/api/chat", $$"""{"model":"{{model}}","messages":[{"role":"user","content":"hi"}],"think":false,"stream":false}""");
+            Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        }
+        Assert.Contains(Glimmer, Assert.Single(logs.Lines, l => l.Contains("turns thinking off", StringComparison.Ordinal)), StringComparison.Ordinal);
+    }
+
+    private sealed class LogLines : ILoggerProvider, ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception));
+
+        public void Dispose() { }
+    }
+
     [Fact]
     public async Task ConfiguredThinkingLevelIsSentAndUnsupportedLevelIsRejected()
     {

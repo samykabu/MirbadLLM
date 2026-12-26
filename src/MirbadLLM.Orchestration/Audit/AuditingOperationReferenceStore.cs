@@ -99,7 +99,7 @@ public static class AuditOwners
 /// </list>
 /// Lines are written after the inner store succeeded and never fail the store call.
 /// </summary>
-public sealed partial class AuditingOperationReferenceStore : IAgentOperationReferenceStore
+public sealed partial class AuditingOperationReferenceStore : IAgentOperationReferenceStore, IDisposable
 {
     /// <summary>Actor of a background operation with neither an owner nor a scope.</summary>
     public const string UnattributedSystemActor = "system";
@@ -108,6 +108,9 @@ public sealed partial class AuditingOperationReferenceStore : IAgentOperationRef
     private readonly IAuditLog _audit;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<string, string?> _submitted = new(StringComparer.Ordinal);
+
+    // The agent's HTTP answer and its operation event close the same reference at about the same time: only one may see it open.
+    private readonly SemaphoreSlim _closing = new(1, 1);
 
     /// <summary>Wraps <paramref name="inner"/>.</summary>
     public AuditingOperationReferenceStore(IAgentOperationReferenceStore inner, IAuditLog audit, TimeProvider timeProvider)
@@ -119,6 +122,8 @@ public sealed partial class AuditingOperationReferenceStore : IAgentOperationRef
         _audit = audit;
         _time = timeProvider;
     }
+
+    public void Dispose() => _closing.Dispose();
 
     /// <inheritdoc />
     public async Task AddAsync(AgentOperationReference reference, CancellationToken ct = default)
@@ -148,8 +153,19 @@ public sealed partial class AuditingOperationReferenceStore : IAgentOperationRef
     /// <inheritdoc />
     public async Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorText, string? errorCode = null, CancellationToken ct = default)
     {
-        AgentOperationReference? before = await _inner.GetAsync(operationId, ct).ConfigureAwait(false);
-        AgentOperationReference? closed = await _inner.CloseAsync(operationId, outcome, errorText, errorCode, ct).ConfigureAwait(false);
+        AgentOperationReference? before;
+        AgentOperationReference? closed;
+        await _closing.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            before = await _inner.GetAsync(operationId, ct).ConfigureAwait(false);
+            closed = await _inner.CloseAsync(operationId, outcome, errorText, errorCode, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _closing.Release();
+        }
+
         if (closed is null || before is null || (before.Status == AgentOperationReferenceStatus.Closed && closed.Equals(before)))
         {
             return closed; // unknown id, or already closed and unchanged: no second line (a replaced timeout gets one)

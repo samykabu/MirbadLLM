@@ -34,6 +34,17 @@ public static class ReasoningEffort
     public static bool TakesTopLevelEffort(RuntimeKind runtime) =>
         runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.Sglang or RuntimeKind.Basalt;
 
+    private static readonly string[] Switches = ["enable_thinking", "thinking"];
+
+    /// <summary>True for a request that turns thinking off with a switch, at the top level or in <c>chat_template_kwargs</c>.</summary>
+    public static bool TurnsThinkingOff(ArraySegment<byte> body)
+    {
+        JsonObject? obj;
+        try { obj=JsonNode.Parse(body.AsSpan()) as JsonObject; }
+        catch (JsonException) { return false; }
+        return new[]{obj,obj?["chat_template_kwargs"] as JsonObject}.Any(holder => Switches.Any(name => holder?[name]?.GetValueKind()==JsonValueKind.False));
+    }
+
     /// <summary>
     /// <see cref="ThinkingOffMode.LowestEffort"/>: a request that turns thinking off (<c>enable_thinking</c> or <c>thinking</c>
     /// false, at the top level or in <c>chat_template_kwargs</c>) loses those switches and gets <c>reasoning_effort</c> at the
@@ -47,11 +58,10 @@ public static class ReasoningEffort
         catch (JsonException) { return body; }
         var kwargs=obj?["chat_template_kwargs"] as JsonObject;
         if (obj is null || obj.ContainsKey("reasoning_effort") || kwargs?.ContainsKey("reasoning_effort")==true) return body;
-        string[] switches=["enable_thinking","thinking"];
         bool off=false;
         foreach (var holder in new[]{obj,kwargs})
         {
-            foreach (string name in switches)
+            foreach (string name in Switches)
             {
                 if (holder?[name]?.GetValueKind()!=JsonValueKind.False) continue;
                 holder.Remove(name);

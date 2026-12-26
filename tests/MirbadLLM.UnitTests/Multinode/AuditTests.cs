@@ -416,6 +416,43 @@ public sealed class AuditTests
     }
 
     [Fact]
+    public async Task TheObserver_WritesOneLine_WhenTheAnswerAndTheEventCloseAnOperationTogether()
+    {
+        using var dir = new TempDir();
+        var clock = new ManualClock(Start);
+        using var log = new JsonlAuditLog(dir.Path, clock);
+        using var inner = new JsonAgentOperationReferenceStore(Microsoft.Extensions.Options.Options.Create(new MirbadLLMOptions { DataPath = dir.Path }), clock);
+        using var observer = new AuditingOperationReferenceStore(new SlowReads(inner), log, clock);
+        await observer.AddAsync(Reference("op-both", OperationKinds.ImageDelete, "sha256:x", owner: null), Ct);
+
+        await Task.WhenAll(
+            observer.CloseAsync("op-both", AgentOperationOutcome.Refused, ErrorCodes.InUse, ct: Ct),
+            observer.CloseAsync("op-both", AgentOperationOutcome.Failed, ErrorCodes.InUse, ct: Ct));
+
+        Assert.Single(await log.ReadAsync(new AuditQuery(), Ct));
+    }
+
+    /// <summary>Answers reads late, so two closes without a lock would both read the reference as open.</summary>
+    private sealed class SlowReads(IAgentOperationReferenceStore inner) : IAgentOperationReferenceStore
+    {
+        public Task AddAsync(AgentOperationReference reference, CancellationToken ct = default) => inner.AddAsync(reference, ct);
+
+        public async Task<AgentOperationReference?> GetAsync(string operationId, CancellationToken ct = default)
+        {
+            var read = await inner.GetAsync(operationId, ct);
+            await Task.Delay(100, ct);
+            return read;
+        }
+
+        public Task<IReadOnlyList<AgentOperationReference>> ListOpenAsync(CancellationToken ct = default) => inner.ListOpenAsync(ct);
+
+        public Task<IReadOnlyList<AgentOperationReference>> ListAsync(CancellationToken ct = default) => inner.ListAsync(ct);
+
+        public Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorText, string? errorCode = null, CancellationToken ct = default) =>
+            inner.CloseAsync(operationId, outcome, errorText, errorCode, ct);
+    }
+
+    [Fact]
     public async Task ARecipeImageRefresh_IsAttributedToItsOperator_BeforeAndAfterAMasterRestart()
     {
         using var dir = new TempDir();

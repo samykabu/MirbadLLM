@@ -59,4 +59,6 @@ Place the pack in a folder under the target node's models root, or download it f
 
 The mirbad_deploy_model MCP tool accepts runtime=basalt, modelFile, contextSize, parallelSlots and kvCacheDtype. It downloads just the named pack by default. Pass image for a container deployment. On Windows, choose one GPU using gpuIndices and omit image. mirbad_update_model can change context, slots and KV type. Both tools also take shortRead, imageInput, reasoningEffort (`--reasoning-effort`: none, low, medium, high, xhigh or max) and specDepth (`--spec`, draft depth 0 to 16; 0 or 1 turns drafting off). The last two need Basalt 0.10.0 or later: a node whose Basalt version is known to be older refuses them, and with an unknown version (an image tag without a version) the start shows whether the image takes them. Apply or restart to load updated runtime settings.
 
+A request that turns thinking off sends `chat_template_kwargs.enable_thinking: false`, which wins over the model's reasoning effort setting. Muse Glimmer and Mistral 5 packs cannot stop thinking: Basalt gives them effort `low` instead, and MirbadLLM lists no `-nothink` name for them. They are recognised by the pack, folder or served name.
+
 Readiness waits for the loaded pack. The portal reads Basalt's live decode and prefill gauges, and fleet totals use completed generation tokens.

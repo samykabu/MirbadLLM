@@ -104,6 +104,14 @@ internal sealed partial class FakeAgent
         }
     }
 
+    /// <summary>Docker keeps every image: a container the master does not know uses it.</summary>
+    public bool ImagesInUse { get; set; }
+
+    public void RemoveImage(string reference)
+    {
+        lock (_gate) _images.Remove(reference);
+    }
+
     public void AddImage(string reference)
     {
         lock (_gate) AddImageLocked(reference, null);
@@ -138,6 +146,7 @@ internal sealed partial class FakeAgent
         lock (_gate)
         {
             if (TryDuplicateLocked(call, out var duplicate)) return duplicate;
+            if (ImagesInUse) throw Fail(ErrorCodes.InUse, "Docker is keeping the image because a container or another image reference uses it.");
             var operation = AcceptLocked(call);
             foreach (var key in _images.Where(kv => kv.Value.Id == request.ImageId).Select(kv => kv.Key).ToArray())
                 _images.Remove(key);

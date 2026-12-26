@@ -152,7 +152,7 @@
                     <span class="c-hint" id="snippet-model-hint">
                         Cline, Continue, Ollama and curl are filled in with <code>@ModelName</code>@(SnippetPlace is { } place ? $", served on {place.Where}" : "").
                         The VS Code entry lists every chat model that is Ready or starts on request.
-                        @if (_callable.FirstOrDefault(m => m.Thinks) is { } thinker)
+                        @if (_callable.FirstOrDefault(m => m.OffersNoThinking) is { } thinker)
                         {
                             <span data-testid="nothink-hint">A model tagged Reasoning also answers as <code class="c-nowrap">@NoThinking.NameFor(thinker.ServedName)</code>: the same model with thinking switched off, for clients that can't send <code>chat_template_kwargs</code>.</span>
                         }
@@ -423,20 +423,20 @@
 
     private string ClineText() =>
         $"Base URL: {_baseUrl}\nAPI Key: {(_apiKeyConfigured ? "Bearer <your key>" : "(not required)")}\nModel: {ModelName}"
-        + (SnippetPlace?.Thinks == true ? $"\nModel without thinking: {NoThinking.NameFor(ModelName)}" : "");
+        + (SnippetPlace?.OffersNoThinking == true ? $"\nModel without thinking: {NoThinking.NameFor(ModelName)}" : "");
 
     private string ContinueText()
     {
         var apiKeyLine = _apiKeyConfigured ? "\n    apiKey: <your key>" : "";
         string entry = $"models:\n  - name: {ModelName}\n    provider: openai\n    apiBase: {_baseUrl}\n    model: {ModelName}{apiKeyLine}";
-        return SnippetPlace?.Thinks == true
+        return SnippetPlace?.OffersNoThinking == true
             ? entry + $"\n  - name: {ModelName} (no thinking)\n    provider: openai\n    apiBase: {_baseUrl}\n    model: {NoThinking.NameFor(ModelName)}{apiKeyLine}"
             : entry;
     }
 
     private string OllamaText() =>
         $"Base URL: {_ollamaUrl}\nAPI key: {(_apiKeyConfigured ? "Authorization: Bearer <your key>" : "(not required)")}\nModel: {ModelName}"
-        + (SnippetPlace?.Thinks == true ? $"\nModel without thinking: {NoThinking.NameFor(ModelName)}" : "")
+        + (SnippetPlace?.OffersNoThinking == true ? $"\nModel without thinking: {NoThinking.NameFor(ModelName)}" : "")
         + $"\nEnvironment: OLLAMA_HOST={_ollamaUrl}";
 
     private string VsCodeText() => VsCodeSnippet.Build(_baseUrl, _callable, _apiKeyConfigured);
