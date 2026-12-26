@@ -98,10 +98,10 @@ public sealed partial class IdleStopService(
             }
 
             if (speech is null) return;
-            foreach (var item in await speech.ListAsync(ct).ConfigureAwait(false))
+            foreach (var item in await speech.ReconcileAsync(ct).ConfigureAwait(false))
             {
                 var model = item.Model;
-                if (model.IdleStopMinutes is not { } limit || now - item.LastUsed < TimeSpan.FromMinutes(limit) ||
+                if (model.IdleStopMinutes is not { } limit || _time.GetUtcNow() - item.LastUsed < TimeSpan.FromMinutes(limit) ||
                     stats.InUse(model.ServedName) || await AutoStopGuard.HoldsAsync(model, maintenance, ownership, ct).ConfigureAwait(false))
                     continue;
 

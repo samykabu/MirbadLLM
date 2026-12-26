@@ -20,6 +20,9 @@ public interface ISpeechMemory
     /// <summary>Read a snapshot without starting a model.</summary>
     Task<IReadOnlyList<SpeechResident>> ListAsync(CancellationToken ct);
 
+    /// <summary>Periodic sweep only. Restore pinned models and list remaining idle candidates.</summary>
+    Task<IReadOnlyList<SpeechResident>> ReconcileAsync(CancellationToken ct) => ListAsync(ct);
+
     /// <summary>Release weights only if the snapshot is still current.</summary>
     Task<bool> UnloadAsync(SpeechResident resident, CancellationToken ct);
 }
