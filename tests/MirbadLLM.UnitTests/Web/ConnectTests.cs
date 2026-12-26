@@ -79,6 +79,29 @@ public sealed class ConnectTests
     }
 
     [Fact]
+    public void AModelThatAlwaysThinks_IsOfferedAsReasoning_WithoutANoThinkName()
+    {
+        using var ctx = new Bunit.BunitContext();
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+            [new ModelEndpoint("glimmer", "Muse-Glimmer-1.5", new Uri("http://ss-glimmer:8000/"), ModelState.Ready)]));
+        ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(
+        [
+            new ModelDefinition
+            {
+                Id = "glimmer", ServedName = "Muse-Glimmer-1.5", ModelPath = "g", Runtime = RuntimeKind.Basalt, Tags = [ModelTags.Reasoning],
+                Basalt = new BasaltSettings { ModelFile = "g.basalt" },
+            },
+        ]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+        var httpContext = new DefaultHttpContext { Request = { Scheme = "http", Host = new HostString("spark", 8080) } };
+
+        var cut = ctx.Render<Connect>(parameters => parameters.AddCascadingValue(httpContext));
+
+        Assert.DoesNotContain("-nothink", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("\"thinking\": true", cut.Find("[data-testid=vscode-snippet]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ShowsEmptyStateWhenNoModelsAreReady()
     {
         using var ctx = new Bunit.BunitContext();

@@ -25,7 +25,7 @@ public static class VsCodeSnippet
         foreach (var place in places.Where(p => p.Pooling == PoolingMode.None))
         {
             entries.Add((place.ServedName, $"{place.ServedName} ({place.Where})", place.MaxModelLen, place.AcceptsImages, place.Thinks));
-            if (place.Thinks)
+            if (place.OffersNoThinking)
             {
                 entries.Add((NoThinking.NameFor(place.ServedName), $"{place.ServedName}, no thinking ({place.Where})", place.MaxModelLen, place.AcceptsImages, false));
             }

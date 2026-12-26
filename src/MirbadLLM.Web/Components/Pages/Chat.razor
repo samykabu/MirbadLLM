@@ -340,6 +340,10 @@
                         <span class="c-lbl">Thinking</span>
                         <button type="button" class="c-switch" role="switch" id="thinking-switch" aria-checked="@(Session.Thinking ? "true" : "false")"
                                 data-testid="chat-thinking" @onclick="() => Session.Thinking = !Session.Thinking"><i></i>Ask the model to reason first</button>
+                        @if (Chosen?.AlwaysThinks == true && !Session.Thinking)
+                        {
+                            <span class="c-hint" data-testid="chat-always-thinks">This model cannot turn thinking off. It answers with its lowest reasoning effort.</span>
+                        }
                     </div>
                     <div class="c-field">
                         <label for="chat-effort">Reasoning effort</label>

@@ -13,9 +13,17 @@ namespace MirbadLLM.Orchestration;
 public sealed partial class ModelArtifactCleanup(
     IModelRegistry registry, INodeRegistry nodes, INodeStatusCache status, IAgentClientFactory clients,
     AgentOperationRunner operations, RemoteModelFolders folders, IOptions<MirbadLLMOptions> options,
-    ILogger<ModelArtifactCleanup> logger) : BackgroundService
+    ILogger<ModelArtifactCleanup> logger, TimeProvider? time = null) : BackgroundService
 {
+    /// <summary>When an artifact its node keeps is asked for again although nothing the master sees was released.</summary>
+    internal static readonly TimeSpan InUseRecheck = TimeSpan.FromDays(1);
+
     private readonly string _queue = Path.Combine(options.Value.DataPath, "model-artifact-cleanup");
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    // Artifacts a node refused to delete as in use, with what was on the node then. Only the queue's loop touches it.
+    // shortcut: kept in memory, so a master restart asks once more per artifact; store it in the ticket if that ever matters.
+    private readonly Dictionary<(string NodeId, string Artifact), (HashSet<string> Holders, DateTimeOffset RetryAt)> _inUse = [];
 
     private sealed record Ticket(string ModelId, string NodeId, string NodeUid, string[] Folders, string[] Images);
 
@@ -65,13 +73,17 @@ public sealed partial class ModelArtifactCleanup(
         if (paths.Length == 0 && images.Length == 0) return;
 
         Directory.CreateDirectory(_queue);
-        string path = Path.Combine(_queue, $"{Guid.NewGuid():N}.json");
+        await SaveAsync(Path.Combine(_queue, $"{Guid.NewGuid():N}.json"), new Ticket(model.Id, node.Id, node.Uid, paths, images), ct)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task SaveAsync(string path, Ticket ticket, CancellationToken ct)
+    {
         string staged = path + ".tmp";
         try
         {
-            await File.WriteAllTextAsync(staged, JsonSerializer.Serialize(new Ticket(model.Id, node.Id, node.Uid, paths, images)), ct)
-                .ConfigureAwait(false);
-            File.Move(staged, path);
+            await File.WriteAllTextAsync(staged, JsonSerializer.Serialize(ticket), ct).ConfigureAwait(false);
+            File.Move(staged, path, overwrite: true);
         }
         finally { File.Delete(staged); }
     }
@@ -100,7 +112,7 @@ public sealed partial class ModelArtifactCleanup(
                 {
                     // A failed or interrupted registry write leaves the original model in place.
                     if (models.Any(m => m.Id == ticket.ModelId) ||
-                        await ReclaimAsync(ticket, node, models, ct).ConfigureAwait(false))
+                        await ReclaimAsync(path, ticket, node, models, ct).ConfigureAwait(false))
                         File.Delete(path);
                 }, ct).ConfigureAwait(false);
             }
@@ -111,9 +123,10 @@ public sealed partial class ModelArtifactCleanup(
         }
     }
 
-    private async Task<bool> ReclaimAsync(Ticket ticket, NodeRecord node, IReadOnlyList<ModelDefinition> models, CancellationToken ct)
+    private async Task<bool> ReclaimAsync(string path, Ticket ticket, NodeRecord node, IReadOnlyList<ModelDefinition> models, CancellationToken ct)
     {
         bool complete = true;
+        var runtimes = (status.GetNode(node.Id)?.Runtimes ?? []).Select(r => $"runtime {r.ModelId} {r.InstanceId}").ToHashSet(StringComparer.Ordinal);
         foreach (var folder in ticket.Folders)
         {
             if (models.Any(m => RemoteModelFolders.References(m, node.Id, folder)))
@@ -123,9 +136,18 @@ public sealed partial class ModelArtifactCleanup(
             }
             try
             {
-                CheckOperation(await folders.DeleteUnreferencedAsync(node.Id, folder, folder, ct).ConfigureAwait(false));
+                if (!await DeleteUnlessInUseAsync(node.Id, folder, runtimes,
+                        () => folders.DeleteUnreferencedAsync(node.Id, folder, folder, ct)).ConfigureAwait(false))
+                {
+                    complete = false;
+                    continue;
+                }
             }
             catch (KeyNotFoundException) { } // Already removed by a previous attempt.
+
+            // Done with this folder while an image may keep the ticket open: a later folder of that name is not this model's.
+            ticket = ticket with { Folders = [.. ticket.Folders.Where(f => f != folder)] };
+            await SaveAsync(path, ticket, ct).ConfigureAwait(false);
         }
 
         if (ticket.Images.Length == 0) return complete;
@@ -137,6 +159,8 @@ public sealed partial class ModelArtifactCleanup(
         var retained = models.Where(m => m.Placement is null || m.Placement.NodeId == node.Id)
             .Select(m => LaunchSpecBuilder.ImageToPull(m, node, options.Value)).OfType<(string Image, string? Digest)>()
             .SelectMany(image => ImageIds(image.Image, image.Digest, inventory)).ToHashSet(StringComparer.Ordinal);
+        // Another tag or a child image keeps an image too.
+        var holders = runtimes.Concat(inventory.Select(i => $"image {i.Ref} {i.Id}")).ToHashSet(StringComparer.Ordinal);
         foreach (var id in inventory.Where(i => ticket.Images.Contains(i.Id, StringComparer.Ordinal) ||
                                                 ticket.Images.Contains(i.Digest, StringComparer.Ordinal))
                      .Select(i => i.Id).OfType<string>().Distinct(StringComparer.Ordinal))
@@ -146,15 +170,40 @@ public sealed partial class ModelArtifactCleanup(
                 complete = false;
                 continue;
             }
-            var envelope = operations.CreateEnvelope();
-            var request = new ImageDeleteRequest
+            complete &= await DeleteUnlessInUseAsync(node.Id, id, holders, () =>
             {
-                ImageId = id, OperationId = envelope.OperationId, IssuedAt = envelope.IssuedAt, ExpiresAt = envelope.ExpiresAt,
-            };
-            CheckOperation(await operations.SubmitAsync(node.Id, AgentRoutes.ImageDelete, id, request,
-                (agent, body, token) => agent.DeleteImageAsync(body, token), owner: null, ct).ConfigureAwait(false));
+                var envelope = operations.CreateEnvelope();
+                var request = new ImageDeleteRequest
+                {
+                    ImageId = id, OperationId = envelope.OperationId, IssuedAt = envelope.IssuedAt, ExpiresAt = envelope.ExpiresAt,
+                };
+                return operations.SubmitAsync(node.Id, AgentRoutes.ImageDelete, id, request,
+                    (agent, body, token) => agent.DeleteImageAsync(body, token), owner: null, ct);
+            }).ConfigureAwait(false);
         }
         return complete;
+    }
+
+    /// <summary>
+    /// False when the node keeps the artifact because it is in use. It is not asked again until something that was on the
+    /// node then (<paramref name="holders"/>) is gone, or <see cref="InUseRecheck"/> passed: the master does not see every user.
+    /// </summary>
+    private async Task<bool> DeleteUnlessInUseAsync(string nodeId, string artifact, HashSet<string> holders, Func<Task<OperationStatus>> delete)
+    {
+        var key = (nodeId, artifact);
+        if (_inUse.TryGetValue(key, out var kept) && _time.GetUtcNow() < kept.RetryAt && kept.Holders.IsSubsetOf(holders)) return false;
+        try
+        {
+            CheckOperation(await delete().ConfigureAwait(false));
+        }
+        catch (Exception ex) when ((ex as AgentException ?? ex.InnerException as AgentException)?.Code == ErrorCodes.InUse)
+        {
+            _inUse[key] = (holders, _time.GetUtcNow() + InUseRecheck);
+            ArtifactInUse(logger, artifact, nodeId);
+            return false;
+        }
+        _inUse.Remove(key);
+        return true;
     }
 
     private static void CheckOperation(OperationStatus operation)
@@ -185,6 +234,9 @@ public sealed partial class ModelArtifactCleanup(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the image inventory on {Node}. Cleanup requires a known image identity.")]
     private static partial void ImageInventoryUnavailable(ILogger logger, Exception exception, string node);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Artifact} on {Node} is still in use. Cleanup asks again when a runtime or image there is gone, or in a day.")]
+    private static partial void ArtifactInUse(ILogger logger, string artifact, string node);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Model artifact cleanup {Ticket} will be retried.")]
     private static partial void CleanupDeferred(ILogger logger, Exception exception, string ticket);

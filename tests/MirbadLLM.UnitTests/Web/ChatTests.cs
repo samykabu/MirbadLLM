@@ -993,6 +993,19 @@ public sealed class ChatTests
     }
 
     [Fact]
+    public void ThinkingOff_OnAModelThatAlwaysThinks_SaysSo()
+    {
+        using var ctx = Context(
+            [new("g", "Muse-Glimmer-1.5", new Uri("http://g/"), ModelState.Ready)], new FakeChatClient(),
+            [new ModelDefinition { Id = "g", ServedName = "Muse-Glimmer-1.5", ModelPath = "g", Runtime = RuntimeKind.Basalt, Tags = [ModelTags.Reasoning], Basalt = new BasaltSettings { ModelFile = "g.basalt" } }]);
+        var cut = ctx.Render<Chat>();
+
+        Assert.Contains("cannot turn thinking off", cut.Find("[data-testid=chat-always-thinks]").TextContent, StringComparison.Ordinal);
+        cut.Find("[data-testid=chat-thinking]").Click();
+        Assert.Empty(cut.FindAll("[data-testid=chat-always-thinks]"));
+    }
+
+    [Fact]
     public void ReasoningEffort_IsOfferedWhileThinkingIsOnAndTheModelHasADefaultEffort_AndIsSent()
     {
         var client = new FakeChatClient();
