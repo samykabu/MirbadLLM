@@ -89,7 +89,7 @@ public sealed partial class BenchmarkSuite(
         return new BenchmarkTarget(modelId, settings.ServedName, baseUri, ModelCapabilities.MaxModelLen(settings), PoolingDetection.Detect(settings), slots, preset, repetitions)
         {
             Runtime = settings.Runtime,
-            Thinks = NoThinking.Offered(settings),
+            Thinks = NoThinking.Thinks(settings),
             HasRerankEndpoint = ModelCapabilities.RerankEndpoint(settings),
         };
     }

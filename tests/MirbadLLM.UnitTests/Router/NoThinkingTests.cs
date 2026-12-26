@@ -33,4 +33,21 @@ public sealed class NoThinkingTests
         Assert.True(NoThinking.Offered(new ModelDefinition { Id = "a", ServedName = "a", ModelPath = "a", Tags = [ModelTags.Reasoning] }));
         Assert.False(NoThinking.Offered(new ModelDefinition { Id = "b", ServedName = "b", ModelPath = "b" }));
     }
+
+    [Theory]
+    [InlineData(RuntimeKind.Basalt, "Muse-Glimmer-1.5-30B-Basalt", "pack.basalt", true)]
+    [InlineData(RuntimeKind.Basalt, "assistant", "mistral-5-nano.basalt", true)]
+    [InlineData(RuntimeKind.Basalt, "qwen4", "qwen4-35b.basalt", false)]
+    [InlineData(RuntimeKind.Vllm, "Muse-Glimmer-1.5-30B", null, false)] // another runtime keeps its name and its behaviour
+    public void AlwaysThinks_OnlyForBasaltPacksWithoutAnOffSwitch(RuntimeKind runtime, string servedName, string? pack, bool always)
+    {
+        var model = new ModelDefinition
+        {
+            Id = "m", ServedName = servedName, ModelPath = "m", Runtime = runtime, Tags = [ModelTags.Reasoning],
+            Basalt = pack is null ? null : new BasaltSettings { ModelFile = pack },
+        };
+        Assert.Equal(always, NoThinking.AlwaysThinks(model));
+        Assert.Equal(!always, NoThinking.Offered(model));
+        Assert.True(NoThinking.Thinks(model));
+    }
 }

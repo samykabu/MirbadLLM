@@ -18,9 +18,26 @@ public static class NoThinking
     public static string? BaseName(string requested) =>
         requested.Length > Suffix.Length && requested.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) ? requested[..^Suffix.Length] : null;
 
-    /// <summary>Listed for chat models tagged Reasoning: their thinking is what the name switches off.</summary>
-    public static bool Offered(ModelDefinition model) =>
+    /// <summary>A chat model tagged Reasoning.</summary>
+    public static bool Thinks(ModelDefinition model) =>
         ModelCapabilities.IsChat(model) && model.Tags.Contains(ModelTags.Reasoning, StringComparer.Ordinal);
+
+    /// <summary>Listed for models that think and can stop: their thinking is what the name switches off.</summary>
+    public static bool Offered(ModelDefinition model) => Thinks(model) && !AlwaysThinks(model);
+
+    /// <summary>
+    /// A model whose runtime takes the switch but cannot turn thinking off. Basalt renders "off" for Muse Glimmer and
+    /// Mistral 5 as effort low, their templates' lowest, and the model still opens its reasoning.
+    /// shortcut: known by name, because Basalt 0.10.0 reports effort <c>none</c> for Muse Glimmer all the same; read it
+    /// from the node once Basalt says which packs always think.
+    /// </summary>
+    public static bool AlwaysThinks(ModelDefinition model) =>
+        model.Runtime == RuntimeKind.Basalt &&
+        new[] { model.Basalt?.ModelFile, model.ModelPath, model.ServedName }.Any(name =>
+        {
+            string letters = string.Concat((name ?? "").Where(char.IsAsciiLetterOrDigit));
+            return letters.Contains("museglimmer", StringComparison.OrdinalIgnoreCase) || letters.Contains("mistral5", StringComparison.OrdinalIgnoreCase);
+        });
 
     /// <summary>
     /// The request body sent on: <c>model</c> set to <paramref name="baseName"/> and, for a chat completion, thinking
