@@ -25,33 +25,43 @@ jobs:
         run: |
           set -euo pipefail
           ref=ghcr.io/ashhart/tensorfold@sha256:a4eda8be4735febb731fe1464d0344209271be2c2149f7b5a73bac41912691e3
-          docker pull -q --platform linux/arm64 "$ref"
+          docker image inspect "$ref" >/dev/null 2>&1 || docker pull -q --platform linux/arm64 "$ref"
           test "$(docker image inspect --format '{{.Architecture}}' "$ref")" = arm64
           docker run --rm --network none --gpus all "$ref" --version 2>&1 | grep -F '1.5.0'
+          docker run --rm --network none --gpus all "$ref" serve --help > "$RUNNER_TEMP/tf-help"
+          for flag in drafter vision vision-max-images kv-cache; do grep -F -- "--$flag" "$RUNNER_TEMP/tf-help" | sed -n '1p'; done
       - name: Verify ghcr.io/ggml-org/llama.cpp server-cuda13-v1.2.0
         if: ${{ !cancelled() && steps.disk.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           ref=ghcr.io/ggml-org/llama.cpp@sha256:bc70737abfc6ff7cdd487a561bd09489452158d5a283b5d1323ce0b112331b7a
-          docker pull -q --platform linux/arm64 "$ref"
+          docker image inspect "$ref" >/dev/null 2>&1 || docker pull -q --platform linux/arm64 "$ref"
           test "$(docker image inspect --format '{{.Architecture}}' "$ref")" = arm64
           docker run --rm --network none --gpus all "$ref" --version 2>&1 | grep -i version
+          docker run --rm --network none --gpus all "$ref" --help > "$RUNNER_TEMP/llama-help"
+          for flag in ple spec-type spec-draft-n-max; do grep -F -- "--$flag" "$RUNNER_TEMP/llama-help" | sed -n '1p'; done
       - name: Verify vllm/vllm-openai v0.36.0
         if: ${{ !cancelled() && steps.disk.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           ref=vllm/vllm-openai@sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2
-          docker pull -q --platform linux/arm64 "$ref"
+          docker image inspect "$ref" >/dev/null 2>&1 || docker pull -q --platform linux/arm64 "$ref"
           test "$(docker image inspect --format '{{.Architecture}}' "$ref")" = arm64
           docker run --rm --network none --gpus all --entrypoint python3 "$ref" -c 'from importlib.metadata import version; v=version("vllm"); print(v); assert v.split("+")[0]=="0.36.0"'
+          docker run --rm --network none --gpus all "$ref" --help > "$RUNNER_TEMP/vllm-help"
+          grep -i 'serve' "$RUNNER_TEMP/vllm-help" | sed -n '1,3p'
       - name: Verify lmsysorg/sglang v1.0.1
         if: ${{ !cancelled() && steps.disk.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           ref=lmsysorg/sglang@sha256:a5e89fd879e37fe08dedf8f764c3a9af54a018350b5e316b73f4dea3942f1850
-          docker pull -q --platform linux/arm64 "$ref"
+          docker image inspect "$ref" >/dev/null 2>&1 || docker pull -q --platform linux/arm64 "$ref"
           test "$(docker image inspect --format '{{.Architecture}}' "$ref")" = arm64
           docker run --rm --network none --gpus all --entrypoint python3 "$ref" -c 'from importlib.metadata import version; v=version("sglang"); print(v); assert v.split("+")[0]=="1.0.1"'
+          docker run --rm --network none --gpus all --entrypoint python3 "$ref" -m sglang.launch_server --help > "$RUNNER_TEMP/sglang-help"
+          for flag in speculative-algorithm speculative-draft-model-path speculative-num-draft-tokens qsa-indexer-dtype ple-offload-backend speculative-use-block-verification; do
+            grep -F -- "--$flag" "$RUNNER_TEMP/sglang-help" | sed -n '1p'
+          done
