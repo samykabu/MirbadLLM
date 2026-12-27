@@ -566,6 +566,24 @@ public sealed class ContainerRuntimeDriverTests
     }
 
     [Fact]
+    public async Task NemoChonk_UsesStandaloneServerFromReadOnlyVolume()
+    {
+        var h = new Harness();
+        h.Docker.ImageJson = """{"Config":{"Entrypoint":["tensorfold-native"]}}""";
+        await h.LaunchAsync(LaunchMode.EnsureStarted, SpecFor(Saved) with
+        {
+            Runtime = RuntimeKind.TensorFold,
+            Image = "ghcr.io/ashhart/tensorfold:v1.4.10",
+            ImageDigest = "sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264",
+            Argv = ["tensorfold-nemochonk", "serve", "/models/nano", "--drafter", "/models/draft"],
+        });
+        var body = Assert.Single(h.Docker.CreateBodies);
+        Assert.Equal("/opt/nemo/tensorfold-nemochonk", body["Entrypoint"]![0]!.GetValue<string>());
+        Assert.Equal("serve", body["Cmd"]![0]!.GetValue<string>());
+        Assert.Contains("mirbad-tensorfold-nemochonk-1.4.10-sm121:/opt/nemo:ro", body["HostConfig"]!["Binds"]!.ToJsonString());
+    }
+
+    [Fact]
     public async Task TensorFoldLaunch_UsesRecipeUlimitsAndRegistersTheRuntime()
     {
         var h = new Harness();

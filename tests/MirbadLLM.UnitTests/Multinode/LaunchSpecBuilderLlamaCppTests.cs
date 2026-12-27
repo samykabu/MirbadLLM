@@ -499,6 +499,20 @@ public sealed class LaunchSpecBuilderLlamaCppTests
     }
 
     [Fact]
+    public void TensorFoldContainer_SelectsNemoChonkByCheckpointNotDisplayName()
+    {
+        var model = ContainerModel(RuntimeKind.TensorFold) with
+        {
+            Container = new ContainerRuntimeSettings { Image = "ghcr.io/ashhart/tensorfold:v1.4.10" },
+            Sources = [new ModelSource("mistralai/NemoChonk-Nano-95B-A7B-Preview", "repo/model")],
+            KvCacheDtype = "bf16",
+        };
+        var spec = LaunchSpecBuilder.Build(model, ContainerNode(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeTensorFoldContainer]).Spec;
+        Assert.Equal("tensorfold-nemochonk", spec.Argv[0]);
+    }
+
+    [Fact]
     public void TensorFoldContainer_UsesPerSlotContextAndTheExternalDraft()
     {
         var model = ContainerModel(RuntimeKind.TensorFold) with

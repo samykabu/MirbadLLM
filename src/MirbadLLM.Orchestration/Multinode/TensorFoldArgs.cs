@@ -8,6 +8,7 @@ namespace MirbadLLM.Orchestration.Multinode;
 public static class TensorFoldArgs
 {
     public const string Binary = "tensorfold-native";
+    public const string NemoChonkBinary = "tensorfold-nemochonk";
 
     public static IReadOnlyList<string> Methods { get; } = ["dflash2", "dspark"];
 
@@ -25,7 +26,12 @@ public static class TensorFoldArgs
         };
 
         // Mia's image provides tensorfold-native as ENTRYPOINT; other profiles supply the binary in CMD.
-        return [.. model.InstallRecipeId is null ? new[] { Binary } : Array.Empty<string>(), "serve", modelPath,
+        // 1.4.10 ships NemoChonk CUDA as a standalone build target outside the default CUDA registry.
+        bool nemoChonk = model.Container?.Image == "ghcr.io/ashhart/tensorfold:v1.4.10" &&
+            model.Sources.Any(s => s.Folder == model.ModelPath &&
+                s.RepoId.Equals("mistralai/NemoChonk-Nano-95B-A7B-Preview", StringComparison.OrdinalIgnoreCase));
+        string binary = nemoChonk ? NemoChonkBinary : Binary;
+        return [.. model.InstallRecipeId is null ? new[] { binary } : Array.Empty<string>(), "serve", modelPath,
             "--name", model.ServedName, "--host", "0.0.0.0", "--port", port.ToString(CultureInfo.InvariantCulture),
             "--context", model.MaxModelLen.ToString(CultureInfo.InvariantCulture),
             "--parallel", model.MaxNumSeqs.ToString(CultureInfo.InvariantCulture),
