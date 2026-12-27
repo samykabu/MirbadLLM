@@ -34,13 +34,16 @@ public sealed record InstallRecipe(string Id, string Title, string Source, strin
 
     private static InstallRecipe[] Load()
     {
-        var assembly = typeof(InstallRecipe).Assembly;
+        // The standalone agent build includes Contracts but has no Orchestration sources.
+        var assemblies = new[] { typeof(InstallRecipe).Assembly, typeof(PinnedRecipeImage).Assembly };
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-        return assembly.GetManifestResourceNames().Where(name => name.StartsWith("install-recipe.", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal).Select(name =>
+        return assemblies.SelectMany(assembly => assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith("install-recipe.", StringComparison.Ordinal))
+            .Select(name => (assembly, name)))
+            .OrderBy(resource => resource.name, StringComparer.Ordinal).Select(resource =>
             {
-                using var stream = assembly.GetManifestResourceStream(name)!;
-                return JsonSerializer.Deserialize<InstallRecipe>(stream, json) ?? throw new InvalidDataException(name);
+                using var stream = resource.assembly.GetManifestResourceStream(resource.name)!;
+                return JsonSerializer.Deserialize<InstallRecipe>(stream, json) ?? throw new InvalidDataException(resource.name);
             }).ToArray();
     }
 }

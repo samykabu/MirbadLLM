@@ -8,7 +8,7 @@
   "buildScript": "",
   "localImage": "mirbadllm/nemochonk-e32:340d87d-gb10",
   "downloadBytes": {
-    "NemoChonk-Nano-95B-A7B-Preview": 63329304222
+    "NemoChonk-Nano-95B-A7B-Preview": 63329284335
   },
   "model": {
     "id": "nemochonk-nano-95b-e32-mtp",
