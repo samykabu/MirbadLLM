@@ -1,0 +1,38 @@
+name: Stage upstream Mistral runtimes on DGX
+on:
+  push:
+    branches: [fix/mirbad-upstream-launchers]
+    paths: [.github/workflows/prepare-mistral-runtimes.yml]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 100
+    steps:
+      - name: Verify TensorFold 1.4.10 from upstream GHCR
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          image=ghcr.io/ashhart/tensorfold
+          digest=sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264
+          docker pull --platform linux/arm64 "$image@$digest"
+          docker run --rm --network none --gpus all "$image@$digest" --version 2>&1 | grep -F '1.4.10'
+          docker image inspect "$image@$digest" --format '{{.Architecture}} {{.Id}} {{json .Config.Entrypoint}}'
+      - name: Stage Basalt 0.11.0 from its exact upstream release
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=basalt:0.11.0
+          source=https://github.com/jesdga95/basalt.git#14a54d72362ff3c92d15acc19fd3054cf20bc3b6
+          if ! docker image inspect "$image" >/dev/null 2>&1; then
+            docker build --platform linux/arm64 --progress plain -t "$image" "$source"
+          fi
+          docker run --rm --network none --gpus all --entrypoint basalt "$image" --version 2>&1 | grep -F '0.11.0'
+          docker run --rm --network none --entrypoint basalt "$image" serve --help | grep -E 'max-context|allowed-host|max-running|--spec '
+          docker image inspect "$image" --format '{{.Architecture}} {{.Id}} {{json .Config.Entrypoint}}'
