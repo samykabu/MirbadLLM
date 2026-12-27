@@ -28,8 +28,8 @@ jobs:
           docker image inspect "$ref" >/dev/null 2>&1 || docker pull -q --platform linux/arm64 "$ref"
           test "$(docker image inspect --format '{{.Architecture}}' "$ref")" = arm64
           docker run --rm --network none --gpus all "$ref" --version 2>&1 | grep -F '1.5.0'
-          docker run --rm --network none --gpus all "$ref" serve --help > "$RUNNER_TEMP/tf-help"
-          for flag in drafter vision vision-max-images kv-cache; do grep -F -- "--$flag" "$RUNNER_TEMP/tf-help" | sed -n '1p'; done
+          docker run --rm --network none --gpus all "$ref" serve --help > "$RUNNER_TEMP/tf-help" 2>&1
+          for flag in drafter vision vision-max-images kv-cache; do grep -Fq -- "--$flag" "$RUNNER_TEMP/tf-help" || { echo "Missing --$flag"; exit 1; }; done
       - name: Verify ghcr.io/ggml-org/llama.cpp server-cuda13-v1.2.0
         if: ${{ !cancelled() && steps.disk.outcome == 'success' }}
         shell: bash
