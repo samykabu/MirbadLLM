@@ -103,6 +103,9 @@ public sealed record CreateContainerRequest(
     IReadOnlyList<string>? DevicePaths = null,
     IReadOnlyList<DockerUlimit>? Ulimits = null)
 {
+    /// <summary>Optional runtime entrypoint when the image normally launches its own server config.</summary>
+    public IReadOnlyList<string>? Entrypoint { get; init; }
+
     /// <summary>Everything but the environment values, which may be secrets.</summary>
     public override string ToString() =>
         $"CreateContainerRequest {{ Name = {Name}, Image = {Image}, Env = {Env?.Count ?? 0} entries }}";
@@ -210,6 +213,7 @@ public sealed class DockerEngineClient(HttpClient httpClient)
         var body = new CreateContainerBody
         {
             Image = request.Image,
+            Entrypoint = request.Entrypoint,
             Cmd = request.Cmd,
             Env = request.Env is { Count: > 0 } env ? env : null,
             Labels = request.Labels,
@@ -350,16 +354,20 @@ public sealed class DockerEngineClient(HttpClient httpClient)
         await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
     }
 
-    public async Task<bool> ImageExistsAsync(string image, CancellationToken ct = default)
+    /// <summary>Null for a missing image, empty for an image with no entrypoint.</summary>
+    public async Task<string[]?> GetImageEntrypointAsync(string image, CancellationToken ct = default)
     {
         using var response = await httpClient.GetAsync($"images/{image}/json", ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            return false;
+            return null;
         }
 
         await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
-        return true;
+        using var document = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
+        return document.RootElement.TryGetProperty("Config", out var config) && config.ValueKind == JsonValueKind.Object &&
+            config.TryGetProperty("Entrypoint", out var entry) && entry.ValueKind == JsonValueKind.Array
+            ? entry.EnumerateArray().Select(part => part.GetString() ?? "").ToArray() : [];
     }
 
     /// <summary>
@@ -572,6 +580,10 @@ public sealed class DockerEngineClient(HttpClient httpClient)
 
     private sealed class CreateContainerBody
     {
+        [JsonPropertyName("Entrypoint")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<string>? Entrypoint { get; set; }
+
         [JsonPropertyName("Image")]
         public required string Image { get; set; }
 

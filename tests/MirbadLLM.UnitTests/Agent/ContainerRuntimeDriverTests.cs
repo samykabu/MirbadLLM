@@ -530,6 +530,30 @@ public sealed class ContainerRuntimeDriverTests
 
     // ------------------------------------------------------------ ports
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpstreamLaunch_RunsServeOnceWithManagedModel(bool tensorFold)
+    {
+        var h = new Harness();
+        h.Docker.ImagesPresent = false;
+        h.Docker.ImageJson = tensorFold
+            ? """{"Config":{"Entrypoint":["tensorfold-native"]}}"""
+            : """{"Config":{"Entrypoint":["basalt","serve","--config","/data/basalt_config.json","--host","0.0.0.0"]}}""";
+        var spec = SpecFor(Saved) with
+        {
+            Runtime = tensorFold ? RuntimeKind.TensorFold : RuntimeKind.Basalt,
+            Image = tensorFold ? "ghcr.io/ashhart/tensorfold:v1.4.10" : "basalt:0.11.0",
+            Argv = tensorFold ? ["tensorfold-native", "serve", "/models/nano"] : ["serve", "--model", "/models/nano/model.basalt"],
+        };
+        await h.LaunchAsync(LaunchMode.EnsureStarted, spec);
+        var body = Assert.Single(h.Docker.CreateBodies);
+        Assert.Equal("serve", body["Cmd"]![0]!.GetValue<string>());
+        Assert.Equal(tensorFold ? "/models/nano" : "--model", body["Cmd"]![1]!.GetValue<string>());
+        if (tensorFold) Assert.Null(body["Entrypoint"]);
+        else Assert.Equal("basalt", Assert.Single(body["Entrypoint"]!.AsArray())!.GetValue<string>());
+    }
+
     [Fact]
     public async Task TensorFoldLaunch_UsesRecipeUlimitsAndRegistersTheRuntime()
     {
@@ -1099,6 +1123,8 @@ public sealed class ContainerRuntimeDriverTests
 
         public bool ImagesPresent { get; set; } = true;
 
+        public string ImageJson { get; set; } = "{}";
+
         public bool VanishOnStop { get; set; }
 
         public string LogText { get; set; } = "";
@@ -1202,7 +1228,7 @@ public sealed class ContainerRuntimeDriverTests
 
             if (request.Method == HttpMethod.Get && path.Contains("/images/", StringComparison.Ordinal))
             {
-                return new HttpResponseMessage(ImagesPresent ? HttpStatusCode.OK : HttpStatusCode.NotFound) { Content = new StringContent("{}") };
+                return new HttpResponseMessage(ImagesPresent ? HttpStatusCode.OK : HttpStatusCode.NotFound) { Content = new StringContent(ImageJson) };
             }
 
             if (request.Method == HttpMethod.Post && path.EndsWith("/images/create", StringComparison.Ordinal))

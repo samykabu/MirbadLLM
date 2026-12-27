@@ -545,13 +545,16 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
         // With a digest, Docker resolves (and pulls) repo@digest: the instance runs exactly the approved image even if
         // the tag was re-pointed since (W2 review MN-092). Without one, today's tag path.
         string image = plan.CreateImage;
-        if (!await _docker.ImageExistsAsync(image, ct).ConfigureAwait(false))
+        var entrypoint = await _docker.GetImageEntrypointAsync(image, ct).ConfigureAwait(false);
+        if (entrypoint is null)
         {
             await stages.StageReachedAsync(OperationStages.Pulling, new OperationProgress { Message = $"pulling {image}" }, ct)
                 .ConfigureAwait(false);
             ContainerRuntimeLog.Pulling(_logger, image, id);
             await _docker.PullImageAsync(image, launch.Registry, ct).ConfigureAwait(false);
             await stages.StageReachedAsync(OperationStages.Pulled, new OperationProgress { Percent = 100 }, ct).ConfigureAwait(false);
+            if (plan.Runtime is RuntimeKind.TensorFold or RuntimeKind.Basalt)
+                entrypoint = await _docker.GetImageEntrypointAsync(image, ct).ConfigureAwait(false);
         }
 
         int hostPort = launch.HostPort > 0
@@ -562,11 +565,17 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             throw new InvalidOperationException($"Host port {hostPort} for model '{id}' is out of range.");
         }
 
+        // Upstream images supply the executable (TensorFold) or a complete config-based server (Basalt).
+        var command = plan.Cmd;
+        if (plan.Runtime == RuntimeKind.TensorFold && entrypoint is [var binary] &&
+            Path.GetFileName(binary) == "tensorfold-native" && command is ["tensorfold-native", "serve", ..])
+            command = command.Skip(1).ToArray();
+
         var labels = BuildLabels(launch, plan, hostPort);
         var request = new CreateContainerRequest(
             Name: $"ss-{id}",
             Image: image,
-            Cmd: plan.Cmd,
+            Cmd: command,
             Labels: labels,
             Binds: plan.Binds,
             ContainerPort: plan.ContainerPort,
@@ -580,7 +589,11 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             DevicePaths: DevicePaths(plan),
             Ulimits: plan.Runtime == RuntimeKind.TensorFold
                 ? [new("memlock", -1, -1), new("stack", 64 * 1024 * 1024, 64 * 1024 * 1024)]
-                : null);
+                : null)
+        {
+            Entrypoint = plan.Runtime == RuntimeKind.Basalt && entrypoint is [var executable, "serve", "--config", ..] &&
+                Path.GetFileName(executable) == "basalt" && command is ["serve", "--model", ..] ? [executable] : null,
+        };
 
         await stages.BeforeStepAsync(OperationStages.Created, ct).ConfigureAwait(false);
         string containerId;
