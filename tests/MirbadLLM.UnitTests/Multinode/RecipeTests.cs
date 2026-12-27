@@ -14,6 +14,20 @@ public sealed class RecipeTests
     private static readonly MoveCaller Caller = new("api:test", "test");
     private const string Operator = "mcp:test-key";
 
+    [Fact]
+    public void ControllerAndStandaloneAgentReadTheSamePinnedRecipes()
+    {
+        var agent = typeof(PinnedRecipeImage).Assembly.GetManifestResourceNames();
+        var pinned = InstallRecipe.Catalog.Where(r => r.BuildScript.Length == 0).ToList();
+        Assert.NotEmpty(pinned);
+        Assert.Equal(PinnedRecipeImage.Catalog.Count, pinned.Count);
+        foreach (var recipe in pinned)
+        {
+            Assert.Contains($"install-recipe.runtime-{recipe.Id}.json", agent);
+            Assert.Equal(PinnedRecipeImage.Catalog[recipe.Id].Digest, PinnedRecipeImage.DigestOf(recipe.Model));
+        }
+    }
+
     [Theory]
     [InlineData("nemochonk-nano-95b-basalt-0110")]
     [InlineData("nemochonk-nano-95b-e32-mtp")]
