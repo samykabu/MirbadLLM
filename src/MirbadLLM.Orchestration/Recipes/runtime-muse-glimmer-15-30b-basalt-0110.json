@@ -1,0 +1,48 @@
+{
+  "id": "muse-glimmer-15-30b-basalt-0110",
+  "title": "Muse-Glimmer-1.5-30B-Basalt · Basalt 0.11.0",
+  "source": "https://github.com/jesdga95/basalt/tree/14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "basalt:0.11.0",
+  "downloadBytes": {
+    "Muse-Glimmer-1.5-30B-Basalt": 19307681408
+  },
+  "model": {
+    "id": "muse-glimmer-15-30b-basalt-0110",
+    "servedName": "Muse-Glimmer-1.5-30B-Basalt-0.11.0",
+    "modelPath": "Muse-Glimmer-1.5-30B-Basalt",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 1048576,
+    "maxNumSeqs": 4,
+    "memoryBudgetGiB": 102,
+    "enablePrefixCaching": true,
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "jesdga/Muse-Glimmer-1.5-Basalt",
+        "folder": "Muse-Glimmer-1.5-30B-Basalt",
+        "revision": "cc9927ff66a17699b784c3840ca2537e61a841d3",
+        "allowPatterns": [
+          "Muse-Glimmer-1.5-30B-NVFP4.basalt"
+        ]
+      }
+    ],
+    "runtime": "basalt",
+    "basalt": {
+      "modelFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+      "delivery": "container",
+      "vision": "dynamic",
+      "reasoningEffort": "high",
+      "specDepth": 16
+    },
+    "container": {
+      "image": "basalt:0.11.0",
+      "imageDigest": "sha256:0ad281dec73c6a6b8af0d797655f2a2da3055cb81fda778cb68060cc5af79d7c",
+      "extraArgs": []
+    }
+  },
+  "mirrorRepository": "basalt"
+}

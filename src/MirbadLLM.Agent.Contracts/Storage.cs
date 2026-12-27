@@ -13,6 +13,8 @@ public sealed record ImagePullRequest : AgentMutation
     /// <summary>Optional bundled upstream build. The agent accepts only a known recipe ID.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RecipeBuildId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RecipeMirror { get; init; }
 
     /// <summary>Image reference.</summary>
     public required string Image { get; init; }

@@ -1,0 +1,51 @@
+{
+  "id": "surogate37-35b-a3b-nvfp4-v0360",
+  "title": "surogate/Surogate3.7-35B-A3B-NVFP4 · vLLM 0.36.0",
+  "source": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "vllm/vllm-openai:v0.36.0",
+  "downloadBytes": {
+    "Surogate3.7-35B-A3B-NVFP4": 23888241566
+  },
+  "model": {
+    "id": "surogate37-35b-a3b-nvfp4-v0360",
+    "servedName": "surogate/Surogate3.7-35B-A3B-NVFP4-v0.36.0",
+    "modelPath": "Surogate3.7-35B-A3B-NVFP4",
+    "kvCacheDtype": "auto",
+    "maxModelLen": 262144,
+    "maxNumSeqs": 8,
+    "maxNumBatchedTokens": 4096,
+    "memoryBudgetGiB": 40,
+    "toolCallParser": "qwen3_coder",
+    "reasoningParser": "qwen3",
+    "speculative": {
+      "method": "mtp",
+      "num_speculative_tokens": 2
+    },
+    "cudaGraphMode": "FULL_AND_PIECEWISE",
+    "image": "vllm/vllm-openai:v0.36.0",
+    "imageDigest": "sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2",
+    "extraArgs": [
+      "--limit-mm-per-prompt",
+      "{\"image\": 16, \"video\": 0}"
+    ],
+    "sources": [
+      {
+        "repoId": "surogate/Surogate3.7-35B-A3B-NVFP4",
+        "folder": "Surogate3.7-35B-A3B-NVFP4",
+        "revision": "23ff9b22194dd921109fb8bad1298b229105613e",
+        "allowPatterns": [
+          "*.json",
+          "*.safetensors",
+          "*.jinja",
+          "merges.txt"
+        ]
+      }
+    ],
+    "idleStopMinutes": 360,
+    "runtime": "vllm"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "daisyrose-27b-nvfp4-v101",
+  "title": "RadixArk/DaisyRose-27B-NVFP4 · SGLang 1.0.1",
+  "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "lmsysorg/sglang:v1.0.1",
+  "downloadBytes": {
+    "DaisyRose-27B-NVFP4": 21944971459
+  },
+  "model": {
+    "id": "daisyrose-27b-nvfp4-v101",
+    "servedName": "RadixArk/DaisyRose-27B-NVFP4-v1.0.1",
+    "modelPath": "DaisyRose-27B-NVFP4",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 262144,
+    "maxNumSeqs": 16,
+    "memoryBudgetGiB": 48,
+    "enablePrefixCaching": true,
+    "speculative": {
+      "method": "EAGLE",
+      "num_speculative_tokens": 3
+    },
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "RadixArk/DaisyRose-27B-NVFP4",
+        "folder": "DaisyRose-27B-NVFP4",
+        "revision": "d7a485994f1cc0c756efb9f157a9842b2df703fc",
+        "allowPatterns": [
+          "*.safetensors",
+          "*.json",
+          "*.jinja",
+          "merges.txt"
+        ]
+      }
+    ],
+    "runtime": "sglang",
+    "container": {
+      "image": "lmsysorg/sglang:v1.0.1",
+      "imageDigest": "sha256:a5e89fd879e37fe08dedf8f764c3a9af54a018350b5e316b73f4dea3942f1850",
+      "extraArgs": [
+        "--dtype",
+        "bfloat16",
+        "--context-length",
+        "262144",
+        "--reasoning-parser",
+        "qwen3",
+        "--tool-call-parser",
+        "qwen3_coder",
+        "--attention-backend",
+        "flashinfer",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--mem-fraction-static",
+        "0.75",
+        "--chunked-prefill-size",
+        "2048",
+        "--max-total-tokens",
+        "270336",
+        "--max-running-requests",
+        "4",
+        "--max-mamba-cache-size",
+        "20",
+        "--speculative-eagle-topk",
+        "1",
+        "--speculative-num-draft-tokens",
+        "4"
+      ]
+    },
+    "startOnRequest": true
+  }
+}

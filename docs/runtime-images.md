@@ -24,6 +24,26 @@ The workflow files are on the PR branches: #89 at commit `3337b661e687e5eda1e6ba
 `fb456df646f44427738aec673571f226a82f9e11`, #91 at `27382b75c3523346b69058ee3523be31b8c3fe8f`, and #92 at the two
 commits named in the table.
 
+## Versioned Install and Move recipes
+
+Install resolves a bundled recipe to a stopped model. Move checks the saved recipe against the destination before
+downloading checkpoints or stopping the source. A versioned alternative has its own ID. Installing it leaves the
+previous profile, aliases and start policy intact. The two matching Mistral Basalt 0.11.0 and E32 profiles also
+acquire their recipe IDs on read. An edited image, checkpoint revision or draft path prevents automatic adoption.
+
+For Basalt and E32 the controller can supply a private mirror. Set `MIRBADLLM_RECIPE_MIRROR` to a registry host
+and namespace without a URL scheme, and set `MIRBADLLM_RECIPE_MIRROR_USER` and `MIRBADLLM_RECIPE_MIRROR_PASSWORD`
+to a pull-only login in the controller deployment environment. Publish the original images under `basalt` and
+`nemochonk-e32` in that namespace, preserving their manifest digests. Check each by pulling the exact digest
+from a Linux ARM64 node. The controller passes the login over the authenticated agent connection only for these
+pinned recipes. An agent with an image allowlist must approve the local repository and digest. The agent refuses
+to overwrite a different local build. Without a mirror, a cached exact image still works and preflight blocks a
+target that lacks it. Model weights are fetched separately from the pinned Hugging Face revisions.
+
+Use `mirbad_preview_recipe` with the recipe and destination node IDs, adding the model ID for Move. A successful
+preflight checks inventory and configuration. Install and Move verify content during staging. Free memory is
+checked again when an operator starts serving.
+
 ## Images to retire
 
 - `basalt:0.10.0-glimmer-high` exists only to pass `--reasoning-effort high --spec 16`. Once Basalt models can set

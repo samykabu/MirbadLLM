@@ -1,0 +1,59 @@
+{
+  "id": "qwen4-35b-gsq-iq3-xxs-mtp-v120",
+  "title": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS · llama.cpp 1.2.0",
+  "source": "https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "ghcr.io/ggml-org/llama.cpp:server-cuda13-v1.2.0",
+  "downloadBytes": {
+    "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS": 56498831840
+  },
+  "model": {
+    "id": "qwen4-35b-gsq-iq3-xxs-mtp-v120",
+    "servedName": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-v1.2.0",
+    "modelPath": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 262144,
+    "maxNumSeqs": 16,
+    "memoryBudgetGiB": 68,
+    "toolCallParser": "qwen3_coder",
+    "reasoningParser": "qwen3",
+    "enablePrefixCaching": true,
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+        "folder": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+        "revision": "5ad37d0645bfce69cab202c1077fad1243e25bed",
+        "allowPatterns": [
+          "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+          "ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
+        ]
+      }
+    ],
+    "runtime": "llamacpp",
+    "llamaCpp": {
+      "modelFile": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "contextSize": 1048576,
+      "parallel": 2,
+      "gpuLayers": 999,
+      "cacheTypeK": "f16",
+      "cacheTypeV": "f16",
+      "delivery": "container",
+      "image": "ghcr.io/ggml-org/llama.cpp:server-cuda13-v1.2.0",
+      "imageDigest": "sha256:bc70737abfc6ff7cdd487a561bd09489452158d5a283b5d1323ce0b112331b7a",
+      "extraArgs": [
+        "--ple",
+        "/models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS/ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+        "--spec-type",
+        "draft-mtp",
+        "--spec-draft-n-max",
+        "3"
+      ]
+    },
+    "startOnRequest": true,
+    "stopToMakeRoom": true
+  }
+}

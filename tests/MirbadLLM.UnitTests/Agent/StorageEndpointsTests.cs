@@ -1123,6 +1123,46 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
         Assert.Single(_images.Pulls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MirrorOnlyRetagsThePinnedImageAndNeverOverwritesAnotherBuild(bool conflict)
+    {
+        var recipe = PinnedRecipeImage.Catalog["nemochonk-nano-95b-basalt-0110"];
+        bool tagged = false;
+        var handler = new FakeHttpMessageHandler
+        {
+            Handler = request =>
+            {
+                var path = request.RequestUri!.AbsolutePath;
+                if (path.EndsWith("/create", StringComparison.Ordinal))
+                {
+                    Assert.Contains(recipe.Digest, Uri.UnescapeDataString(request.RequestUri.Query), StringComparison.Ordinal);
+                    Assert.True(request.Headers.Contains("X-Registry-Auth"));
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}\\n") };
+                }
+                Assert.False(request.Headers.Contains("X-Registry-Auth"));
+                if (path.EndsWith("/tag", StringComparison.Ordinal))
+                {
+                    Assert.Contains("mirror.test/engines/basalt@" + recipe.Digest, path, StringComparison.Ordinal);
+                    tagged = true;
+                    return new HttpResponseMessage(HttpStatusCode.Created);
+                }
+                if (path.EndsWith(recipe.LocalImage + "/json", StringComparison.Ordinal))
+                    return conflict ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"Id":"other"}""") }
+                        : new HttpResponseMessage(HttpStatusCode.NotFound);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"Id":"verified"}""") };
+            },
+        };
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://docker/v1.47/") };
+        var client = new DockerImageClient(http);
+        Task Pull() => client.PullMirrorAsync("mirror.test/engines/basalt", recipe,
+            new RegistryCredentials { Username = "test", Password = "fixture" }, _ => { }, TestContext.Current.CancellationToken);
+        if (conflict) await Assert.ThrowsAsync<ImagePullFailedException>(Pull);
+        else await Pull();
+        Assert.Equal(!conflict, tagged);
+    }
+
     [Fact]
     public async Task DockerImageClient_ParsesListAndStreamsPullProgress()
     {

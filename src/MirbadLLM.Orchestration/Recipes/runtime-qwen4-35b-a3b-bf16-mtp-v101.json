@@ -1,0 +1,73 @@
+{
+  "id": "qwen4-35b-a3b-bf16-mtp-v101",
+  "title": "Qwen/Qwen4-35B-A3B · SGLang 1.0.1",
+  "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "lmsysorg/sglang:v1.0.1",
+  "downloadBytes": {
+    "Qwen4-35B-A3B": 113675734287
+  },
+  "model": {
+    "id": "qwen4-35b-a3b-bf16-mtp-v101",
+    "servedName": "Qwen/Qwen4-35B-A3B-v1.0.1",
+    "almanacFamily": "Qwen/Qwen4-35B",
+    "modelPath": "Qwen4-35B-A3B",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 524288,
+    "maxNumSeqs": 16,
+    "memoryBudgetGiB": 94,
+    "enablePrefixCaching": true,
+    "speculative": {
+      "method": "NEXTN",
+      "num_speculative_tokens": 3
+    },
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "Qwen/Qwen4-35B-A3B",
+        "folder": "Qwen4-35B-A3B",
+        "revision": "849378c8db0d4537b7c6731738147378729d8920"
+      }
+    ],
+    "runtime": "sglang",
+    "container": {
+      "image": "lmsysorg/sglang:v1.0.1",
+      "extraArgs": [
+        "--trust-remote-code",
+        "--tp",
+        "1",
+        "--ple-offload-backend",
+        "file",
+        "--mem-fraction-static",
+        "0.79",
+        "--qsa-indexer-dtype",
+        "fp8_e4m3",
+        "--linear-attn-prefill-backend",
+        "flashinfer",
+        "--linear-attn-decode-backend",
+        "flashinfer",
+        "--mamba-ssm-dtype",
+        "bfloat16",
+        "--speculative-eagle-topk",
+        "1",
+        "--speculative-num-draft-tokens",
+        "4",
+        "--reasoning-parser",
+        "qwen4",
+        "--tool-call-parser",
+        "qwen4",
+        "--ple-offload-dir",
+        "/root/.cache/sglang/qwen4-35b-a3b-bf16-mtp/ple",
+        "--context-length",
+        "524288",
+        "--max-total-tokens",
+        "1638400"
+      ],
+      "imageDigest": "sha256:a5e89fd879e37fe08dedf8f764c3a9af54a018350b5e316b73f4dea3942f1850"
+    },
+    "startOnRequest": true
+  }
+}

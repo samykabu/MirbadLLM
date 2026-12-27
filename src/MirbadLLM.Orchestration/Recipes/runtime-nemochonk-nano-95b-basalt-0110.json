@@ -1,0 +1,47 @@
+{
+  "id": "nemochonk-nano-95b-basalt-0110",
+  "title": "Mistral 5 Nano · Basalt 0.11.0",
+  "source": "https://github.com/jesdga95/basalt/tree/14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "basalt:0.11.0",
+  "downloadBytes": {
+    "Mistral-5-Nano-Basalt": 59214119810
+  },
+  "model": {
+    "id": "nemochonk-nano-95b-basalt-0110",
+    "servedName": "Mistral-5-Nano-Basalt-0.11.0",
+    "modelPath": "Mistral-5-Nano-Basalt",
+    "kvCacheDtype": "int8",
+    "maxModelLen": 65536,
+    "maxNumSeqs": 4,
+    "memoryBudgetGiB": 75,
+    "enablePrefixCaching": true,
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "jesdga/Mistral-5-Nano-Basalt",
+        "folder": "Mistral-5-Nano-Basalt",
+        "revision": "3a5683425369909fd2b9cb48fb8793567c6e156b",
+        "allowPatterns": [
+          "Mistral-5-Nano-Preview-MXFP4.basalt"
+        ]
+      }
+    ],
+    "runtime": "basalt",
+    "basalt": {
+      "modelFile": "Mistral-5-Nano-Preview-MXFP4.basalt",
+      "delivery": "container",
+      "reasoningEffort": "low",
+      "specDepth": 4
+    },
+    "container": {
+      "image": "basalt:0.11.0",
+      "imageDigest": "sha256:0ad281dec73c6a6b8af0d797655f2a2da3055cb81fda778cb68060cc5af79d7c",
+      "extraArgs": []
+    }
+  },
+  "mirrorRepository": "basalt"
+}

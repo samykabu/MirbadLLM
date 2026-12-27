@@ -1,0 +1,90 @@
+{
+  "id": "qwen4-35b-fp8-tensorfold-v150",
+  "title": "Qwen4 35B FP8 · TensorFold 1.5.0 + DFlash2",
+  "source": "https://github.com/ashhart/TensorFold/releases/tag/v1.5.0",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "ghcr.io/ashhart/tensorfold:v1.5.0",
+  "downloadBytes": {
+    "Qwen4-35B-A3B-FP8": 60201668960,
+    "Qwen4-35B-A3B-Dflash2": 790328424
+  },
+  "model": {
+    "id": "qwen4-35b-fp8-tensorfold-v150",
+    "servedName": "Qwen4-35B-FP8-TensorFold-1.5.0",
+    "runtime": "tensorfold",
+    "modelPath": "Qwen4-35B-A3B-FP8",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 524288,
+    "maxNumSeqs": 16,
+    "memoryBudgetGiB": 103,
+    "speculative": {
+      "method": "dflash2",
+      "model": "/models/Qwen4-35B-A3B-Dflash2"
+    },
+    "sources": [
+      {
+        "repoId": "Qwen/Qwen4-35B-A3B-FP8",
+        "folder": "Qwen4-35B-A3B-FP8",
+        "revision": "4d35041fcd017a5608bd83bb65388757919d029c",
+        "allowPatterns": [
+          "*"
+        ]
+      },
+      {
+        "repoId": "RadixArk/Qwen4-35B-A3B-Dflash2",
+        "folder": "Qwen4-35B-A3B-Dflash2",
+        "revision": "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7",
+        "allowPatterns": [
+          "*"
+        ]
+      }
+    ],
+    "container": {
+      "image": "ghcr.io/ashhart/tensorfold:v1.5.0",
+      "extraArgs": [
+        "--max-tokens",
+        "8192",
+        "--temperature",
+        "0.6",
+        "--top-p",
+        "0.95",
+        "--top-k",
+        "20",
+        "--thinking",
+        "--vision",
+        "--vision-max-images",
+        "50"
+      ],
+      "env": {
+        "TENSORFOLD_MEMORY_RESERVE_GIB": "2",
+        "TF_FLASHNEXT_KV_PAGES": "256",
+        "TF_FLASHNEXT_KV_PAGES_ALL": "0",
+        "TF_FLASHNEXT_CONFIDENCE": "-0.35",
+        "TF_FLASHNEXT_DRAFTS": "6",
+        "TF_FLASHNEXT_DRAFTS_GREEDY": "8",
+        "TF_FLASHNEXT_GRAPH_TAIL": "1",
+        "TF_FLASHNEXT_DECODE_GRAPH": "0",
+        "TF_FLASHNEXT_WINDOW_GRAPH_PARITY": "1",
+        "TF_FLASHNEXT_GATHER_EARLY": "1",
+        "TF_FLASHNEXT_PREFILL_MTP_LEAN": "1",
+        "TF_FLASHNEXT_GDN_CHAIN_TPR": "0",
+        "TF_FLASHNEXT_WARM_AHEAD": "1",
+        "TF_FLASHNEXT_FUSED_SPLIT": "1",
+        "TF_FLASHNEXT_ATTN_LANES": "1",
+        "TF_FLASHNEXT_DENSE_FP8": "1",
+        "TF_FLASHNEXT_HC_FP8": "1",
+        "TF_FLASHNEXT_HEAD_FP8": "1",
+        "TF_FLASHNEXT_POOLED_FP8": "1",
+        "TF_FLASHNEXT_MOE_DECODE_FP8": "1",
+        "TF_QMMF_HALF_BN": "1",
+        "TF_FLASHNEXT_CHUNK": "4352",
+        "TENSORFOLD_PREFILL_SHARE": "0.68",
+        "TF_FLASHNEXT_TAP": "6"
+      },
+      "imageDigest": "sha256:a4eda8be4735febb731fe1464d0344209271be2c2149f7b5a73bac41912691e3"
+    }
+  }
+}

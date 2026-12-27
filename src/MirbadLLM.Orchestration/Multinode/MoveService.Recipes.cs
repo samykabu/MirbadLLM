@@ -57,7 +57,7 @@ public sealed partial class MoveService
             var downloads = client.ListDownloadsAsync(timeout.Token);
             await Task.WhenAll(caps, folders, downloads).ConfigureAwait(false);
             return CompareRecipe(recipe, model, nodeId, await caps.ConfigureAwait(false), await folders.ConfigureAwait(false),
-                await downloads.ConfigureAwait(false), live.Memory?.HostAvailableGiB);
+                await downloads.ConfigureAwait(false), live.Memory?.HostAvailableGiB, MirrorConfigured);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested &&
             ex is AgentException or AgentUnreachableException or OperationCanceledException or HttpRequestException)
@@ -66,8 +66,24 @@ public sealed partial class MoveService
         }
     }
 
+    private bool MirrorConfigured => !string.IsNullOrWhiteSpace(_options.RecipeMirror) &&
+        !string.IsNullOrWhiteSpace(_options.RecipeMirrorUser) && !string.IsNullOrWhiteSpace(_options.RecipeMirrorPassword);
+
+    private ImagePullRequest WithMirror(ImagePullRequest request)
+    {
+        if (!MirrorConfigured || request.RecipeBuildId is not { } id ||
+            !PinnedRecipeImage.Catalog.TryGetValue(id, out var pinned) || pinned.MirrorRepository is null ||
+            pinned.LocalImage != request.Image || pinned.Digest != request.Digest)
+            return request;
+        return request with
+        {
+            RecipeMirror = $"{_options.RecipeMirror!.TrimEnd('/')}/{pinned.MirrorRepository}",
+            Registry = new RegistryCredentials { Username = _options.RecipeMirrorUser!, Password = _options.RecipeMirrorPassword! },
+        };
+    }
+
     internal static RecipePreview CompareRecipe(InstallRecipe recipe, ModelDefinition model, string nodeId, NodeCapabilities caps,
-        IReadOnlyList<ModelFolderEntry> folders, IReadOnlyList<NodeDownloadStatus> downloads, double? availableGiB)
+        IReadOnlyList<ModelFolderEntry> folders, IReadOnlyList<NodeDownloadStatus> downloads, double? availableGiB, bool mirrorConfigured = false)
     {
         var items = new List<RecipeRequirement>();
         if (!recipe.Matches(model))
@@ -94,6 +110,19 @@ public sealed partial class MoveService
                 supported ? $"{NemoChonkRecipe.Volume} · Verify the server checksum and build the upstream {recipe.BuildScript} target if needed." :
                 "The target needs an agent with TensorFold 1.4.10 SM121 staging and permission for the pinned TensorFold and CUDA build images.", !supported));
         }
+        else if (PinnedRecipeImage.Catalog.TryGetValue(recipe.Id, out var pinned))
+        {
+            bool supported = caps.Features.Contains(pinned.Feature);
+            string repository = recipe.LocalImage[..recipe.LocalImage.LastIndexOf(':')];
+            bool cached = HasImage(caps.Images, recipe.LocalImage, pinned.Digest) ||
+                HasImage(caps.Images, $"{repository}@{pinned.Digest}", pinned.Digest);
+            bool missingMirror = !cached && recipe.MirrorRepository is not null && !mirrorConfigured;
+            items.Add(new("Engine image", !supported ? "Unavailable" : cached ? "Verify on target" :
+                missingMirror ? "Mirror required" : "Pull on target",
+                !supported ? $"Update the agent or approve {repository}@{pinned.Digest} on this node." :
+                missingMirror ? $"Configure the controller's private recipe mirror for {recipe.LocalImage}." :
+                $"{recipe.LocalImage} · {pinned.Digest}", !supported || missingMirror));
+        }
         else if (model.Container is { } container)
         {
             bool present = HasImage(caps.Images, container.Image, container.ImageDigest);
@@ -112,9 +141,11 @@ public sealed partial class MoveService
             var folder = folders.FirstOrDefault(f => f.Folder == source.Folder);
             var download = downloads.FirstOrDefault(d => d.Folder == source.Folder);
             // Mistral stores params.json and tekken.json instead of a Transformers config.json.
-            bool nativeMistral = recipe.Id == NemoChonkRecipe.Id && source.Folder == model.ModelPath;
-            bool incomplete = folder is not null && (folder.Partial || (!folder.HasConfig && !nativeMistral) ||
-                (nativeMistral && folder.SizeBytes < recipe.DownloadBytes[source.Folder]));
+            bool otherLayout = model.Runtime is RuntimeKind.Basalt or RuntimeKind.LlamaCpp ||
+                source.Folder != model.ModelPath && model.ModelPath.StartsWith(source.Folder + "/", StringComparison.Ordinal) ||
+                source.RepoId == "mistralai/NemoChonk-Nano-95B-A7B-Preview";
+            bool incomplete = folder is not null && (folder.Partial || (!folder.HasConfig && !otherLayout) ||
+                (otherLayout && folder.SizeBytes < recipe.DownloadBytes[source.Folder]));
             string state = folder is null ? "Download required" : incomplete ? "Incomplete" : "Verify on target";
             if (folder is not null && !incomplete && download is { State: DownloadState.Completed } &&
                 source.RepoId == download.RepoId && source.Revision == download.Revision) state = "Downloaded";
@@ -210,9 +241,9 @@ public sealed partial class MoveService
         RequireRecipeTarget(await PreviewRecipeAsync(recipe, model, nodeId, ct).ConfigureAwait(false));
         var node = await _nodes.GetAsync(nodeId, ct).ConfigureAwait(false)
             ?? throw new MoveRefusedException($"Node '{nodeId}' is no longer registered.");
-        if (recipe.LocalImage is not { Length: > 0 } image || model.Container?.Image != image ||
+        if (recipe.LocalImage is not { Length: > 0 } image || PinnedRecipeImage.ImageOf(model) != image ||
             LaunchSpecBuilder.ImageToPull(model, node, _options) is not (var pulled, var digest) || pulled != image ||
-            digest != recipe.Model.Container?.ImageDigest)
+            digest != PinnedRecipeImage.DigestOf(recipe.Model))
             throw new MoveRefusedException($"Model '{modelId}' does not use the recipe engine image {recipe.LocalImage}.");
 
         // The old pin names the build this refresh replaces: drop it now, so a refresh whose end nobody sees never leaves a
@@ -233,6 +264,7 @@ public sealed partial class MoveService
             Digest = digest,
             RecipeBuildId = recipe.Id,
         };
+        pull = WithMirror(pull);
         OperationStatus status;
         try
         {
@@ -299,7 +331,7 @@ public sealed partial class MoveService
                 return;
 
             var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false);
-            if (model?.Container is not { } container ||
+            if (model?.Container is not { } container || container.ImageDigest is not null ||
                 container.Image != reference.Target || model.Placement?.NodeId != reference.NodeId || container.PinnedImageId == id)
                 return;
             using (ModelWriteScope.ExpectStoredPlacement(model.Placement))

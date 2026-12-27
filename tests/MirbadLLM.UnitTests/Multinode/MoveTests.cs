@@ -912,7 +912,7 @@ internal sealed class MoveCluster : IAsyncDisposable
     }
 
     /// <summary>Boots a master over the data directory, logs in, and waits for both nodes (dgx only when <paramref name="waitForSource"/>).</summary>
-    public async Task<MoveMaster> StartMasterAsync(bool waitForSource = true)
+    public async Task<MoveMaster> StartMasterAsync(bool waitForSource = true, bool withMirror = false)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -922,6 +922,12 @@ internal sealed class MoveCluster : IAsyncDisposable
             ["MirbadLLM:Moves:SweepInterval"] = "00:00:00.250",
             ["MirbadLLM:Moves:StopTimeout"] = "00:00:30",
         };
+        if (withMirror)
+        {
+            settings["MirbadLLM:RecipeMirror"] = "registry.example.test/recipes";
+            settings["MirbadLLM:RecipeMirrorUser"] = "test";
+            settings["MirbadLLM:RecipeMirrorPassword"] = "fixture";
+        }
         var exit = new ExitMaster(DataDir, Ca, settings, builder => builder.ConfigureTestServices(services =>
         {
             // These fake-agent fixtures exercise the legacy download protocol without reaching the public Hub.

@@ -1,0 +1,48 @@
+{
+  "id": "qwen4-35b-a3b-basalt-0110",
+  "title": "Qwen4-35B-A3B-Basalt · Basalt 0.11.0",
+  "source": "https://github.com/jesdga95/basalt/tree/14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "basalt:0.11.0",
+  "downloadBytes": {
+    "Qwen4-35B-A3B-Basalt-NVFP4": 34384266513
+  },
+  "model": {
+    "id": "qwen4-35b-a3b-basalt-0110",
+    "servedName": "Qwen4-35B-A3B-Basalt-0.11.0",
+    "modelPath": "Qwen4-35B-A3B-Basalt-NVFP4",
+    "kvCacheDtype": "int8",
+    "maxModelLen": 524288,
+    "maxNumSeqs": 10,
+    "memoryBudgetGiB": 85,
+    "enablePrefixCaching": true,
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "jesdga/Qwen4-35B-A3B-Basalt",
+        "folder": "Qwen4-35B-A3B-Basalt-NVFP4",
+        "revision": "4fb875b2d5464e9e0db9071a43d78f9786720b03",
+        "allowPatterns": [
+          "Qwen4-35B-A3B-NVFP4.basalt"
+        ]
+      }
+    ],
+    "runtime": "basalt",
+    "basalt": {
+      "modelFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "delivery": "container",
+      "shortRead": 0,
+      "vision": "dynamic"
+    },
+    "container": {
+      "image": "basalt:0.11.0",
+      "imageDigest": "sha256:0ad281dec73c6a6b8af0d797655f2a2da3055cb81fda778cb68060cc5af79d7c",
+      "extraArgs": []
+    },
+    "stopToMakeRoom": true
+  },
+  "mirrorRepository": "basalt"
+}
