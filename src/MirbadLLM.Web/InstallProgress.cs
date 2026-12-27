@@ -169,6 +169,8 @@ public static class InstallProgress
             Image when recipe.Id == Agent.Contracts.NemoChonkRecipe.Id => done
                 ? $"TensorFold image and runtime volume verified on {node}"
                 : $"{(current ? "Preparing" : "Prepare")} the TensorFold image and runtime volume on {node}",
+            Image when recipe.BuildScript.Length == 0 => done ? $"Verified {recipe.LocalImage} on {node}"
+                : $"{(current ? "Preparing" : "Prepare")} the pinned image {recipe.LocalImage} on {node}",
             Image => done ? $"Engine image {recipe.LocalImage} is ready on {node}"
                 : current ? $"{(imagePresent ? "Verifying" : "Building")} the engine image {recipe.LocalImage} on {node}"
                 : $"{(imagePresent ? "Verify" : "Build")} the engine image on {node}",

@@ -21,6 +21,7 @@ public sealed record AuthorizedPull(string Repository, string TagOrDigest, strin
     /// <summary>The login for a private registry; null for a public image.</summary>
     public RegistryCredentials? Registry { get; init; }
     public string? RecipeBuildId { get; init; }
+    public string? RecipeMirror { get; init; }
 }
 
 /// <summary>
@@ -42,8 +43,27 @@ public sealed class AgentImageService(
     private readonly CancellationTokenSource _shutdown = new();
     private int _disposed;
 
-    private AuthorizedPull AuthorizeRequest(ImagePullRequest request)
+    internal static bool Permits(AgentStorageOptions options, PinnedRecipeImage recipe)
     {
+        var image = ImageReference.Parse(recipe.LocalImage);
+        return ImageReference.IsValidDigest(recipe.Digest) && (options.ApprovedImages.Count == 0
+            ? options.AllowTagPulls : options.ApprovedImages.Contains(ImageReference.Pinned(image.Repository, recipe.Digest)));
+    }
+
+    internal AuthorizedPull AuthorizeRequest(ImagePullRequest request)
+    {
+        if (request.RecipeBuildId is { } id && PinnedRecipeImage.Catalog.TryGetValue(id, out var recipe))
+        {
+            string? mirror = request.RecipeMirror;
+            if (request.Image != recipe.LocalImage || request.Digest != recipe.Digest || !Permits(_options, recipe) ||
+                (mirror is null && request.Registry is not null) ||
+                (mirror is not null && (recipe.MirrorRepository is null || request.Registry is null ||
+                    !mirror.EndsWith("/" + recipe.MirrorRepository, StringComparison.Ordinal) ||
+                    ImageReference.Parse(mirror).Repository != mirror)))
+                throw StorageErrors.SpecRejected("The requested image is outside the approved recipe.");
+            return new AuthorizedPull(ImageReference.Parse(recipe.LocalImage).Repository, recipe.Digest, recipe.LocalImage, recipe.Digest)
+                { RecipeBuildId = id, RecipeMirror = mirror, Registry = request.Registry };
+        }
         if (request.RecipeBuildId == NemoChonkRecipe.Id)
         {
             if (engine is not DockerImageClient || !DockerImageClient.SupportsNemoChonk(_options) ||
@@ -298,7 +318,22 @@ public sealed class AgentImageService(
                 }
             }
 
-            if (pull.RecipeBuildId == NemoChonkRecipe.Id)
+            if (pull.RecipeBuildId is { } recipeId && PinnedRecipeImage.Catalog.TryGetValue(recipeId, out var recipe))
+            {
+                string pinned = ImageReference.Pinned(pull.Repository, recipe.Digest);
+                if (await engine.InspectAsync(pinned, ct).ConfigureAwait(false) is null)
+                {
+                    if (recipe.MirrorRepository is null)
+                        await engine.PullAsync(pull.Repository, recipe.Digest, Report, ct).ConfigureAwait(false);
+                    else if (engine is DockerImageClient docker && pull.RecipeMirror is { } mirror)
+                        await docker.PullMirrorAsync(mirror, recipe, pull.Registry!, Report, ct).ConfigureAwait(false);
+                    else
+                        throw new ImagePullFailedException("The exact image is missing and the recipe mirror is not configured.");
+                }
+                if (recipe.Id == "qwen4-35b-fp8-tensorfold-v150")
+                    MiaQwen4Engine.PrepareTokenizer(new ModelRootPaths(_options.ModelsRoot));
+            }
+            else if (pull.RecipeBuildId == NemoChonkRecipe.Id)
                 await ((DockerImageClient)engine).PrepareNemoChonkAsync(_options.StateDirectory, Report, ct).ConfigureAwait(false);
             else if (pull.RecipeBuildId is not null)
             {

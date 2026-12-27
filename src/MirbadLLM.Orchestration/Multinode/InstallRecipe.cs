@@ -9,6 +9,7 @@ namespace MirbadLLM.Orchestration.Multinode;
 public sealed record InstallRecipe(string Id, string Title, string Source, string Arch, string ComputeCapability,
     MemoryModel MemoryModel, string LocalImage, string BuildScript, IReadOnlyDictionary<string, long> DownloadBytes, ModelDefinition Model)
 {
+    public string? MirrorRepository { get; init; }
     public string? RuntimeVolume => Id == NemoChonkRecipe.Id ? NemoChonkRecipe.Volume : null;
 
     public static IReadOnlyList<InstallRecipe> Catalog { get; } = Load();
@@ -17,8 +18,10 @@ public sealed record InstallRecipe(string Id, string Title, string Source, strin
         ?? throw new KeyNotFoundException($"Unknown install recipe '{id}'.");
 
     internal bool Matches(ModelDefinition model) =>
-        model.Runtime == Model.Runtime && model.Container?.Image == LocalImage &&
-        model.Container?.ImageDigest == Model.Container?.ImageDigest &&
+        model.Runtime == Model.Runtime && PinnedRecipeImage.ImageOf(model) == LocalImage &&
+        PinnedRecipeImage.DigestOf(model) == PinnedRecipeImage.DigestOf(Model) &&
+        model.Basalt?.ModelFile == Model.Basalt?.ModelFile && model.LlamaCpp?.ModelFile == Model.LlamaCpp?.ModelFile &&
+        model.Sources.Count == Model.Sources.Count &&
         model.Speculative?.Method == Model.Speculative?.Method && model.Speculative?.DraftModel == Model.Speculative?.DraftModel &&
         model.ModelPath == Model.ModelPath && Model.Sources.All(required => model.Sources.Any(s =>
             s.Kind == required.Kind && s.Folder == required.Folder && s.RepoId == required.RepoId && s.Revision == required.Revision &&
@@ -26,8 +29,8 @@ public sealed record InstallRecipe(string Id, string Title, string Source, strin
 
     // The original benchmark profile predates the recipe. Preserve all its operator settings and placement.
     internal static ModelDefinition AttachExisting(ModelDefinition model) =>
-        model is { Id: NemoChonkRecipe.Id, InstallRecipeId: null } && Find(NemoChonkRecipe.Id).Matches(model)
-            ? model with { InstallRecipeId = NemoChonkRecipe.Id } : model;
+        model.InstallRecipeId is null && (model.Id == NemoChonkRecipe.Id || PinnedRecipeImage.Catalog.ContainsKey(model.Id)) &&
+        Find(model.Id).Matches(model) ? model with { InstallRecipeId = model.Id } : model;
 
     private static InstallRecipe[] Load()
     {

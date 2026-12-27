@@ -437,7 +437,7 @@ public sealed partial class HuggingFaceDownloader(
             throw new ArgumentException("No files match the allowed patterns.");
         }
 
-        if (recipeId == "qwen4-35b-fp8-tensorfold-v1" && acquisition.Mirror is null && previous is null)
+        if (recipeId is "qwen4-35b-fp8-tensorfold-v1" or "qwen4-35b-fp8-tensorfold-v150" && acquisition.Mirror is null && previous is null)
         {
             return await StartRecipeCheckpointAsync(folder, manifest, token, ct).ConfigureAwait(false);
         }

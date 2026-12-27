@@ -1029,6 +1029,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
                 Registry = registry,
                 RecipeBuildId = model.InstallRecipeId,
             };
+            pull = WithMirror(pull);
             try
             {
                 await _runner.SubmitAsync(nodeId, AgentRoutes.ImagePull, image, pull,

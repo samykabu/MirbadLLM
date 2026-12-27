@@ -1,0 +1,71 @@
+{
+  "id": "qwen-concept-27b-nvfp4a16-v101",
+  "title": "ConceptCountry/qwen-concept-27b · SGLang 1.0.1",
+  "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "lmsysorg/sglang:v1.0.1",
+  "downloadBytes": {
+    "qwen-concept-27b-fp8": 31262215751
+  },
+  "model": {
+    "id": "qwen-concept-27b-nvfp4a16-v101",
+    "servedName": "ConceptCountry/qwen-concept-27b-v1.0.1",
+    "modelPath": "qwen-concept-27b-fp8/fp8",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 262144,
+    "maxNumSeqs": 16,
+    "memoryBudgetGiB": 58,
+    "enablePrefixCaching": true,
+    "speculative": {
+      "method": "EAGLE",
+      "num_speculative_tokens": 3
+    },
+    "extraArgs": [],
+    "sources": [
+      {
+        "repoId": "ConceptCountry/qwen-concept-27b",
+        "folder": "qwen-concept-27b-fp8",
+        "revision": "4c96373036dd26a8023ffe4149ad941d85f4a36d",
+        "allowPatterns": [
+          "fp8/*"
+        ]
+      }
+    ],
+    "runtime": "sglang",
+    "container": {
+      "image": "lmsysorg/sglang:v1.0.1",
+      "imageDigest": "sha256:a5e89fd879e37fe08dedf8f764c3a9af54a018350b5e316b73f4dea3942f1850",
+      "extraArgs": [
+        "--dtype",
+        "bfloat16",
+        "--context-length",
+        "262144",
+        "--max-running-requests",
+        "2",
+        "--max-total-tokens",
+        "540672",
+        "--max-mamba-cache-size",
+        "10",
+        "--chunked-prefill-size",
+        "2048",
+        "--attention-backend",
+        "flashinfer",
+        "--kv-cache-dtype",
+        "fp8_e4m3",
+        "--mem-fraction-static",
+        "0.78",
+        "--reasoning-parser",
+        "qwen3",
+        "--tool-call-parser",
+        "qwen3_coder",
+        "--speculative-eagle-topk",
+        "1",
+        "--speculative-num-draft-tokens",
+        "4"
+      ]
+    }
+  }
+}

@@ -54,6 +54,22 @@ public sealed partial class DockerImageClient(HttpClient docker) : IContainerIma
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    internal async Task PullMirrorAsync(string mirror, PinnedRecipeImage recipe, RegistryCredentials login,
+        Action<ImagePullProgress> progress, CancellationToken ct)
+    {
+        await PullAsync(mirror, recipe.Digest, login, progress, ct).ConfigureAwait(false);
+        var local = ImageReference.Parse(recipe.LocalImage);
+        var pinned = ImageReference.Pinned(mirror, recipe.Digest);
+        var source = await InspectAsync(pinned, ct).ConfigureAwait(false)
+            ?? throw new ImagePullFailedException("The mirror did not return the pinned image.");
+        var existing = await InspectAsync(recipe.LocalImage, ct).ConfigureAwait(false);
+        if (existing is not null && existing.Id != source.Id)
+            throw new ImagePullFailedException($"Another local build already uses {recipe.LocalImage}.");
+        using var response = await docker.PostAsync($"images/{pinned}/tag?repo={Uri.EscapeDataString(local.Repository)}&tag={Uri.EscapeDataString(local.Tag!)}",
+            null, ct).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<ImageInfo>> ListAsync(CancellationToken ct = default)
     {

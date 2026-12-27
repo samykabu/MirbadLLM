@@ -1,0 +1,54 @@
+{
+  "id": "nemochonk-nano-95b-e32-mtp",
+  "title": "Mistral 5 Nano · E32 + MTP",
+  "source": "https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark/tree/340d87d68cd44bc9f7c4ee44d89de993028b1b9a",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "mirbadllm/nemochonk-e32:340d87d-gb10",
+  "downloadBytes": {
+    "NemoChonk-Nano-95B-A7B-Preview": 63329304222
+  },
+  "model": {
+    "id": "nemochonk-nano-95b-e32-mtp",
+    "servedName": "Mistral-5-Nano-E32",
+    "defaultReasoningEffort": "low",
+    "thinkingOff": "lowestEffort",
+    "modelPath": "NemoChonk-Nano-95B-A7B-Preview",
+    "kvCacheDtype": "auto",
+    "maxModelLen": 1048576,
+    "maxNumSeqs": 4,
+    "maxNumBatchedTokens": 8192,
+    "memoryBudgetGiB": 92,
+    "toolCallParser": "mistral",
+    "reasoningParser": "mistral",
+    "enablePrefixCaching": true,
+    "speculative": {
+      "method": "mtp",
+      "num_speculative_tokens": 3
+    },
+    "image": "mirbadllm/nemochonk-e32:340d87d-gb10",
+    "imageDigest": "sha256:175945c603f759d589b51001ca0f2ec989ed7cf412b7a4fbfe8133f4e2544422",
+    "extraArgs": [
+      "--tokenizer-mode",
+      "mistral",
+      "--config-format",
+      "mistral",
+      "--load-format",
+      "mistral",
+      "--mm-encoder-attn-backend",
+      "TORCH_SDPA",
+      "--enable-prompt-tokens-details"
+    ],
+    "sources": [
+      {
+        "repoId": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "folder": "NemoChonk-Nano-95B-A7B-Preview",
+        "revision": "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07"
+      }
+    ],
+    "runtime": "vllm"
+  },
+  "mirrorRepository": "nemochonk-e32"
+}

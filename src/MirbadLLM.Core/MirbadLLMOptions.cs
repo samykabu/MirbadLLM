@@ -3,6 +3,11 @@ namespace MirbadLLM.Core;
 /// <summary>Bound from the <c>MirbadLLM</c> configuration section.</summary>
 public sealed class MirbadLLMOptions
 {
+    public string? RecipeMirror { get; set; }
+    public string? RecipeMirrorUser { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? RecipeMirrorPassword { get; set; }
+
     public HuggingFaceOptions HuggingFace { get; set; } = new();
 
     public const string SectionName = "MirbadLLM";

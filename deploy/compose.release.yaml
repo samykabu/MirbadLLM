@@ -52,6 +52,9 @@ services:
       # Kestrel's application address; the enroll listener is added next to it in code (D65).
       ASPNETCORE_HTTP_PORTS: "8080"
       MirbadLLM__DataPath: /data
+      MirbadLLM__RecipeMirror: ${MIRBADLLM_RECIPE_MIRROR:-}
+      MirbadLLM__RecipeMirrorUser: ${MIRBADLLM_RECIPE_MIRROR_USER:-}
+      MirbadLLM__RecipeMirrorPassword: ${MIRBADLLM_RECIPE_MIRROR_PASSWORD:-}
       MirbadLLM__ApiKey: ${MIRBADLLM_API_KEY:-}
       # The first Admin's password, and the emergency way in after that. Empty on a new installation = the first visitor makes the first Admin.
       MirbadLLM__AdminPassword: ${MIRBADLLM_ADMIN_PASSWORD:-}

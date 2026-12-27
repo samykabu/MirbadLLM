@@ -92,6 +92,9 @@ public sealed class StorageCapabilities(
             }
         }
 
+        if (_docker && images is DockerImageClient)
+            features.AddRange(PinnedRecipeImage.Catalog.Values.Where(r => AgentImageService.Permits(_options, r)).Select(r => r.Feature));
+
         var mergedImages = current.Images.Concat(found)
             .DistinctBy(i => (i.Ref, i.Digest))
             .ToList();
