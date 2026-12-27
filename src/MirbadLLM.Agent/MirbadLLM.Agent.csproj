@@ -18,6 +18,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Storage/nemochonk-1.4.10.sh" LogicalName="nemochonk-1.4.10.sh" />
     <InternalsVisibleTo Include="MirbadLLM.UnitTests" />
   </ItemGroup>
 </Project>

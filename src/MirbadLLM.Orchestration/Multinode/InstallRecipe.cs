@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MirbadLLM.Core;
+using MirbadLLM.Agent.Contracts;
 
 namespace MirbadLLM.Orchestration.Multinode;
 
@@ -8,10 +9,25 @@ namespace MirbadLLM.Orchestration.Multinode;
 public sealed record InstallRecipe(string Id, string Title, string Source, string Arch, string ComputeCapability,
     MemoryModel MemoryModel, string LocalImage, string BuildScript, IReadOnlyDictionary<string, long> DownloadBytes, ModelDefinition Model)
 {
+    public string? RuntimeVolume => Id == NemoChonkRecipe.Id ? NemoChonkRecipe.Volume : null;
+
     public static IReadOnlyList<InstallRecipe> Catalog { get; } = Load();
 
     public static InstallRecipe Find(string id) => Catalog.FirstOrDefault(recipe => recipe.Id == id)
         ?? throw new KeyNotFoundException($"Unknown install recipe '{id}'.");
+
+    internal bool Matches(ModelDefinition model) =>
+        model.Runtime == Model.Runtime && model.Container?.Image == LocalImage &&
+        model.Container?.ImageDigest == Model.Container?.ImageDigest &&
+        model.Speculative?.Method == Model.Speculative?.Method && model.Speculative?.DraftModel == Model.Speculative?.DraftModel &&
+        model.ModelPath == Model.ModelPath && Model.Sources.All(required => model.Sources.Any(s =>
+            s.Kind == required.Kind && s.Folder == required.Folder && s.RepoId == required.RepoId && s.Revision == required.Revision &&
+            (s.AllowPatterns ?? []).SequenceEqual(required.AllowPatterns ?? [], StringComparer.Ordinal)));
+
+    // The original benchmark profile predates the recipe. Preserve all its operator settings and placement.
+    internal static ModelDefinition AttachExisting(ModelDefinition model) =>
+        model is { Id: NemoChonkRecipe.Id, InstallRecipeId: null } && Find(NemoChonkRecipe.Id).Matches(model)
+            ? model with { InstallRecipeId = NemoChonkRecipe.Id } : model;
 
     private static InstallRecipe[] Load()
     {

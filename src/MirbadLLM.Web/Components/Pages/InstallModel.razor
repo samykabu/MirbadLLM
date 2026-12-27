@@ -82,6 +82,10 @@
                             <text> · image <span class="c-mono">@image</span></text>
                         }
                     </KeyValue>
+                    @if (Recipe.RuntimeVolume is { } volume)
+                    {
+                        <KeyValue Label="Runtime volume"><span class="c-mono">@volume</span> · Verified or built automatically on the target.</KeyValue>
+                    }
                     <KeyValue Label="Needs">Linux @Recipe.Arch · @Recipe.MemoryModel.ToString().ToLowerInvariant() memory · CUDA compute capability @Recipe.ComputeCapability</KeyValue>
                     <KeyValue Label="Checkpoints">
                         @foreach (var source in Recipe.Model.Sources)
@@ -173,7 +177,7 @@
                 else if (_target.Length == 0)
                 {
                     <EmptyState Icon="server" Title="Choose a target node" TestId="install-choose">
-                        <ChildContent>The check reads the node's platform, runtimes, images, model folders, disk and memory. Nothing changes on a node until you press Install.</ChildContent>
+                        <ChildContent>The check reads the node's platform, runtimes, images, runtime volumes, model folders, disk and memory. Nothing changes on a node until you press Install.</ChildContent>
                         <Actions>
                             @* Not when the model exists: there is nothing to install, so no node is suggested. *@
                             @foreach (var node in Fitting.Take(Now == Phase.Exists ? 0 : 3))

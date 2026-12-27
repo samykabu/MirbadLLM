@@ -70,11 +70,7 @@ public sealed partial class MoveService
         IReadOnlyList<ModelFolderEntry> folders, IReadOnlyList<NodeDownloadStatus> downloads, double? availableGiB)
     {
         var items = new List<RecipeRequirement>();
-        if (model.Runtime != recipe.Model.Runtime || model.Speculative?.Method != recipe.Model.Speculative?.Method ||
-            model.Speculative?.DraftModel != recipe.Model.Speculative?.DraftModel || model.ModelPath != recipe.Model.ModelPath ||
-            recipe.Model.Sources.Any(required => !model.Sources.Any(s => s.Folder == required.Folder &&
-                s.RepoId == required.RepoId && s.Revision == required.Revision &&
-                (s.AllowPatterns ?? []).SequenceEqual(required.AllowPatterns ?? [], StringComparer.Ordinal))))
+        if (!recipe.Matches(model))
             items.Add(new("Recipe configuration", "Changed", "Restore the recipe runtime, drafter and pinned checkpoint sources before moving.", true));
         bool platform = caps.Os.Family == "linux" && caps.Arch == recipe.Arch && caps.Memory.Model == recipe.MemoryModel &&
             caps.Gpus.Any(g => g.ComputeCapability == recipe.ComputeCapability);
@@ -87,7 +83,18 @@ public sealed partial class MoveService
         items.Add(new("Checkpoint verification", verifiedDownloads ? "Available" : "Agent upgrade required",
             "The target must support verified checkpoint downloads.", !verifiedDownloads));
 
-        if (model.Container is { } container)
+        if (recipe.Id == NemoChonkRecipe.Id)
+        {
+            bool supported = caps.Features.Contains(NemoChonkRecipe.BuilderFeature);
+            bool volume = caps.Features.Contains(NemoChonkRecipe.VolumeFeature);
+            bool cached = HasImage(caps.Images, NemoChonkRecipe.Image, NemoChonkRecipe.Digest) ||
+                HasImage(caps.Images, NemoChonkRecipe.Pinned, NemoChonkRecipe.Digest);
+            items.Add(new("Engine image", cached ? "Verify upstream image" : "Pull on target", NemoChonkRecipe.Pinned));
+            items.Add(new("Runtime volume", !supported ? "Unavailable" : volume ? "Verify on target" : "Build on target",
+                supported ? $"{NemoChonkRecipe.Volume} · Verify the server checksum and build the upstream {recipe.BuildScript} target if needed." :
+                "The target needs an agent with TensorFold 1.4.10 SM121 staging and permission for the pinned TensorFold and CUDA build images.", !supported));
+        }
+        else if (model.Container is { } container)
         {
             bool present = HasImage(caps.Images, container.Image, container.ImageDigest);
             bool builder = caps.Features.Contains(AgentFeatures.MiaQwen4BuildVision);
@@ -104,8 +111,12 @@ public sealed partial class MoveService
         {
             var folder = folders.FirstOrDefault(f => f.Folder == source.Folder);
             var download = downloads.FirstOrDefault(d => d.Folder == source.Folder);
-            string state = folder is null ? "Download required" : folder.Partial || !folder.HasConfig ? "Incomplete" : "Verify on target";
-            if (folder is { Partial: false, HasConfig: true } && download is { State: DownloadState.Completed } &&
+            // Mistral stores params.json and tekken.json instead of a Transformers config.json.
+            bool nativeMistral = recipe.Id == NemoChonkRecipe.Id && source.Folder == model.ModelPath;
+            bool incomplete = folder is not null && (folder.Partial || (!folder.HasConfig && !nativeMistral) ||
+                (nativeMistral && folder.SizeBytes < recipe.DownloadBytes[source.Folder]));
+            string state = folder is null ? "Download required" : incomplete ? "Incomplete" : "Verify on target";
+            if (folder is not null && !incomplete && download is { State: DownloadState.Completed } &&
                 source.RepoId == download.RepoId && source.Revision == download.Revision) state = "Downloaded";
             if (recipe.DownloadBytes.TryGetValue(source.Folder, out long bytes))
                 missingBytes += Math.Max(0, bytes - (folder?.SizeBytes ?? 0));
@@ -200,7 +211,8 @@ public sealed partial class MoveService
         var node = await _nodes.GetAsync(nodeId, ct).ConfigureAwait(false)
             ?? throw new MoveRefusedException($"Node '{nodeId}' is no longer registered.");
         if (recipe.LocalImage is not { Length: > 0 } image || model.Container?.Image != image ||
-            LaunchSpecBuilder.ImageToPull(model, node, _options) is not (var pulled, null) || pulled != image)
+            LaunchSpecBuilder.ImageToPull(model, node, _options) is not (var pulled, var digest) || pulled != image ||
+            digest != recipe.Model.Container?.ImageDigest)
             throw new MoveRefusedException($"Model '{modelId}' does not use the recipe engine image {recipe.LocalImage}.");
 
         // The old pin names the build this refresh replaces: drop it now, so a refresh whose end nobody sees never leaves a
@@ -218,6 +230,7 @@ public sealed partial class MoveService
             IssuedAt = envelope.IssuedAt,
             ExpiresAt = envelope.ExpiresAt,
             Image = image,
+            Digest = digest,
             RecipeBuildId = recipe.Id,
         };
         OperationStatus status;

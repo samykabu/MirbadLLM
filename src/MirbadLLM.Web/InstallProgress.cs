@@ -166,6 +166,9 @@ public static class InstallProgress
             Download => done ? $"Downloaded and verified {checkpoints} on {node}"
                 : current ? $"Downloading and verifying {checkpoints} on {node}"
                 : $"Download and verify {checkpoints} on {node}",
+            Image when recipe.Id == Agent.Contracts.NemoChonkRecipe.Id => done
+                ? $"TensorFold image and runtime volume verified on {node}"
+                : $"{(current ? "Preparing" : "Prepare")} the TensorFold image and runtime volume on {node}",
             Image => done ? $"Engine image {recipe.LocalImage} is ready on {node}"
                 : current ? $"{(imagePresent ? "Verifying" : "Building")} the engine image {recipe.LocalImage} on {node}"
                 : $"{(imagePresent ? "Verify" : "Build")} the engine image on {node}",

@@ -16,6 +16,8 @@ public sealed class AgentStorageOptions
     /// </summary>
     public string ModelsRoot { get; set; } = "/models";
 
+    internal string StateDirectory { get; set; } = "";
+
     /// <summary>Where the agent sees the <c>cache</c> logical volume, reported in the capability report. Null = not reported.</summary>
     public string? CacheRoot { get; set; }
 
