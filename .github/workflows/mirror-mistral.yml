@@ -1,0 +1,62 @@
+name: Mirror the approved Mistral engines
+on:
+  push:
+    branches: [feat/mistral-runtime-recipes]
+    paths: [.github/workflows/mirror-mistral.yml]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  mirror:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    environment: mirbad-runtime-mirror
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 180
+    steps:
+      - name: Publish immutable images then verify with the pull-only account
+        shell: bash
+        env:
+          MIRROR: ${{ vars.MIRBAD_MIRROR }}
+          PUSH_USER: ${{ secrets.HARBOR_CI_USERNAME }}
+          PUSH_PASSWORD: ${{ secrets.HARBOR_CI_PASSWORD }}
+          PULL_USER: ${{ secrets.HARBOR_PULL_USERNAME }}
+          PULL_PASSWORD: ${{ secrets.HARBOR_PULL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$MIRROR" && test -n "$PUSH_USER" && test -n "$PUSH_PASSWORD" && test -n "$PULL_USER" && test -n "$PULL_PASSWORD" || exit 1
+          host="${MIRROR%%/*}"
+          echo "::add-mask::$host"
+          echo "::add-mask::$MIRROR"
+          test "$(docker info --format '{{.Architecture}}')" = aarch64 || test "$(uname -m)" = aarch64
+          echo "::add-mask::$(hostname)"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -f "$DOCKER_CONFIG/config.json"; rmdir "$DOCKER_CONFIG" || true' EXIT
+          publish() {
+            local src="$1" dst="$MIRROR/$2" pin="sha256:$3"
+            test "$(docker inspect --type image --format '{{.Architecture}} {{.Id}}' "$src")" = "arm64 $pin"
+            docker image inspect "$src" | python3 -c '
+          import json,sys,re
+          c=json.load(sys.stdin)[0]["Config"]
+          if any(re.search("TOKEN|PASSWORD|SECRET|API_KEY",v.split("=")[0],re.I) and v.partition("=")[2] for v in c.get("Env",[])):sys.exit("Review image environment")
+          '
+            printf %s "$PUSH_PASSWORD" | docker login "$host" --username "$PUSH_USER" --password-stdin
+            echo "Verifying $src with digest $pin"
+            if docker image inspect "$dst" >/dev/null 2>&1; then
+              test "$(docker image inspect "$dst" --format '{{.Id}}')" = "$pin"
+            else
+              docker image tag "$src" "$dst"
+            fi
+            if ! docker manifest inspect "${dst%:*}@$pin" >/dev/null 2>&1; then
+              docker push -q "$dst"
+            fi
+            printf %s "$PULL_PASSWORD" | docker login "$host" --username "$PULL_USER" --password-stdin
+            docker pull -q --platform linux/arm64 "${dst%:*}@$pin"
+            test "$(docker inspect --type image --format '{{.Id}}' "${dst%:*}@$pin")" = "$pin"
+            echo "Verified read-only pull $src"
+          }
+          publish basalt:0.11.0 basalt:0.11.0 0ad281dec73c6a6b8af0d797655f2a2da3055cb81fda778cb68060cc5af79d7c
+          publish mirbadllm/nemochonk-e32:340d87d-gb10 nemochonk-e32:340d87d-gb10 175945c603f759d589b51001ca0f2ec989ed7cf412b7a4fbfe8133f4e2544422
