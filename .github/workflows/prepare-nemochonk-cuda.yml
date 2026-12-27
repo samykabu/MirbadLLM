@@ -1,0 +1,48 @@
+name: Stage TensorFold NemoChonk CUDA for DGX
+on:
+  push:
+    branches: [fix/tensorfold-nemochonk-cuda]
+    paths: [.github/workflows/prepare-nemochonk-cuda.yml]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 50
+    steps:
+      - name: Build the upstream 1.4.10 standalone SM121 server
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          src=32e087d24ca4fac4c1f20ffdad836a561830d492
+          volume=mirbad-tensorfold-nemochonk-1.4.10-sm121
+          image=ghcr.io/ashhart/tensorfold@sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264
+          compiler=nvcr.io/nvidia/cuda:13.4.3-devel-ubuntu24.04
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          mkdir zig source
+          curl --retry 3 -fsSL https://ziglang.org/download/0.17.0/zig-aarch64-linux-0.17.0.tar.xz -o zig.tar.xz
+          echo '9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8  zig.tar.xz' | sha256sum -c -
+          tar -xJf zig.tar.xz --strip-components=1 -C zig
+          curl --retry 3 -fsSL "https://codeload.github.com/ashhart/TensorFold/tar.gz/$src" | tar -xzf - --strip-components=1 -C source
+          test "$(cat source/.zig-version)" = 0.17.0
+          docker run --rm --network none --memory 16g --user "$(id -u):$(id -g)" -e HOME=/build \
+            -v "$work:/build" -w /build/source --entrypoint /build/zig/zig "$compiler" \
+            build nemochonk-cuda-serve -Dnemochonk-nvcc=/usr/local/cuda/bin/nvcc -Dnemochonk-sm=121 -Doptimize=ReleaseFast -j4
+          exe="$work/source/zig-out/bin/tensorfold-nemochonk"
+          sha256sum "$exe"
+          docker run --rm --network none --gpus all --entrypoint /opt/nemo/tensorfold-nemochonk \
+            -v "$work/source/zig-out/bin:/opt/nemo:ro" "$image" capabilities --json > capabilities.json
+          grep -q 'mistral_large5' capabilities.json
+          grep -q '1.4.10' capabilities.json
+          docker volume create --label "org.opencontainers.image.revision=$src" "$volume"
+          docker run --rm --network none -v "$exe:/src:ro" -v "$volume:/dest" --entrypoint /bin/sh "$compiler" \
+            -ec 'if test -e /dest/tensorfold-nemochonk; then cmp /src /dest/tensorfold-nemochonk; else install -m 0555 /src /dest/tensorfold-nemochonk; fi'
+          docker run --rm --network none --gpus all --entrypoint /opt/nemo/tensorfold-nemochonk \
+            -v "$volume:/opt/nemo:ro" "$image" --version
