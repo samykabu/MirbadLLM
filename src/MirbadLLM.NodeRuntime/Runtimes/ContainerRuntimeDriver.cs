@@ -30,6 +30,8 @@ namespace MirbadLLM.NodeRuntime.Runtimes;
 /// </summary>
 public sealed class ContainerRuntimeDriver : IRuntimeDriver
 {
+    private const string TensorFoldKey = "TENSORFOLD_API_KEY";
+    private readonly ConcurrentDictionary<string, (string ContainerId, string? Key)> _tensorFoldKeys = new(StringComparer.Ordinal);
     private readonly DockerEngineClient _docker;
     private readonly HttpClient _upstreamHttp;
     private readonly IPortAllocator _ports;
@@ -572,6 +574,16 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             command = command.Skip(1).ToArray();
 
         var labels = BuildLabels(launch, plan, hostPort);
+        // Upstream TensorFold requires auth on the bridge. Keep its per-container token out of the saved launch spec.
+        if (plan.Runtime == RuntimeKind.TensorFold && entrypoint is [var program] &&
+            Path.GetFileName(program) == "tensorfold-native" && !plan.Environment.Names.Contains(TensorFoldKey) &&
+            !command.Any(a => a is "--api-key" or "--api-key-file" || a.StartsWith("--api-key=", StringComparison.Ordinal) ||
+                a.StartsWith("--api-key-file=", StringComparison.Ordinal)))
+        {
+            string key = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            plan = plan with { Environment = plan.Environment.WithSecret(TensorFoldKey, key) };
+        }
+
         var request = new CreateContainerRequest(
             Name: $"ss-{id}",
             Image: image,
@@ -690,6 +702,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
 
             await stages.BeforeStepAsync(OperationStages.Removed, ct).ConfigureAwait(false);
             await RemoveAsync(container.Id, ct).ConfigureAwait(false);
+            _tensorFoldKeys.TryRemove(modelId, out _);
             await stages.StageReachedAsync(OperationStages.Removed, null, ct).ConfigureAwait(false);
         }
         finally
@@ -745,6 +758,20 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
         switch (container.State)
         {
             case "running":
+                if (ReadRuntime(container.Labels) == RuntimeKind.TensorFold)
+                {
+                    // Recover the instance key after agent restart, before marking this container ready.
+                    if (!_tensorFoldKeys.TryGetValue(modelId, out var known) || known.ContainerId != container.Id)
+                    {
+                        var config = await _docker.InspectLaunchConfigAsync(container.Id, ct).ConfigureAwait(false);
+                        var entry = config.Env.FirstOrDefault(e => e.StartsWith(TensorFoldKey + "=", StringComparison.Ordinal));
+                        _tensorFoldKeys[modelId] = (container.Id, entry?[(TensorFoldKey.Length + 1)..]);
+                    }
+                }
+                else
+                {
+                    _tensorFoldKeys.TryRemove(modelId, out _);
+                }
                 var running = await ProbeHealthAsync(modelId, hostPort, container.Labels, ct).ConfigureAwait(false);
                 if (running == ModelState.Starting)
                 {
@@ -869,6 +896,10 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
         return hostPort is { } port ? new Uri($"http://{_options.UpstreamHost}:{port.ToString(CultureInfo.InvariantCulture)}/") : null;
     }
 
+    /// <inheritdoc />
+    public Task<string?> GetUpstreamApiKeyAsync(string modelId, CancellationToken ct = default) =>
+        Task.FromResult(_tensorFoldKeys.GetValueOrDefault(modelId).Key);
+
     private async Task<ModelState> ProbeHealthAsync(
         string modelId, int? hostPort, IReadOnlyDictionary<string, string> labels, CancellationToken ct)
     {
@@ -883,7 +914,10 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(3));
             string healthPath = labels.GetValueOrDefault(ContainerLabels.HealthPath) ?? "/health";
-            using var response = await _upstreamHttp.GetAsync(new Uri(uri, healthPath.TrimStart('/')), cts.Token).ConfigureAwait(false);
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, healthPath.TrimStart('/')));
+            if (_tensorFoldKeys.TryGetValue(modelId, out var instance) && instance.Key is { Length: > 0 } key)
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+            using var response = await _upstreamHttp.SendAsync(request, cts.Token).ConfigureAwait(false);
             bool healthy = response.IsSuccessStatusCode &&
                 (ReadRuntime(labels) != RuntimeKind.Basalt || await BasaltHealth.IsLoadedAsync(response.Content, cts.Token).ConfigureAwait(false));
             return healthy ? ModelState.Ready : ModelState.Starting;

@@ -550,7 +550,18 @@ public sealed class ContainerRuntimeDriverTests
         var body = Assert.Single(h.Docker.CreateBodies);
         Assert.Equal("serve", body["Cmd"]![0]!.GetValue<string>());
         Assert.Equal(tensorFold ? "/models/nano" : "--model", body["Cmd"]![1]!.GetValue<string>());
-        if (tensorFold) Assert.Null(body["Entrypoint"]);
+        if (tensorFold)
+        {
+            Assert.Null(body["Entrypoint"]);
+            Assert.Equal(ModelState.Ready, (await h.Driver.GetAsync("m1"))!.State);
+            string? key = await h.Driver.GetUpstreamApiKeyAsync("m1");
+            Assert.False(string.IsNullOrEmpty(key));
+            Assert.Equal("Bearer " + key, h.Upstream.Requests.Last().Headers.Authorization?.ToString());
+            Assert.DoesNotContain(key, body["Labels"]!.ToJsonString());
+            Assert.DoesNotContain("TENSORFOLD_API_KEY", (await h.Driver.GetLaunchConfigAsync("m1"))!.Env.Keys);
+            await h.Driver.StopAsync("m1", h.Stages);
+            Assert.Null(await h.Driver.GetUpstreamApiKeyAsync("m1"));
+        }
         else Assert.Equal("basalt", Assert.Single(body["Entrypoint"]!.AsArray())!.GetValue<string>());
     }
 
@@ -1093,6 +1104,8 @@ public sealed class ContainerRuntimeDriverTests
 
         public IReadOnlyList<string> Cmd { get; init; } = [];
 
+        public string[] Env { get; init; } = [];
+
         public int RestartCount { get; init; }
 
         public DateTimeOffset? StartedAt { get; set; }
@@ -1174,6 +1187,7 @@ public sealed class ContainerRuntimeDriverTests
                     State = "created",
                     Labels = body["Labels"]!.AsObject().ToDictionary(kv => kv.Key, kv => kv.Value!.GetValue<string>()),
                     Image = body["Image"]!.GetValue<string>(),
+                    Env = body["Env"]?.AsArray().Select(e => e!.GetValue<string>()).ToArray() ?? [],
                     Cmd = body["Cmd"]!.AsArray().Select(a => a!.GetValue<string>()).ToList(),
                 });
                 return Json($$"""{"Id":"{{id}}"}""");
@@ -1197,7 +1211,7 @@ public sealed class ContainerRuntimeDriverTests
                         {
                             container.RestartCount,
                             State = new { ExitCode = 0, OOMKilled = false, container.StartedAt },
-                            Config = new { container.Image, container.Cmd },
+                            Config = new { container.Image, container.Cmd, container.Env },
                         }));
                     case ("GET", "logs"):
                         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(LogFrame(LogText)) };

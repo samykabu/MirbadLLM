@@ -72,6 +72,9 @@ public sealed class ContainerEnvironment
     /// <summary>Names (a subset of <see cref="Names"/>, same order) whose values are secrets.</summary>
     public IReadOnlyList<string> SecretNames { get; }
 
+    internal ContainerEnvironment WithSecret(string name, string value) =>
+        new([.. _variables, new(name, value)], [.. _secrets, name]);
+
     /// <summary>Docker's <c>Env</c> list (<c>NAME=value</c>), secret values included: for the create call only.</summary>
     public IReadOnlyList<string> ToDockerEnv() => [.. _variables.Select(v => v.Key + "=" + v.Value)];
 

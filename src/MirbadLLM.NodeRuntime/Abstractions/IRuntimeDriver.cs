@@ -140,8 +140,8 @@ public interface IRuntimeDriver
     /// <summary>
     /// The bearer key the agent proxy and the metrics scrape must send upstream for this instance (process delivery: the
     /// per-instance <c>LLAMA_API_KEY</c>, design-p3p4 §A.8; MN-202, D116). The proxy strips the client's
-    /// <c>Authorization</c> header and adds <c>Bearer {key}</c> only when this returns a key. Default: null (containers are
-    /// reached on a private network or loopback without a key, as today), so the container driver is unchanged.
+    /// <c>Authorization</c> header and adds <c>Bearer {key}</c> only when this returns a key. TensorFold containers use an
+    /// instance key on the private bridge. Other unauthenticated upstreams return null.
     /// </summary>
     Task<string?> GetUpstreamApiKeyAsync(string modelId, CancellationToken ct = default) => Task.FromResult<string?>(null);
 
