@@ -40,7 +40,7 @@ public static class ContainerRuntimeArgsParser
 
     private static ModelDefinition ParseTensorFold(IReadOnlyList<string> argv, ModelDefinition model)
     {
-        int serve = argv.Count > 0 && argv[0] == TensorFoldArgs.Binary ? 1 : 0;
+        int serve = argv.Count > 0 && argv[0] is TensorFoldArgs.Binary or TensorFoldArgs.NemoChonkBinary ? 1 : 0;
         if (argv.Count < serve + 2 || argv[serve] != "serve")
         {
             return model;

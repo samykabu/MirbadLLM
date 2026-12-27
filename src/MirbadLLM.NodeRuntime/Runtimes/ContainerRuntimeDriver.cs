@@ -569,14 +569,16 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
 
         // Upstream images supply the executable (TensorFold) or a complete config-based server (Basalt).
         var command = plan.Cmd;
-        if (plan.Runtime == RuntimeKind.TensorFold && entrypoint is [var binary] &&
-            Path.GetFileName(binary) == "tensorfold-native" && command is ["tensorfold-native", "serve", ..])
+        bool upstream = plan.Runtime == RuntimeKind.TensorFold && entrypoint is [var binary] &&
+            Path.GetFileName(binary) == "tensorfold-native";
+        bool nemoChonk = upstream && command is ["tensorfold-nemochonk", "serve", ..] &&
+            plan.ImageDigest == "sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264";
+        if (nemoChonk || (upstream && command is ["tensorfold-native", "serve", ..]))
             command = command.Skip(1).ToArray();
 
         var labels = BuildLabels(launch, plan, hostPort);
         // Upstream TensorFold requires auth on the bridge. Keep its per-container token out of the saved launch spec.
-        if (plan.Runtime == RuntimeKind.TensorFold && entrypoint is [var program] &&
-            Path.GetFileName(program) == "tensorfold-native" && !plan.Environment.Names.Contains(TensorFoldKey) &&
+        if (upstream && !plan.Environment.Names.Contains(TensorFoldKey) &&
             !command.Any(a => a is "--api-key" or "--api-key-file" || a.StartsWith("--api-key=", StringComparison.Ordinal) ||
                 a.StartsWith("--api-key-file=", StringComparison.Ordinal)))
         {
@@ -589,7 +591,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             Image: image,
             Cmd: command,
             Labels: labels,
-            Binds: plan.Binds,
+            Binds: nemoChonk ? [.. plan.Binds, "mirbad-tensorfold-nemochonk-1.4.10-sm121:/opt/nemo:ro"] : plan.Binds,
             ContainerPort: plan.ContainerPort,
             HostPort: hostPort,
             HostIp: "127.0.0.1",
@@ -603,7 +605,8 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
                 ? [new("memlock", -1, -1), new("stack", 64 * 1024 * 1024, 64 * 1024 * 1024)]
                 : null)
         {
-            Entrypoint = plan.Runtime == RuntimeKind.Basalt && entrypoint is [var executable, "serve", "--config", ..] &&
+            Entrypoint = nemoChonk ? ["/opt/nemo/tensorfold-nemochonk"] :
+                plan.Runtime == RuntimeKind.Basalt && entrypoint is [var executable, "serve", "--config", ..] &&
                 Path.GetFileName(executable) == "basalt" && command is ["serve", "--model", ..] ? [executable] : null,
         };
 
