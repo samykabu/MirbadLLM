@@ -1,6 +1,6 @@
 {
   "id": "qwen4-35b-fp8-tensorfold-v150",
-  "title": "Qwen4 35B FP8 · TensorFold 1.5.0 + DFlash2",
+  "title": "Qwen4 35B FP8 · TensorFold 1.5.0 + DFlash2 (text only)",
   "source": "https://github.com/ashhart/TensorFold/releases/tag/v1.5.0",
   "arch": "arm64",
   "memoryModel": "unified",
@@ -13,7 +13,7 @@
   },
   "model": {
     "id": "qwen4-35b-fp8-tensorfold-v150",
-    "servedName": "Qwen4-35B-FP8-TensorFold-1.5.0",
+    "servedName": "Qwen4-35B-FP8-TensorFold-1.5.0-Text",
     "runtime": "tensorfold",
     "modelPath": "Qwen4-35B-A3B-FP8",
     "kvCacheDtype": "fp8",
@@ -53,10 +53,7 @@
         "0.95",
         "--top-k",
         "20",
-        "--thinking",
-        "--vision",
-        "--vision-max-images",
-        "50"
+        "--thinking"
       ],
       "env": {
         "TENSORFOLD_MEMORY_RESERVE_GIB": "2",

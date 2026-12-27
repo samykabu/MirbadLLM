@@ -31,6 +31,9 @@ downloading checkpoints or stopping the source. A versioned alternative has its 
 previous profile, aliases and start policy intact. The two matching Mistral Basalt 0.11.0 and E32 profiles also
 acquire their recipe IDs on read. An edited image, checkpoint revision or draft path prevents automatic adoption.
 
+The stock TensorFold 1.5.0 ARM64 image lacks the JPEG and WebP decoder libraries used by the Mia recipe.
+Its separate Qwen4 profile serves text. Keep the Mia profile for image inputs.
+
 For Basalt and E32 the controller can supply a private mirror. Set `MIRBADLLM_RECIPE_MIRROR` to a registry host
 and namespace without a URL scheme, and set `MIRBADLLM_RECIPE_MIRROR_USER` and `MIRBADLLM_RECIPE_MIRROR_PASSWORD`
 to a pull-only login in the controller deployment environment. Publish the original images under `basalt` and

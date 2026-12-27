@@ -29,9 +29,9 @@ jobs:
           test "$(docker image inspect --format '{{.Architecture}}' "$ref")" = arm64
           docker run --rm --network none --gpus all "$ref" --version 2>&1 | grep -F '1.5.0'
           docker run --rm --network none --gpus all "$ref" serve --help > "$RUNNER_TEMP/tf-help" 2>&1
-          for flag in drafter vision vision-max-images; do grep -Fq -- "--$flag" "$RUNNER_TEMP/tf-help" || { echo "Missing --$flag"; exit 1; }; done
+          for flag in drafter thinking; do grep -Fq -- "--$flag" "$RUNNER_TEMP/tf-help" || { echo "Missing --$flag"; exit 1; }; done
           probe="$RUNNER_TEMP/tf-check"
-          docker run --rm --network none --gpus all "$ref" serve /models/missing --name probe --host 127.0.0.1 --port 8000 --context 524288 --parallel 16 --kv-cache fp8 --backend cuda --drafter /models/draft --max-tokens 8192 --temperature 0.6 --top-p 0.95 --top-k 20 --thinking --vision --vision-max-images 50 > "$probe" 2>&1 && exit 1
+          docker run --rm --network none --gpus all "$ref" serve /models/missing --name probe --host 127.0.0.1 --port 8000 --context 524288 --parallel 16 --kv-cache fp8 --backend cuda --drafter /models/draft --max-tokens 8192 --temperature 0.6 --top-p 0.95 --top-k 20 --thinking > "$probe" 2>&1 && exit 1
           head -c 550 "$probe"
           grep -Ei 'missing|no such file|does not exist|not found' "$probe" >/dev/null
           if grep -Ei 'unknown option|unknown argument|unrecognized|unexpected argument|invalid option' "$probe"; then exit 1; fi
