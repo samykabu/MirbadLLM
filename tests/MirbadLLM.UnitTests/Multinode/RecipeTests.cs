@@ -15,6 +15,60 @@ public sealed class RecipeTests
     private const string Operator = "mcp:test-key";
 
     [Fact]
+    public async Task NemoChonkInstallAndMoveStageBothCheckpointsAndThePinnedServer()
+    {
+        var recipe = InstallRecipe.Find(NemoChonkRecipe.Id);
+        var model = InstallRecipe.AttachExisting(recipe.Model);
+        Assert.Equal(recipe.Id, model.InstallRecipeId);
+        Assert.Equal("tensorfold-nemochonk", TensorFoldArgs.Build(model, 8000)[0]);
+        Assert.Null(InstallRecipe.AttachExisting(recipe.Model with { Sources = [] }).InstallRecipeId);
+        Assert.Equal(NemoChonkRecipe.Digest, model.Container!.ImageDigest);
+
+        static FakeAgentOptions Capable(FakeAgentOptions options) => WithTensorFold(options) with
+        {
+            Features = [.. options.Features, AgentFeatures.DownloadsHfNative, NemoChonkRecipe.BuilderFeature],
+        };
+        await using var cluster = await MoveCluster.StartAsync(Capable, Capable, [], MoveCluster.Model("live", "live-weights"));
+        cluster.Pc.ApproveDigest(NemoChonkRecipe.Digest);
+        cluster.Dgx.ApproveDigest(NemoChonkRecipe.Digest);
+        await using var master = await cluster.StartMasterAsync();
+        var preview = await master.Moves.PreviewInstallAsync(recipe, MoveCluster.Target, Ct);
+        Assert.True(preview.CanPrepare, string.Join(", ", preview.Requirements));
+        Assert.Equal(2, preview.Requirements.Count(x => x.State == "Download required"));
+        Assert.Contains(preview.Requirements, x => x.Item == "Runtime volume" && x.State == "Build on target");
+        Assert.DoesNotContain(AgentRoutes.ImagePull.Name, cluster.Pc.Requests);
+        var caps = await master.Client(MoveCluster.Target).GetCapabilitiesAsync(Ct);
+        Assert.False(MoveService.CompareRecipe(recipe, model, MoveCluster.Target,
+            caps with { Features = [AgentFeatures.DownloadsHfNative] }, [], [], 110).CanPrepare);
+        Assert.False(MoveService.CompareRecipe(recipe, model with { Container = model.Container with { ImageDigest = null } },
+            MoveCluster.Target, caps, [], [], 110).CanPrepare);
+
+        await master.Moves.InstallRecipeAsync(recipe.Id, MoveCluster.Target, Caller, Ct);
+        await master.WaitForMoveEndAsync(model.Id);
+        var saved = Assert.IsType<ModelDefinition>(await master.Models.GetAsync(model.Id, Ct));
+        Assert.Equal((recipe.Id, MoveCluster.Target), (saved.InstallRecipeId, saved.Placement?.NodeId));
+        Assert.Contains(AgentRoutes.ImagePull.Name, cluster.Pc.Requests);
+        var next = await master.Moves.PreviewMoveRecipeAsync(saved, MoveCluster.Source, Ct);
+        Assert.Equal(preview.Requirements.Select(x => x.Item), next.Requirements.Select(x => x.Item));
+        await master.Moves.StartMoveAsync(saved.Id, new ModelMoveRequest { TargetNodeId = MoveCluster.Source }, Caller, Ct);
+        await master.WaitForMoveEndAsync(saved.Id);
+        Assert.Equal(MoveCluster.Source, (await master.Models.GetAsync(model.Id, Ct))!.Placement?.NodeId);
+        Assert.Contains(AgentRoutes.ImagePull.Name, cluster.Dgx.Requests);
+        foreach (var nodeId in new[] { MoveCluster.Source, MoveCluster.Target })
+        {
+            var client = master.Client(nodeId);
+            Assert.Contains(await client.ListImagesAsync(Ct), image => image.Digest == NemoChonkRecipe.Digest);
+            foreach (var source in model.Sources)
+            {
+                var status = await client.GetDownloadAsync(source.Folder, Ct);
+                Assert.Equal(source.RepoId, status?.RepoId);
+                Assert.Equal(source.Revision, status?.Revision);
+            }
+            Assert.Null(await client.GetRuntimeAsync(model.Id, Ct));
+        }
+    }
+
+    [Fact]
     public async Task RecipeInstallAndMoveUseTargetInventoryAndKeepOtherModelsRunning()
     {
         var recipe = InstallRecipe.Find("qwen4-35b-fp8-tensorfold-v1");

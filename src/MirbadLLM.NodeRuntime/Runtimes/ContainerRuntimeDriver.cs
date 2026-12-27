@@ -572,7 +572,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
         bool upstream = plan.Runtime == RuntimeKind.TensorFold && entrypoint is [var binary] &&
             Path.GetFileName(binary) == "tensorfold-native";
         bool nemoChonk = upstream && command is ["tensorfold-nemochonk", "serve", ..] &&
-            plan.ImageDigest == "sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264";
+            plan.ImageDigest == NemoChonkRecipe.Digest && plan.Image == NemoChonkRecipe.Image;
         if (nemoChonk || (upstream && command is ["tensorfold-native", "serve", ..]))
             command = command.Skip(1).ToArray();
 
@@ -591,7 +591,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             Image: image,
             Cmd: command,
             Labels: labels,
-            Binds: nemoChonk ? [.. plan.Binds, "mirbad-tensorfold-nemochonk-1.4.10-sm121:/opt/nemo:ro"] : plan.Binds,
+            Binds: nemoChonk ? [.. plan.Binds, NemoChonkRecipe.Volume + ":/opt/nemo:ro"] : plan.Binds,
             ContainerPort: plan.ContainerPort,
             HostPort: hostPort,
             HostIp: "127.0.0.1",

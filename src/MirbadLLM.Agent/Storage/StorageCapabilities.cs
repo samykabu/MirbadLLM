@@ -78,6 +78,20 @@ public sealed class StorageCapabilities(
             features.AddRange(AgentFeatures.RecipeBuilds);
         }
 
+        if (_docker && images is DockerImageClient client && DockerImageClient.SupportsNemoChonk(_options))
+        {
+            try
+            {
+                bool present = await client.HasNemoChonkVolumeAsync(ct).ConfigureAwait(false);
+                features.Add(NemoChonkRecipe.BuilderFeature);
+                if (present) features.Add(NemoChonkRecipe.VolumeFeature);
+            }
+            catch (Exception ex) when (AgentImageService.IsDockerFailure(ex))
+            {
+                // Do not advertise staging while the Docker volume inventory is unavailable.
+            }
+        }
+
         var mergedImages = current.Images.Concat(found)
             .DistinctBy(i => (i.Ref, i.Digest))
             .ToList();

@@ -27,16 +27,17 @@ public static class TensorFoldArgs
 
         // Mia's image provides tensorfold-native as ENTRYPOINT; other profiles supply the binary in CMD.
         // 1.4.10 ships NemoChonk CUDA as a standalone build target outside the default CUDA registry.
-        bool nemoChonk = model.Container?.Image == "ghcr.io/ashhart/tensorfold:v1.4.10" &&
+        bool nemoChonk = model.Container?.Image == NemoChonkRecipe.Image &&
             model.Sources.Any(s => s.Folder == model.ModelPath &&
                 s.RepoId.Equals("mistralai/NemoChonk-Nano-95B-A7B-Preview", StringComparison.OrdinalIgnoreCase));
         string binary = nemoChonk ? NemoChonkBinary : Binary;
-        return [.. model.InstallRecipeId is null ? new[] { binary } : Array.Empty<string>(), "serve", modelPath,
+        bool imageEntrypoint = model.InstallRecipeId is not null && !nemoChonk;
+        return [.. !imageEntrypoint ? new[] { binary } : Array.Empty<string>(), "serve", modelPath,
             "--name", model.ServedName, "--host", "0.0.0.0", "--port", port.ToString(CultureInfo.InvariantCulture),
             "--context", model.MaxModelLen.ToString(CultureInfo.InvariantCulture),
             "--parallel", model.MaxNumSeqs.ToString(CultureInfo.InvariantCulture),
             "--kv-cache", model.KvCacheDtype == "auto" ? "fp8" : model.KvCacheDtype,
-            .. model.InstallRecipeId is null ? Array.Empty<string>() : new[] { "--backend", "cuda" },
+            .. !imageEntrypoint ? Array.Empty<string>() : new[] { "--backend", "cuda" },
             .. draftArgs, .. model.Container!.ExtraArgs];
     }
 

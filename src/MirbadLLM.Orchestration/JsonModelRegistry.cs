@@ -259,6 +259,7 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
         // null is normalized the same way so callers never see a null list.
         return models
             .Select(FillNullLists)
+            .Select(Multinode.InstallRecipe.AttachExisting)
             .Select(VllmArgsNormalizer.Apply)
             .ToList();
     }

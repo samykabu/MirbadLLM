@@ -44,6 +44,14 @@ public sealed class AgentImageService(
 
     private AuthorizedPull AuthorizeRequest(ImagePullRequest request)
     {
+        if (request.RecipeBuildId == NemoChonkRecipe.Id)
+        {
+            if (engine is not DockerImageClient || !DockerImageClient.SupportsNemoChonk(_options) ||
+                request.Image != NemoChonkRecipe.Image || request.Digest != NemoChonkRecipe.Digest || request.Registry is not null)
+                throw StorageErrors.SpecRejected("The node cannot stage this pinned TensorFold NemoChonk recipe.");
+            return new AuthorizedPull(ImageReference.Parse(request.Image).Repository, NemoChonkRecipe.Digest,
+                NemoChonkRecipe.Image, NemoChonkRecipe.Digest) { RecipeBuildId = NemoChonkRecipe.Id };
+        }
         var pull = Authorize(request.Image, request.Digest);
         if (request.RecipeBuildId is null) return pull with { Registry = request.Registry };
         if (!_options.AllowTagPulls || engine is not IRecipeImageBuilder || request.RecipeBuildId != MiaQwen4Engine.RecipeId ||
@@ -290,7 +298,9 @@ public sealed class AgentImageService(
                 }
             }
 
-            if (pull.RecipeBuildId is not null)
+            if (pull.RecipeBuildId == NemoChonkRecipe.Id)
+                await ((DockerImageClient)engine).PrepareNemoChonkAsync(_options.StateDirectory, Report, ct).ConfigureAwait(false);
+            else if (pull.RecipeBuildId is not null)
             {
                 await ((IRecipeImageBuilder)engine).PrepareMiaQwen4Async(Report, ct).ConfigureAwait(false);
                 MiaQwen4Engine.PrepareTokenizer(new ModelRootPaths(_options.ModelsRoot));

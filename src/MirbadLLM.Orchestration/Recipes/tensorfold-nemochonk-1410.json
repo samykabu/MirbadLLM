@@ -1,0 +1,48 @@
+{
+  "id": "nemochonk-nano-95b-tensorfold-1410",
+  "title": "Mistral 5 Nano · TensorFold 1.4.10 + DFlash2",
+  "source": "https://github.com/ashhart/TensorFold/tree/32e087d24ca4fac4c1f20ffdad836a561830d492",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "nemochonk-cuda-serve",
+  "localImage": "ghcr.io/ashhart/tensorfold:v1.4.10",
+  "downloadBytes": {
+    "NemoChonk-Nano-95B-TensorFold": 63329304222,
+    "NemoChonk-Nano-95B-A7B-DFlash2": 1843450315
+  },
+  "model": {
+    "id": "nemochonk-nano-95b-tensorfold-1410",
+    "servedName": "Mistral-5-Nano-TensorFold-1.4.10",
+    "runtime": "tensorfold",
+    "modelPath": "NemoChonk-Nano-95B-TensorFold",
+    "kvCacheDtype": "bf16",
+    "maxModelLen": 65536,
+    "maxNumSeqs": 4,
+    "memoryBudgetGiB": 85,
+    "enablePrefixCaching": true,
+    "speculative": {
+      "method": "dflash2",
+      "model": "/models/NemoChonk-Nano-95B-A7B-DFlash2"
+    },
+    "sources": [
+      {
+        "repoId": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "folder": "NemoChonk-Nano-95B-TensorFold",
+        "revision": "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07",
+        "allowPatterns": [
+          "*"
+        ]
+      },
+      {
+        "repoId": "TensorFold/NemoChonk-Nano-95B-A7B-DFlash2",
+        "folder": "NemoChonk-Nano-95B-A7B-DFlash2",
+        "revision": "58774b4a72a121a0ed1dfdb33de1504649b11a3f"
+      }
+    ],
+    "container": {
+      "image": "ghcr.io/ashhart/tensorfold:v1.4.10",
+      "imageDigest": "sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264"
+    }
+  }
+}

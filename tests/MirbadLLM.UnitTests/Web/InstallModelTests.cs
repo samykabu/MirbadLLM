@@ -56,7 +56,7 @@ public sealed class InstallModelTests
 
         await SettledAsync(cut);
         Assert.Equal("Install from recipe", cut.Find("[data-testid=page-title]").TextContent);
-        Assert.Contains("1 bundled recipe", cut.Find("[data-testid=page-stamp]").TextContent, StringComparison.Ordinal);
+        Assert.Contains($"{InstallRecipe.Catalog.Count} bundled recipes", cut.Find("[data-testid=page-stamp]").TextContent, StringComparison.Ordinal);
 
         string contents = cut.Find("[data-testid=install-contents]").TextContent;
         Assert.Contains(Recipe.Model.Id, contents, StringComparison.Ordinal);

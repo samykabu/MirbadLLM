@@ -498,6 +498,7 @@ public sealed partial class AgentOptions
     public void ConfigureStorage(AgentStorageOptions storage)
     {
         ArgumentNullException.ThrowIfNull(storage);
+        storage.StateDirectory = StateDirectory;
         storage.ModelsRoot = ModelsRoot;
         storage.CacheRoot = CacheRoot;
         storage.AllowTagPulls = AllowTagPulls;
