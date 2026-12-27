@@ -27,7 +27,12 @@ jobs:
           trap 'docker volume rm "$volume"' EXIT
           docker run --rm --memory 16g --entrypoint /bin/bash -v "$volume:/dest" \
             nvcr.io/nvidia/cuda:13.4.3-devel-ubuntu24.04@sha256:5626a7d0ecafe3e7c115a452f6b05f20f214f8509346196a7835b205dc5b7fd9 \
-            -c "$(cat src/MirbadLLM.Agent/Storage/nemochonk-1.4.10.sh)"
+            -c "$(cat src/MirbadLLM.Agent/Storage/nemochonk-1.4.10.sh)" | tee build.log
+          digest=$(sed -n 's/^mirbad-nemochonk-sha256=//p' build.log)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          docker run --rm --network none --entrypoint /bin/sh -v "$volume:/opt/nemo:ro" \
+            ghcr.io/ashhart/tensorfold@sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264 \
+            -c "echo '$digest  /opt/nemo/tensorfold-nemochonk' | sha256sum -c -"
           docker run --rm --network none --gpus all --entrypoint /opt/nemo/tensorfold-nemochonk \
             -v "$volume:/opt/nemo:ro" ghcr.io/ashhart/tensorfold@sha256:c7e971be0b26dfb91850d29d99e0bf3d6bf0ab44e83453614daa2d3b6e15b264 \
             capabilities --json > capabilities.json

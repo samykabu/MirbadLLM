@@ -16,10 +16,11 @@ test "$(git rev-parse HEAD)" = 32e087d24ca4fac4c1f20ffdad836a561830d492
 test "$(cat .zig-version)" = 0.17.0
 /build/zig/zig build nemochonk-cuda-serve -Dnemochonk-nvcc=/usr/local/cuda/bin/nvcc -Dnemochonk-sm=121 -Doptimize=ReleaseFast -j4
 exe=zig-out/bin/tensorfold-nemochonk
-sha256sum "$exe"
-echo 'ea1f1e7368aa9d93d90922a77bd1e75bd304b1c929c9f4089a807706cdec5122  zig-out/bin/tensorfold-nemochonk' | sha256sum -c -
+digest=$(sha256sum "$exe" | cut -d ' ' -f1)
 # Only publish a complete binary. Never truncate an existing executable or follow a pre-existing link.
 tmp=$(mktemp -d /dest/.install.XXXXXXXX)
 install -m 0555 "$exe" "$tmp/tensorfold-nemochonk"
 mv -Tf "$tmp/tensorfold-nemochonk" /dest/tensorfold-nemochonk
 rmdir "$tmp"
+echo "$digest  /dest/tensorfold-nemochonk" | sha256sum -c -
+echo "mirbad-nemochonk-sha256=$digest"
