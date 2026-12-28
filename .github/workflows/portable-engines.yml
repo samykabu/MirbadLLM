@@ -14,95 +14,16 @@ jobs:
     runs-on: [self-hosted, dgx-spark]
     timeout-minutes: 10
     steps:
-      - name: Read the active GGUF sizes and hashes without modifying the model directory
-        shell: bash
+      - name: Inspect configuration keys without disclosing values
         run: |
           set -euo pipefail
-          echo "::add-mask::$(hostname)"
-          docker exec mirbadllm-agent sh -ec '
-            cd /models
-            for f in Midad-Gemma4-12B/gemma4-12b-it-qat.gguf Midad-Gemma4-12B/gemma4-12b-mmproj.gguf Midad-BGE-M3/bge-m3.gguf; do
-              stat -Lc "%s %n" "$f"
-              nice -n 15 sha256sum "$f"
-            done'
-  mirror:
-    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
-    environment: mirbad-runtime-mirror
-    runs-on: [self-hosted, dgx-spark]
-    timeout-minutes: 260
-    steps:
-      - name: Publish immutable images then verify with the pull-only account
-        shell: bash
-        env:
-          MIRROR: ${{ secrets.MIRBAD_MIRROR }}
-          INGRESS: ${{ secrets.MIRROR_INGRESS }}
-          PUSH_USER: ${{ secrets.HARBOR_CI_USERNAME }}
-          PUSH_PASSWORD: ${{ secrets.HARBOR_CI_PASSWORD }}
-          PULL_USER: ${{ secrets.HARBOR_PULL_USERNAME }}
-          PULL_PASSWORD: ${{ secrets.HARBOR_PULL_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          echo "::add-mask::${MIRROR%%/*}"
-          echo "::add-mask::$MIRROR"
-          echo "::add-mask::$(hostname)"
-          host="${MIRROR%%/*}"
-          test -n "$INGRESS" && test -n "$PUSH_PASSWORD" || exit 1
-          test "$(curl -so /dev/null -w '%{http_code}' --resolve "$host:443:$INGRESS" -m 10 "https://$host/v2/")" = 401
-          echo 'Verified TLS access to private ingress'
-          test -n "$MIRROR" && test -n "$PULL_PASSWORD" && test -n "$PULL_USER" || exit 1
-          test "$(df -BG --output=avail "$(docker info --format '{{.DockerRootDir}}')" | tail -1 | tr -cd '0-9')" -gt 185
-          daemon="mirbad-cold-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          socket="$daemon-socket"
-          dind=docker.io/library/docker@sha256:7278248384185bcbb54c7a76b2f0a7d354c4aac920605cc1ab48968d961052fb
-          docker pull -q --platform linux/arm64 "$dind"
-          docker volume create "$socket" >/dev/null
-          clean() {
-            docker rm -fv "$daemon" >/dev/null 2>&1 || true
-            docker volume rm "$socket" >/dev/null
-          }
-          trap clean EXIT
-          docker run -d --name "$daemon" --add-host "${MIRROR%%/*}:$INGRESS" --cap-add SYS_ADMIN --security-opt apparmor=unconfined --memory=9g --memory-swap=9g \
-            -v "$socket:/probe" --entrypoint dockerd "$dind" -H unix:///probe/docker.sock --group=root \
-            --bridge=none --iptables=false --ip6tables=false --ip-masq=false --ip-forward=false >/dev/null
-          cold() { docker exec -i "$daemon" docker -H unix:///probe/docker.sock "$@"; }
-          for i in $(seq 1 45); do
-            if cold info >/dev/null 2>&1; then break; fi
-            sleep 1
-          done
-          if ! cold info >/dev/null 2>&1; then
-            docker logs --tail 20 "$daemon" 2>&1 | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/<ip>/g'
-            exit 1
-          fi
-          test "$(cold info --format '{{.Images}}')" = 0
-          publish() {
-            local src="$1" dst="$MIRROR/$2" pin="sha256:$3"
-            test "$(docker inspect --type image --format '{{.Architecture}} {{.Id}}' "$src")" = "arm64 $pin"
-            docker image inspect "$src" | python3 -c '
-          import json,sys,re
-          c=json.load(sys.stdin)[0]["Config"]
-          if any(re.search("TOKEN|PASSWORD|SECRET|API_KEY",v.split("=")[0],re.I) and v.partition("=")[2] for v in c.get("Env",[])):sys.exit("Review image environment")
+          docker inspect --type image mirbadllm/qwen38-27b-vllm:26.10.pre1 mirbadllm/muse-glimmer-15:8716dad-opt5a-gb10 | python3 -c '
+          import json,re,sys
+          for image in json.load(sys.stdin):
+              print(image["Id"][:15])
+              for pair in image["Config"].get("Env",[]):
+                  name,_,value=pair.partition("=")
+                  if value and re.search("TOKEN|PASSWORD|SECRET|API_KEY",name,re.I):
+                      if re.fullmatch("[A-Za-z0-9_]{1,60}",name):
+                          print(name, "flag" if value.lower() in ["true","false","0","1"] else "numeric" if value.isdigit() else "review")
           '
-            printf %s "$PULL_PASSWORD" | cold login "$host" --username "$PULL_USER" --password-stdin
-            if cold manifest inspect "${dst%:*}@$pin" >/dev/null 2>&1; then
-              echo "Already published $src at approved digest"
-              return
-            fi
-            echo "Loading original archive for $src"
-            docker image save "$src" | cold image load -q
-            test "$(cold inspect --type image --format '{{.Id}}' "$src")" = "$pin" || { echo "Archive identity mismatch"; exit 1; }
-            echo "Pushing verified image $src"
-            printf %s "$PUSH_PASSWORD" | cold login "$host" --username "$PUSH_USER" --password-stdin
-            cold image tag "$src" "$dst"
-            if ! cold manifest inspect "${dst%:*}@$pin" >/dev/null 2>&1; then
-              if ! cold push -q "$dst" 2>&1 | sed -E 's/https?:[^ "]+/<registry>/g;s/([0-9]{1,3}\.){3}[0-9]{1,3}/<ip>/g'; then exit 1; fi
-            fi
-            printf %s "$PULL_PASSWORD" | cold login "$host" --username "$PULL_USER" --password-stdin
-            cold pull -q --platform linux/arm64 "${dst%:*}@$pin"
-            test "$(cold inspect --type image --format '{{.Id}}' "${dst%:*}@$pin")" = "$pin"
-            echo "Verified read-only pull $src"
-          }
-          publish mirbadllm/llama-midad:cuda12-b12375-port8000 llama-midad:cuda12-b12375-port8000 b628a954f4ad45bfe6679a3b2d62dc683e3e3435d75e199120f865b1936a80a5
-          publish tensorfold-inkling2:fa47a7e065de-mirbad tensorfold-inkling2:fa47a7e065de-mirbad c3b8fca776f659233f0ea77a435babf67c0e4839d57fae6581b1508c9a7eccfd
-          publish mirbadllm/qwen38-27b-vllm:26.10.pre1 qwen38-27b-vllm:26.10.pre1 cca03f10239a544a5b648877581af9a7359708f500fa894f5c0c3d2bfdf33c4b
-          publish mirbadllm/muse-glimmer-15:8716dad-opt5a-gb10 muse-glimmer-15:8716dad-opt5a-gb10 201cdc0765b7e50f9f633cb3f3df8d564ebf89399a3da6df10c82d83bd6a0449
