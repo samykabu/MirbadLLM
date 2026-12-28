@@ -777,6 +777,7 @@ else
                         }
                     </KeyValue>
                     <KeyValue Label="Runtimes" TestId="node-runtimes">@RuntimesText(row.Capabilities)</KeyValue>
+                    <KeyValue Label="Runtime registry">@(row.Capabilities?.RecipeRegistryReachable switch { true => "Reachable over HTTPS", false => "Unreachable · check DNS and TLS", _ => "Not checked" })</KeyValue>
                     @foreach (var runtime in (row.Capabilities?.Runtimes ?? []).Where(r => r.Versions is not null))
                     {
                         string slug = RuntimeSlug(runtime);

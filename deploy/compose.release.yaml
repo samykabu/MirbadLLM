@@ -131,6 +131,7 @@ services:
       # Empty: the agent looks at the GPUs. A card with its own VRAM gets per-GPU budgets (Discrete), a machine whose
       # GPU shares the host's memory, or has none, is one pool (Unified). Set MIRBADLLM_MEMORY_MODEL=Unified to pin a
       # unified machine such as a DGX Spark whatever nvidia-smi reports.
+      MIRBADLLM_AGENT_Agent__RecipeMirror: ${MIRBADLLM_RECIPE_MIRROR:-}
       MIRBADLLM_AGENT_Agent__MemoryModel: ${MIRBADLLM_MEMORY_MODEL:-}
       # Equal to the master's MirbadLLM__VllmImage (W4 review MN-096): the download helper runs huggingface_hub from it.
       MIRBADLLM_AGENT_Agent__DownloadHelperImage: ${MIRBADLLM_VLLM_IMAGE:-vllm/vllm-openai:v0.34.0}

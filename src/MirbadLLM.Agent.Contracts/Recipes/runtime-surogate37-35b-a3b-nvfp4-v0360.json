@@ -1,5 +1,6 @@
 {
   "id": "surogate37-35b-a3b-nvfp4-v0360",
+  "upgradeFrom": "surogate37-35b-a3b-nvfp4",
   "title": "surogate/Surogate3.7-35B-A3B-NVFP4 · vLLM 0.36.0",
   "source": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0",
   "arch": "arm64",

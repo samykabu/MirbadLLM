@@ -15,6 +15,8 @@
     <dd data-testid="@($"{TestId}-os")">@Nodes.OsText(Capabilities)</dd>
     <dt>GPUs</dt>
     <dd data-testid="@($"{TestId}-gpus")">@Nodes.GpuText(Capabilities)</dd>
+    <dt>Runtime registry</dt>
+    <dd>@(Capabilities?.RecipeRegistryReachable switch { true => "Reachable over HTTPS", false => "Unreachable · check DNS and TLS", _ => "Not checked" })</dd>
     <dt>Agent version</dt>
     <dd><span class="num">@(Capabilities?.AgentVersion ?? UiFormat.Missing)</span></dd>
     <dt>Enrolled</dt>

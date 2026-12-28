@@ -1,5 +1,6 @@
 {
   "id": "qwen4-35b-a3b-fp8-dflash2-v101",
+  "upgradeFrom": "qwen4-35b-a3b-fp8-dflash2",
   "title": "Qwen4-35B-FP8 · SGLang 1.0.1",
   "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
   "arch": "arm64",

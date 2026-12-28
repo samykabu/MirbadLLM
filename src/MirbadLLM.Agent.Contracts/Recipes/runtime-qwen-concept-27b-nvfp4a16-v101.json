@@ -1,5 +1,6 @@
 {
   "id": "qwen-concept-27b-nvfp4a16-v101",
+  "upgradeFrom": "qwen-concept-27b-nvfp4a16",
   "title": "ConceptCountry/qwen-concept-27b · SGLang 1.0.1",
   "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
   "arch": "arm64",

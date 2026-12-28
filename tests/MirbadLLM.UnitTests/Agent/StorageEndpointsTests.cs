@@ -1124,6 +1124,27 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, true, true)]
+    [InlineData(HttpStatusCode.OK, false, false)]
+    [InlineData(HttpStatusCode.Redirect, true, false)]
+    public async Task RegistryCheckRequiresV2AndSendsNoCredentials(HttpStatusCode status, bool registry, bool expected)
+    {
+        using var http = new HttpClient(new FakeHttpMessageHandler
+        {
+            Handler = request =>
+            {
+                Assert.Equal("https://mirror.test/v2/", request.RequestUri!.AbsoluteUri);
+                Assert.Null(request.Headers.Authorization);
+                var response = new HttpResponseMessage(status);
+                if (registry) response.Headers.Add("Docker-Distribution-Api-Version", "registry/2.0");
+                return response;
+            },
+        });
+        Assert.Equal(expected, await RecipeRegistry.CheckAsync("mirror.test", http, TestContext.Current.CancellationToken));
+        Assert.False(await RecipeRegistry.CheckAsync("mirror.test/other", http, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task MirrorOnlyRetagsThePinnedImageAndNeverOverwritesAnotherBuild(bool conflict)

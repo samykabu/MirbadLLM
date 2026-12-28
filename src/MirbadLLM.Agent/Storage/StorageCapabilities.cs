@@ -30,6 +30,9 @@ public sealed class StorageCapabilities(
 {
     private readonly AgentStorageOptions _options = options.Value;
     private readonly bool _docker = docker?.Enabled ?? true;
+    private readonly string? _registry = options.Value.RecipeRegistryHost ?? RecipeRegistry.ConfiguredHost(options.Value.StateDirectory);
+    private DateTimeOffset _probeAfter;
+    private bool? _reachable;
 
     /// <inheritdoc />
     public async Task<NodeCapabilities> ContributeAsync(NodeCapabilities current, CancellationToken ct = default)
@@ -99,7 +102,17 @@ public sealed class StorageCapabilities(
             .DistinctBy(i => (i.Ref, i.Digest))
             .ToList();
 
-        return current with { Images = mergedImages, ModelRoots = roots, Features = features };
+        if (_docker && _registry is not null && DateTimeOffset.UtcNow >= _probeAfter)
+        {
+            _reachable = await RecipeRegistry.ProbeAsync(_registry, ct).ConfigureAwait(false);
+            _probeAfter = DateTimeOffset.UtcNow.AddMinutes(1);
+        }
+        var space = _docker && OperatingSystem.IsLinux() && File.Exists("/.dockerenv") ? disk.Probe("/") : null;
+        return current with
+        {
+            Images = mergedImages, ModelRoots = roots, Features = features, RecipeRegistryReachable = _reachable,
+            EngineStorage = space is { TotalBytes: > 0 } s ? new ModelRootInfo("engine", s.FreeBytes, s.TotalBytes, 0) : null,
+        };
     }
 
     /// <inheritdoc />

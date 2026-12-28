@@ -1,0 +1,77 @@
+{
+  "id": "inkling-2-mini-tensorfold",
+  "title": "thinkingmachines/Inkling-2-Mini-TensorFold · TensorFold fa47a7e065de-mirbad",
+  "source": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/7a67ae2314b44ef05c87fd1d4d311c58aaeb18f6",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "tensorfold-inkling2:fa47a7e065de-mirbad",
+  "mirrorRepository": "tensorfold-inkling2",
+  "imageBytes": 36759279652,
+  "downloadBytes": {
+    "Inkling-2-Mini": 20191586893,
+    "Inkling-2-Mini-DFlash2": 989976927
+  },
+  "model": {
+    "id": "inkling-2-mini-tensorfold",
+    "servedName": "thinkingmachines/Inkling-2-Mini-TensorFold",
+    "modelPath": "Inkling-2-Mini",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 262144,
+    "maxNumSeqs": 8,
+    "memoryBudgetGiB": 80,
+    "enablePrefixCaching": true,
+    "speculative": {
+      "method": "dflash2",
+      "model": "/models/Inkling-2-Mini-DFlash2"
+    },
+    "extraArgs": [],
+    "autoStart": false,
+    "tags": [
+      "code",
+      "multimodal",
+      "vision",
+      "tool-calling",
+      "reasoning",
+      "chat"
+    ],
+    "sources": [
+      {
+        "repoId": "thinkingmachines/Inkling-2-Mini",
+        "folder": "Inkling-2-Mini",
+        "revision": "7a67ae2314b44ef05c87fd1d4d311c58aaeb18f6",
+        "allowPatterns": [
+          "*.safetensors",
+          "*.json",
+          "*.jinja",
+          "tiktoken/*"
+        ]
+      },
+      {
+        "repoId": "incoai/Inkling-2-Mini-DFlash2",
+        "folder": "Inkling-2-Mini-DFlash2",
+        "revision": "4f9088ea66c21f2b99ed657d1941c306b03e84d2"
+      }
+    ],
+    "runtime": "tensorfold",
+    "container": {
+      "image": "tensorfold-inkling2:fa47a7e065de-mirbad",
+      "imageDigest": "sha256:c3b8fca776f659233f0ea77a435babf67c0e4839d57fae6581b1508c9a7eccfd",
+      "extraArgs": [
+        "--max-tokens",
+        "32768",
+        "--temperature",
+        "1.0",
+        "--top-p",
+        "1.0",
+        "--top-k",
+        "0",
+        "--thinking",
+        "--vision"
+      ]
+    },
+    "startOnRequest": false,
+    "stopToMakeRoom": false
+  }
+}

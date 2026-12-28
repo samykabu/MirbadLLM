@@ -1,5 +1,6 @@
 {
   "id": "qwen4-35b-gsq-iq3-xxs-mtp-v120",
+  "upgradeFrom": "qwen4-35b-gsq-iq3-xxs-mtp",
   "title": "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS · llama.cpp 1.2.0",
   "source": "https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0",
   "arch": "arm64",

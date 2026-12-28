@@ -1,5 +1,6 @@
 {
   "id": "qwen4-35b-a3b-basalt-0110",
+  "upgradeFrom": "qwen4-35b-a3b-basalt",
   "title": "Qwen4-35B-A3B-Basalt · Basalt 0.11.0",
   "source": "https://github.com/jesdga95/basalt/tree/14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
   "arch": "arm64",
@@ -7,6 +8,7 @@
   "computeCapability": "12.1",
   "buildScript": "",
   "localImage": "basalt:0.11.0",
+  "imageBytes": 6594140904,
   "downloadBytes": {
     "Qwen4-35B-A3B-Basalt-NVFP4": 34384266513
   },

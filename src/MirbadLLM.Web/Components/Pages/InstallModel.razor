@@ -39,6 +39,12 @@
                         </span>
                     </div>
                     <div class="c-field">
+                        @if (_upgrade is { } upgrade && _model is null)
+                        {
+                            <label><input type="checkbox" @bind="_copy" @bind:after="OnUpgradeChangedAsync" disabled="@Locked" />
+                                Copy settings from @upgrade.UpgradeFrom</label>
+                            <span class="c-hint">The new version starts manually. Keep the old profile and its routing for rollback.</span>
+                        }
                         <label for="install-target">Target node</label>
                         <select id="install-target" class="c-input" @bind="_target" @bind:after="OnTargetChangedAsync" disabled="@Locked"
                                 aria-describedby="@(Locked ? "install-locked" : "install-target-hint")" data-testid="install-target">
@@ -77,7 +83,7 @@
                     <KeyValue Label="Model"><span class="c-mono">@Recipe.Model.Id</span> · served as <span class="c-mono">@Recipe.Model.ServedName</span></KeyValue>
                     <KeyValue Label="Runtime">
                         @LlamaCppEditing.RuntimeName(Recipe.Model.Runtime)
-                        @if (Recipe.Model.Container?.Image is { Length: > 0 } image)
+                        @if (Recipe.LocalImage is { Length: > 0 } image)
                         {
                             <text> · image <span class="c-mono">@image</span></text>
                         }
@@ -464,7 +470,15 @@
     private readonly CancellationTokenSource _gone = new();
     private Task? _follow;
 
-    private InstallRecipe Recipe => InstallRecipe.Find(_recipeId);
+    private bool _copy;
+    private InstallRecipe? _upgrade;
+    private InstallRecipe Recipe => _copy && _upgrade?.Id == _recipeId ? _upgrade : InstallRecipe.Find(_recipeId);
+
+    private async Task OnUpgradeChangedAsync()
+    {
+        await OnTargetChangedAsync();
+        await SweepAsync();
+    }
 
     private TimeProvider Clock => Services.GetService<TimeProvider>() ?? TimeProvider.System;
 
@@ -590,7 +604,15 @@
     /// <summary>The stored model of the recipe and its install: the open placement record, else the last finished one since the master started.</summary>
     private async Task ReadInstallAsync()
     {
-        _model = await Models.GetAsync(Recipe.Model.Id);
+        _copy = false;
+        _upgrade = null;
+        var recipe = InstallRecipe.Find(_recipeId);
+        _model = await Models.GetAsync(recipe.Model.Id);
+        if (_model is null && recipe.UpgradeFrom is { } id && await Models.GetAsync(id) is { } old)
+        {
+            try { _upgrade = recipe.WithSettingsFrom(old); }
+            catch (MoveRefusedException) { /* Only offer compatible settings. */ }
+        }
         var view = await Moves.GetAsync(Recipe.Model.Id);
         // A record with a source node is a move of the installed model, which this page does not follow.
         _view = view is { Record.Move.SourceNodeId.Length: 0 } && _model?.InstallRecipeId == _recipeId ? view : null;
@@ -708,7 +730,7 @@
         try
         {
             var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
-            var record = await Moves.InstallRecipeAsync(_recipeId, _target, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User });
+            var record = await Moves.InstallRecipeAsync(_recipeId, _target, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User }, _copy ? Recipe.UpgradeFrom : null, _gone.Token);
             _model = await Models.GetAsync(Recipe.Model.Id);
             _view = new MoveStatusView { Record = record, Active = true, TargetServing = true };
             _dismissed = false;

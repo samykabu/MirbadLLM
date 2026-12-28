@@ -29,6 +29,11 @@ public sealed class RecipeTests
     }
 
     [Theory]
+    [InlineData("qwen38-27b-nvidia-nvfp4")]
+    [InlineData("inkling-2-mini-tensorfold")]
+    [InlineData("muse-glimmer-15-30b-nvfp4-dflash2")]
+    [InlineData("midad-gemma4-12b")]
+    [InlineData("midad-bge-m3")]
     [InlineData("nemochonk-nano-95b-basalt-0110")]
     [InlineData("nemochonk-nano-95b-e32-mtp")]
     [InlineData("surogate37-35b-a3b-nvfp4-v0360")]
@@ -41,7 +46,11 @@ public sealed class RecipeTests
         var image = PinnedRecipeImage.Catalog[id];
         var model = InstallRecipe.AttachExisting(recipe.Model);
         Assert.Equal(id, model.InstallRecipeId);
-        Assert.Null(InstallRecipe.AttachExisting(recipe.Model with { Sources = [] }).InstallRecipeId);
+        var withoutSources = InstallRecipe.AttachExisting(recipe.Model with { Sources = [] });
+        if (id.StartsWith("midad-", StringComparison.Ordinal))
+            Assert.Equal(model.Sources, withoutSources.Sources);
+        else
+            Assert.Null(withoutSources.InstallRecipeId);
         FakeAgentOptions Capable(FakeAgentOptions o) => WithTensorFold(o) with
         {
             Features = [.. o.Features, AgentFeatures.DownloadsHfNative, image.Feature],
@@ -54,6 +63,13 @@ public sealed class RecipeTests
         await using var master = await cluster.StartMasterAsync(withMirror: true);
         var caps = await master.Client(MoveCluster.Target).GetCapabilitiesAsync(Ct);
         var bare = MoveService.CompareRecipe(recipe, model, MoveCluster.Target, caps, [], [], 100);
+        if (recipe.MirrorRepository is not null)
+        {
+            var blocked = MoveService.CompareRecipe(recipe, model, MoveCluster.Target,
+                caps with { RecipeRegistryReachable = false, EngineStorage = new ModelRootInfo("engine", 1, 2, 0) }, [], [], 100, true);
+            Assert.Contains(blocked.Requirements, item => item.Item == "Private registry" && item.Blocks);
+            Assert.Contains(blocked.Requirements, item => item.Item == "Engine storage" && item.Blocks);
+        }
         Assert.Equal(recipe.MirrorRepository is not null, bare.Requirements.Any(r => r.State == "Mirror required" && r.Blocks));
         var preview = await master.Moves.PreviewInstallAsync(recipe, MoveCluster.Target, Ct);
         Assert.True(preview.CanPrepare, string.Join(", ", preview.Requirements));
@@ -346,6 +362,51 @@ public sealed class RecipeTests
         Assert.Null((await runtime.GetStatusAsync(placed.Id, Ct)).ImageChanged);
         LaunchSpecBuilder.RequirePinnedImage((await master.Models.GetAsync(placed.Id, Ct))!, (await master.Get<INodeRegistry>().GetAsync(MoveCluster.Target, Ct))!,
             cache.GetNode(MoveCluster.Target)!.Capabilities!.Images); // a start is not refused
+    }
+
+    [Fact]
+    public void LegacyProfilesKeepTheirLaunchSettingsUntilMoveCommits()
+    {
+        var gemma = InstallRecipe.Find("midad-gemma4-12b").Model;
+        var legacy = gemma with
+        {
+            AutoStart = true, Sources = [],
+            LlamaCpp = gemma.LlamaCpp! with
+            {
+                ModelFile = "Midad-Gemma4-12B/gemma4-12b-it-qat.gguf",
+                ProjectorFile = "Midad-Gemma4-12B/gemma4-12b-mmproj.gguf",
+            },
+        };
+        var attached = InstallRecipe.AttachExisting(legacy);
+        Assert.Same(legacy.LlamaCpp, attached.LlamaCpp);
+        Assert.True(attached.AutoStart);
+        Assert.Equal(gemma.LlamaCpp, InstallRecipe.OnTarget(attached).LlamaCpp);
+        Assert.Same(gemma.Sources, attached.Sources);
+        var changed = legacy with { LlamaCpp = legacy.LlamaCpp with { ProjectorFile = null } };
+        Assert.Same(changed, InstallRecipe.AttachExisting(changed));
+
+        var inkling = InstallRecipe.Find("inkling-2-mini-tensorfold").Model;
+        Assert.Equal(TensorFoldArgs.Build(inkling, 8000), TensorFoldArgs.Build(InstallRecipe.AttachExisting(inkling), 8000));
+        Assert.Contains("/models/Inkling-2-Mini-DFlash2", TensorFoldArgs.Build(inkling, 8000));
+    }
+
+    [Fact]
+    public void UpgradeKeepsTheOriginalAndStagesACompatibleManualProfile()
+    {
+        var recipe = InstallRecipe.Find("muse-glimmer-15-30b-basalt-0110");
+        var old = recipe.Model with
+        {
+            Id = recipe.UpgradeFrom!, ServedName = "original", AutoStart = true, MaxModelLen = 32768,
+            Placement = new ModelPlacement("source"), Container = recipe.Model.Container! with { Image = "basalt:0.10.0" },
+        };
+        var upgraded = recipe.WithSettingsFrom(old).Model;
+        Assert.Equal(recipe.LocalImage, upgraded.Container!.Image);
+        Assert.Equal(32768, upgraded.MaxModelLen);
+        Assert.False(upgraded.AutoStart);
+        Assert.Null(upgraded.Placement);
+        Assert.NotEqual(old.Id, upgraded.Id);
+        Assert.Equal("source", old.Placement.NodeId);
+        Assert.Throws<MoveRefusedException>(() => recipe.WithSettingsFrom(old with { Sources = [] }));
     }
 
     private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool upstreamVision = true)

@@ -1,0 +1,86 @@
+{
+  "id": "qwen38-27b-nvidia-nvfp4",
+  "title": "nvidia/Qwen3.8-27B-NVFP4 · vLLM 26.10.pre1",
+  "source": "https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4/tree/482ca0f3832238542f8f5295dde86b5f22711d80",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "mirbadllm/qwen38-27b-vllm:26.10.pre1",
+  "mirrorRepository": "qwen38-27b-vllm",
+  "imageBytes": 38977159540,
+  "downloadBytes": {
+    "NVIDIA-Qwen3.8-27B-NVFP4": 21944951003,
+    "Qwen3.8-27B-DFlash2": 3848819135
+  },
+  "model": {
+    "id": "qwen38-27b-nvidia-nvfp4",
+    "servedName": "nvidia/Qwen3.8-27B-NVFP4",
+    "modelPath": "NVIDIA-Qwen3.8-27B-NVFP4",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 262144,
+    "maxNumSeqs": 4,
+    "maxNumBatchedTokens": 8192,
+    "memoryBudgetGiB": 89,
+    "toolCallParser": "qwen3_xml",
+    "reasoningParser": "qwen3",
+    "speculative": {
+      "draft_sample_method": "probabilistic",
+      "method": "dflash",
+      "model": "/models/Qwen3.8-27B-DFlash2",
+      "num_speculative_tokens": 7,
+      "rejection_sample_method": "standard"
+    },
+    "compilationConfig": {
+      "max_cudagraph_capture_size": 64,
+      "pass_config": {
+        "fuse_act_quant": true
+      }
+    },
+    "asyncScheduling": true,
+    "image": "mirbadllm/qwen38-27b-vllm:26.10.pre1",
+    "extraArgs": [
+      "--kernel-config",
+      "{\"linear_backend\":\"nvfp4_dynamic\",\"nvfp4_dynamic_max_tokens\":16,\"unquantized_linear_backend\":\"flashinfer_cudnn\",\"linear_backend_per_quant\":{\"fp8_w8a8\":\"cutlass\"}}",
+      "--no-enable-flashinfer-autotune",
+      "--long-prefill-token-threshold",
+      "1648"
+    ],
+    "autoStart": false,
+    "tags": [
+      "chat",
+      "tools",
+      "vision",
+      "reasoning",
+      "speculative"
+    ],
+    "sources": [
+      {
+        "repoId": "nvidia/Qwen3.8-27B-NVFP4",
+        "folder": "NVIDIA-Qwen3.8-27B-NVFP4",
+        "revision": "482ca0f3832238542f8f5295dde86b5f22711d80",
+        "allowPatterns": [
+          "*.safetensors",
+          "*.json",
+          "*.jinja",
+          "merges.txt"
+        ]
+      },
+      {
+        "repoId": "z-lab/Qwen3.8-27B-DFlash2",
+        "folder": "Qwen3.8-27B-DFlash2",
+        "revision": "50307d4c4cde6860d4eee73e2547cd786fe8e8a4",
+        "allowPatterns": [
+          "*.safetensors",
+          "*.json",
+          "*.jinja",
+          "merges.txt"
+        ]
+      }
+    ],
+    "startOnRequest": false,
+    "idleStopMinutes": 120,
+    "stopToMakeRoom": false,
+    "imageDigest": "sha256:cca03f10239a544a5b648877581af9a7359708f500fa894f5c0c3d2bfdf33c4b"
+  }
+}

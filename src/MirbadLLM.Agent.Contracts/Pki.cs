@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MirbadLLM.Core;
 
 namespace MirbadLLM.Agent.Contracts;
@@ -179,6 +180,10 @@ public sealed record RekeyRequest
 /// <summary>Answer of <c>/enroll</c> (design §3.2). Certificate content (SAN, EKU, lifetime) is chosen by the master.</summary>
 public sealed record EnrollResponse
 {
+    /// <summary>Optional HTTPS authority for the node's credential-free registry check.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RecipeRegistryHost { get; init; }
+
     /// <summary>The master CA certificate (PEM): the agent's only trust anchor.</summary>
     public required string CaCertPem { get; init; }
 

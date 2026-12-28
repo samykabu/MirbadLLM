@@ -621,7 +621,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
             targetId,
             request.GpuUuids is { Count: > 0 } uuids ? [.. uuids] : null,
             request.GpuUuids is { Count: > 0 } ? null : request.GpuIndices is { Count: > 0 } indices ? [.. indices] : null);
-        var validated = await _dryRun.ValidateAsync(new ModelDefinitionChange(null, model with { Placement = candidate }), ct).ConfigureAwait(false);
+        var validated = await _dryRun.ValidateAsync(new ModelDefinitionChange(null, InstallRecipe.OnTarget(model) with { Placement = candidate }), ct).ConfigureAwait(false);
         var placement = validated?.Placement ?? candidate;
 
         if (!Serving(targetId))
@@ -1155,7 +1155,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
                 {
                     // The holder's write (D87): the model as stored now, with the target placement; the validator increments
                     // the generation once (an unplaced model starts from the record's generation, MN-108).
-                    await _models.UpsertAsync(model with { Placement = target with { Generation = record.PlacementGeneration } }, ct).ConfigureAwait(false);
+                    await _models.UpsertAsync(InstallRecipe.OnTarget(model) with { Placement = target with { Generation = record.PlacementGeneration } }, ct).ConfigureAwait(false);
                 }
             }
             catch (Exception ex) when (ex is PlacementValidationException or PlacementConflictException or ModelBusyException or ArgumentException)

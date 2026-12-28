@@ -1,0 +1,56 @@
+{
+  "id": "midad-bge-m3",
+  "title": "BGE-M3 · llama.cpp cuda12-b12375-port8000",
+  "source": "https://huggingface.co/KimChen/bge-m3-GGUF/tree/1d5f94e02534e6de2d899e38e0dea302594be597",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "mirbadllm/llama-midad:cuda12-b12375-port8000",
+  "mirrorRepository": "llama-midad",
+  "imageBytes": 6794833795,
+  "downloadBytes": {
+    "Midad-BGE-M3": 1157671200
+  },
+  "model": {
+    "id": "midad-bge-m3",
+    "servedName": "BGE-M3",
+    "modelPath": "Midad-BGE-M3",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 8192,
+    "maxNumSeqs": 1,
+    "memoryBudgetGiB": 4,
+    "enablePrefixCaching": true,
+    "extraArgs": [],
+    "autoStart": false,
+    "tags": [
+      "embedding"
+    ],
+    "sources": [
+      {
+        "folder": "Midad-BGE-M3",
+        "repoId": "KimChen/bge-m3-GGUF",
+        "revision": "1d5f94e02534e6de2d899e38e0dea302594be597",
+        "allowPatterns": [
+          "bge-m3.gguf"
+        ]
+      }
+    ],
+    "runtime": "llamacpp",
+    "llamaCpp": {
+      "modelFile": "Midad-BGE-M3/bge-m3.gguf",
+      "contextSize": 8192,
+      "parallel": 1,
+      "gpuLayers": 999,
+      "microBatchSize": 8192,
+      "delivery": "container",
+      "image": "mirbadllm/llama-midad:cuda12-b12375-port8000",
+      "imageDigest": "sha256:b628a954f4ad45bfe6679a3b2d62dc683e3e3435d75e199120f865b1936a80a5",
+      "extraArgs": [],
+      "embedding": true,
+      "pooling": "cls"
+    },
+    "startOnRequest": false,
+    "stopToMakeRoom": false
+  }
+}

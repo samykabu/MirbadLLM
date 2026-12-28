@@ -149,7 +149,10 @@ public sealed class AgentEnrollment
 
         EnrollmentStateFiles.Write(stateDirectory, key.ExportPkcs8PrivateKeyPem(), caPem, response.NodeUid, certificatePem);
         EnrollmentLog.Enrolled(_logger, nodeId, response.NodeUid, keyPin, notAfter, response.PendingApproval);
-        return new EnrollmentOutcome(nodeId, response.NodeUid, keyPin, notAfter, response.PendingApproval);
+        return new EnrollmentOutcome(nodeId, response.NodeUid, keyPin, notAfter, response.PendingApproval)
+        {
+            RecipeRegistryReachable = await Storage.RecipeRegistry.CheckEnrollmentAsync(stateDirectory, response.RecipeRegistryHost, ct).ConfigureAwait(false),
+        };
     }
 
     private const string RefusedMessage =
