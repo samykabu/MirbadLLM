@@ -90,7 +90,9 @@ jobs:
           changed=False
           try:
            write(('\n'.join(body)+'\n').encode())
-           require(match(validate()),'Compose mirror validation failed')
+           rendered=validate()
+           for k,v in expected.items():
+            require(rendered.get(k) in (v,v.replace('$','$$')),'Compose mirror validation failed for '+k)
            if not match(vars_of(old)):
             changed=True
             compose('up','-d','--no-build','--no-deps','master')
