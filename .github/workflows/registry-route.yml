@@ -1,0 +1,34 @@
+name: Verify registry routing on the Mirbad node
+on:
+  push:
+    branches: [feat/mistral-runtime-recipes]
+    paths: [.github/workflows/registry-route.yml]
+permissions: {}
+jobs:
+  route:
+    runs-on: [self-hosted, dgx-spark]
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    environment: mirbad-runtime-mirror
+    timeout-minutes: 4
+    steps:
+      - name: Check DNS and the authenticated registry challenge without credentials
+        env:
+          MIRROR: ${{ secrets.MIRBAD_MIRROR }}
+          INGRESS: ${{ secrets.MIRROR_INGRESS }}
+        run: |
+          set -euo pipefail
+          host="${MIRROR%%/*}"
+          echo "::add-mask::$host"
+          if getent ahostsv4 "$host" | grep -F "$INGRESS " >/dev/null; then echo 'Node resolution matches ingress'; else echo 'Node resolution differs'; fi
+          if docker exec mirbadllm-agent getent ahostsv4 "$host" | grep -F "$INGRESS " >/dev/null; then echo 'Agent resolution matches ingress'; else echo 'Agent resolution differs or is unavailable'; fi
+          for route in default ingress; do
+            flags=()
+            if [ "$route" = ingress ]; then flags=(--resolve "$host:443:$INGRESS"); fi
+            headers=$(curl -s -o /dev/null -D - "${flags[@]}" -m 10 "https://$host/v2/" || true)
+            echo "Route $route"
+            echo "$headers" | grep -Ei '^(HTTP/|docker-distribution-api-version:)' || echo 'No challenge'
+          done
+          if command -v dig >/dev/null; then
+            if dig +time=3 +tries=1 +short @192.168.39.254 "$host" A | grep -Fx "$INGRESS" >/dev/null; then echo 'LAN resolver matches ingress'; else echo 'LAN resolver differs or is unavailable'; fi
+          fi
+          if [ -w /etc/hosts ]; then echo "Host mapping file writable"; fi
