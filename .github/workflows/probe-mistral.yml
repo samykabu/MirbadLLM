@@ -1,0 +1,157 @@
+name: Verify Mirbad automatic Harbor staging
+on:
+  push:
+    branches: [feat/mistral-runtime-recipes]
+    paths: [.github/workflows/probe-mistral.yml]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    environment: mirbad-runtime-mirror
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 180
+    env:
+      SDK: ${{ vars.CI_DOTNET_SDK_IMAGE || 'mcr.microsoft.com/dotnet/sdk:10.0' }}
+      CACHE: ${{ vars.CI_NUGET_CACHE_DIR || '/tmp/mirbadllm-ci-nuget' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7051313f27c1f25951f656c3f88ce03a22780fdd
+          persist-credentials: false
+      - name: Build the release with isolated test fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          python3 - <<'PY'
+          from pathlib import Path
+          t=Path('tests/MirbadLLM.UnitTests')
+          def edit(name,old,new):
+           f=t/name
+           v=f.read_text()
+           assert v.count(old)==1,old[:30]
+           f.write_text(v.replace(old,new))
+          m='Multinode/MoveTests.cs'
+          for key,env,current in [('RecipeMirror','MIRROR','registry.example.test/recipes'),('RecipeMirrorUser','PULL_USER','test'),('RecipeMirrorPassword','PULL_PASSWORD','fixture')]:
+           prefix='settings["MirbadLLM:'+key+'"] = '
+           edit(m,prefix+'"'+current+'";',prefix+'Environment.GetEnvironmentVariable("'+env+'")!;')
+          f='Multinode/Fakes/FakeAgent.Storage.cs'
+          edit(f,'    private FakeReply ImagePull(FakeCall call)','    public ImagePullRequest? ReceivedPull { get; private set; }\n    private FakeReply ImagePull(FakeCall call)')
+          edit(f,'        var request = call.Request<ImagePullRequest>();','        var request = call.Request<ImagePullRequest>();\n        ReceivedPull = request;')
+          a='Agent/StorageEndpointsTests.cs'
+          edit(a,'        builder.Services.AddSingleton<IContainerImageEngine>(_images);','        builder.Services.AddSingleton<IContainerImageEngine>(_realEngine ?? _images);')
+          edit(a,'    private readonly FakeImageEngine _images = new();',"""    private readonly FakeImageEngine _images = new();
+              private IContainerImageEngine? _realEngine;
+
+              internal async Task ProbeAsync(ImagePullRequest install, ImagePullRequest move)
+              {
+                  using var http = new HttpClient(new SocketsHttpHandler
+                  {
+                      ConnectCallback = async (_, ct) =>
+                      {
+                          var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix,
+                              System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+                          await s.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint("/probe/docker.sock"), ct);
+                          return new System.Net.Sockets.NetworkStream(s, ownsSocket: true);
+                      },
+                  }) { BaseAddress = new Uri("http://docker/v1.47/"), Timeout = TimeSpan.FromMinutes(90) };
+                  var docker = new DockerImageClient(http);
+                  _realEngine = docker;
+                  var ct = TestContext.Current.CancellationToken;
+                  var client = await StartAsync(o => {
+                      o.ApprovedImages.Clear();
+                      o.AllowTagPulls = true;
+                      o.ProgressRecordInterval = TimeSpan.FromSeconds(5);
+                  });
+                  Assert.Null(await docker.InspectAsync(install.Image, ct));
+                  Assert.Null(await docker.InspectAsync(install.RecipeMirror + "@" + install.Digest, ct));
+                  foreach (var req in new[] { install, move })
+                  {
+                      Assert.True(req.Registry is not null && req.Registry.Password == Environment.GetEnvironmentVariable("PULL_PASSWORD")
+                          && req.Registry.Username == Environment.GetEnvironmentVariable("PULL_USER") && req.RecipeMirror ==
+                          Environment.GetEnvironmentVariable("MIRROR") + "/" + PinnedRecipeImage.Catalog[req.RecipeBuildId!].MirrorRepository);
+                      var id = Guid.NewGuid().ToString("N");
+                      using var response = await PostAsync(client, "/images/pull", Envelope(id,
+                          new { req.Image, req.Digest, req.RecipeBuildId, req.RecipeMirror, req.Registry }));
+                      Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+                      await Service<AgentImageService>().WhenFinishedAsync(id).WaitAsync(TimeSpan.FromMinutes(90), ct);
+                      var state = _log.Find(id)!;
+                      Assert.True(state.State == OperationState.Succeeded, "Engine staging failed: " + state.Error?.Code);
+                      var result = state.ReadResult<ImageInfo>()!;
+                      var local = await docker.InspectAsync(req.Image, ct);
+                      Assert.Equal(req.Digest, result.Digest);
+                      Assert.Equal(req.Digest, local?.Id);
+                      Assert.Equal(req.Digest, local?.Digest);
+                      Assert.Equal("arm64", local?.Arch);
+                  }
+              }""")
+          r='Multinode/RecipeTests.cs'
+          v=(t/r).read_text()
+          start=v.index('    [InlineData("surogate')
+          end=v.index('    public async Task PinnedInstallAndMoveVerify',start)
+          v=v[:start]+v[end:]
+          x=v.index('        foreach (string node in new[]',start)
+          v=v[:x]+"""        await using var real = new MirbadLLM.UnitTests.Agent.StorageEndpointsTests();
+                  await real.ProbeAsync(cluster.Pc.ReceivedPull!, cluster.Dgx.ReceivedPull!);
+          """+v[x:]
+          (t/r).write_text(v)
+
+          PY
+          docker run --rm --user 1000:1000 --memory=16g --memory-swap=16g -e HOME=/tmp/home -e NUGET_PACKAGES=/nuget \
+            -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -v "$CACHE:/nuget" -v "$PWD:/src" -w /src "$SDK" \
+            dotnet build tests/MirbadLLM.UnitTests -c Debug -v:q
+      - name: Replay actual Install and Move requests through the storage endpoint on empty ARM64 Docker
+        shell: bash
+        env:
+          INGRESS: ${{ secrets.MIRROR_INGRESS }}
+          MIRROR: ${{ secrets.MIRBAD_MIRROR }}
+          PULL_USER: ${{ secrets.HARBOR_PULL_USERNAME }}
+          PULL_PASSWORD: ${{ secrets.HARBOR_PULL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "::add-mask::${MIRROR%%/*}"
+          echo "::add-mask::$MIRROR"
+          echo "::add-mask::$(hostname)"
+          test -n "$MIRROR" && test -n "$PULL_PASSWORD" && test -n "$PULL_USER" || exit 1
+          test "$(df -BG --output=avail "$(docker info --format '{{.DockerRootDir}}')" | tail -1 | tr -cd '0-9')" -gt 185
+          daemon="mirbad-cold-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          socket="$daemon-socket"
+          dind=docker.io/library/docker@sha256:7278248384185bcbb54c7a76b2f0a7d354c4aac920605cc1ab48968d961052fb
+          docker pull -q --platform linux/arm64 "$dind"
+          docker volume create "$socket" >/dev/null
+          clean() {
+            docker rm -fv "$daemon" >/dev/null 2>&1 || true
+            docker volume rm "$socket" >/dev/null
+          }
+          trap clean EXIT
+          docker run -d --name "$daemon" --add-host "${MIRROR%%/*}:$INGRESS" --cap-add SYS_ADMIN --security-opt apparmor=unconfined --memory=9g --memory-swap=9g \
+            -v "$socket:/probe" --entrypoint dockerd "$dind" -H unix:///probe/docker.sock --group=root \
+            --bridge=none --iptables=false --ip6tables=false --ip-masq=false --ip-forward=false >/dev/null
+          cold() { docker exec "$daemon" docker -H unix:///probe/docker.sock "$@"; }
+          for i in $(seq 1 45); do
+            if cold info >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          if ! cold info >/dev/null 2>&1; then
+            docker logs --tail 20 "$daemon" 2>&1 | sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/<ip>/g'
+            exit 1
+          fi
+          test "$(cold info --format '{{.Images}}')" = 0
+          echo 'Fresh agent Docker store confirmed empty'
+          docker run --rm --user 1000:1000 --group-add 0 --network none --memory=8g --memory-swap=8g \
+            -e HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -e MIRROR -e PULL_USER -e PULL_PASSWORD \
+            -v "$socket:/probe:ro" -v "$PWD:/src:ro" -w /src "$SDK" \
+            dotnet artifacts/bin/MirbadLLM.UnitTests/debug/MirbadLLM.UnitTests.dll -method MirbadLLM.UnitTests.Multinode.RecipeTests.PinnedInstallAndMoveVerifyTheSameImageAndWeights -reporter verbose -noColor
+          check() {
+            local id="$(cold image inspect --format '{{.Architecture}} {{.Id}}' "$1")"
+            test "$id" = "arm64 sha256:$2"
+            test "$(cold image inspect --format '{{.Id}}' "$MIRROR/$3@sha256:$2")" = "sha256:$2"
+            echo "Mirbad cold pull verified $1 $id"
+          }
+          check basalt:0.11.0 0ad281dec73c6a6b8af0d797655f2a2da3055cb81fda778cb68060cc5af79d7c basalt
+          check mirbadllm/nemochonk-e32:340d87d-gb10 175945c603f759d589b51001ca0f2ec989ed7cf412b7a4fbfe8133f4e2544422 nemochonk-e32
