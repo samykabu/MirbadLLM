@@ -1,0 +1,34 @@
+name: Remove the temporary Basalt upload tag
+on:
+  push:
+    branches: [feat/mistral-runtime-recipes]
+    paths: [.github/workflows/finish-mistral.yml]
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  finish:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    environment: mirbad-runtime-mirror
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 4
+    steps:
+      - name: Keep the original image and remove only the local upload alias
+        shell: bash
+        env:
+          MIRROR: ${{ secrets.MIRBAD_MIRROR }}
+        run: |
+          set -euo pipefail
+          test -n "$MIRROR"
+          pin=sha256:0ad281dec73c6a6b8af0d797655f2a2da3055cb81fda778cb68060cc5af79d7c
+          orig=basalt:0.11.0
+          temp="$MIRROR/$orig"
+          id() { docker image inspect --format '{{.Id}}' "$1"; }
+          test "$(id "$orig")" = "$pin"
+          test "$(id "$temp")" = "$pin"
+          test "$(id "basalt@$pin")" = "$pin"
+          docker image rm --no-prune "$temp" >/dev/null
+          test "$(id "$orig")" = "$pin"
+          test "$(id "basalt@$pin")" = "$pin"
+          echo 'Original pinned Basalt image retained'
