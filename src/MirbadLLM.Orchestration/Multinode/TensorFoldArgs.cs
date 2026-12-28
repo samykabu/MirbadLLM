@@ -31,7 +31,7 @@ public static class TensorFoldArgs
             model.Sources.Any(s => s.Folder == model.ModelPath &&
                 s.RepoId.Equals("mistralai/NemoChonk-Nano-95B-A7B-Preview", StringComparison.OrdinalIgnoreCase));
         string binary = nemoChonk ? NemoChonkBinary : Binary;
-        bool imageEntrypoint = model.InstallRecipeId is not null && !nemoChonk;
+        bool imageEntrypoint = model.InstallRecipeId is "qwen4-35b-fp8-tensorfold-v1" or "qwen4-35b-fp8-tensorfold-v150";
         return [.. !imageEntrypoint ? new[] { binary } : Array.Empty<string>(), "serve", modelPath,
             "--name", model.ServedName, "--host", "0.0.0.0", "--port", port.ToString(CultureInfo.InvariantCulture),
             "--context", model.MaxModelLen.ToString(CultureInfo.InvariantCulture),

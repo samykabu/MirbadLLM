@@ -232,6 +232,9 @@ public static class JoinCommand
             await output.WriteLineAsync($"Enrolled node '{outcome.NodeId}' (uid {outcome.NodeUid}).").ConfigureAwait(false);
             await output.WriteLineAsync($"Key fingerprint (SPKI SHA-256): {Spki.ToDisplayFingerprint(outcome.CertificateSpkiSha256)}").ConfigureAwait(false);
             await output.WriteLineAsync($"Certificate valid until {outcome.NotAfter:yyyy-MM-dd HH:mm} UTC; credentials in {parameters!.StateDirectory}.").ConfigureAwait(false);
+            if (outcome.RecipeRegistryReachable is { } reachable)
+                await output.WriteLineAsync(reachable ? "Private runtime registry reachable over HTTPS." :
+                    "Private runtime registry unreachable. Check DNS, routing and TLS before pulling private images.").ConfigureAwait(false);
             if (outcome.PendingApproval)
             {
                 await output.WriteLineAsync("Approve the node on the master's Nodes page; compare the fingerprint above.").ConfigureAwait(false);

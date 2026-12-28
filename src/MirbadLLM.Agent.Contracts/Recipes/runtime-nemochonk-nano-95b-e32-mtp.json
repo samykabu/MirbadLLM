@@ -7,6 +7,7 @@
   "computeCapability": "12.1",
   "buildScript": "",
   "localImage": "mirbadllm/nemochonk-e32:340d87d-gb10",
+  "imageBytes": 78712321895,
   "downloadBytes": {
     "NemoChonk-Nano-95B-A7B-Preview": 63329284335
   },

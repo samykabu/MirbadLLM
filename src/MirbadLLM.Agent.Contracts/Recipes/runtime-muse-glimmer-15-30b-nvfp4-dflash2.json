@@ -1,0 +1,89 @@
+{
+  "id": "muse-glimmer-15-30b-nvfp4-dflash2",
+  "title": "meta-models/Muse-Glimmer-1.5-30B-NVFP4 · vLLM 8716dad-opt5a-gb10",
+  "source": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4/tree/10be8b0abc62ea899ac715f7d9ad29517b203604",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "mirbadllm/muse-glimmer-15:8716dad-opt5a-gb10",
+  "mirrorRepository": "muse-glimmer-15",
+  "imageBytes": 40108824634,
+  "downloadBytes": {
+    "Muse-Glimmer-1.5-30B-NVFP4": 17430112590,
+    "Muse-Glimmer-1.5-30B-NVFP4-assistant": 1870235477
+  },
+  "model": {
+    "id": "muse-glimmer-15-30b-nvfp4-dflash2",
+    "servedName": "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
+    "almanacFamily": "Muse-Glimmer",
+    "defaultReasoningEffort": "high",
+    "modelPath": "Muse-Glimmer-1.5-30B-NVFP4",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 1048576,
+    "maxNumSeqs": 4,
+    "maxNumBatchedTokens": 8192,
+    "memoryBudgetGiB": 102,
+    "toolCallParser": "muse_glimmer",
+    "reasoningParser": "muse_glimmer",
+    "enablePrefixCaching": true,
+    "speculative": {
+      "enable_adaptive_verification": true,
+      "method": "dflash",
+      "model": "/models/Muse-Glimmer-1.5-30B-NVFP4-assistant",
+      "num_speculative_tokens": 15
+    },
+    "compilationConfig": {
+      "cudagraph_capture_sizes": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32,
+        48,
+        64,
+        96,
+        128,
+        192,
+        256,
+        384,
+        512
+      ],
+      "pass_config": {
+        "fuse_norm_quant": true
+      }
+    },
+    "image": "mirbadllm/muse-glimmer-15:8716dad-opt5a-gb10",
+    "extraArgs": [
+      "--kernel-config",
+      "{\"linear_backend_per_quant\":{\"nvfp4_w4a16\":\"humming\",\"nvfp4_w4a4\":\"humming\"}}",
+      "--enable-prompt-tokens-details",
+      "--attention-backend",
+      "TRITON_ATTN"
+    ],
+    "autoStart": false,
+    "tags": [
+      "vision",
+      "code",
+      "tool-calling",
+      "chat",
+      "speculative"
+    ],
+    "sources": [
+      {
+        "repoId": "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
+        "folder": "Muse-Glimmer-1.5-30B-NVFP4",
+        "revision": "10be8b0abc62ea899ac715f7d9ad29517b203604"
+      },
+      {
+        "repoId": "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant",
+        "folder": "Muse-Glimmer-1.5-30B-NVFP4-assistant",
+        "revision": "29586efd3008f8df8f0c6fd573ec283e3cd85e43"
+      }
+    ],
+    "startOnRequest": false,
+    "stopToMakeRoom": false,
+    "imageDigest": "sha256:201cdc0765b7e50f9f633cb3f3df8d564ebf89399a3da6df10c82d83bd6a0449"
+  }
+}

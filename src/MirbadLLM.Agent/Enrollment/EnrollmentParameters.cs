@@ -62,4 +62,8 @@ public sealed record BootstrapParameters
 /// <param name="CertificateSpkiSha256">SPKI hash of the new agent key: the pin the operator compares in the approval dialog.</param>
 /// <param name="NotAfter">Certificate expiry.</param>
 /// <param name="PendingApproval">True when the operator still has to approve the node.</param>
-public sealed record EnrollmentOutcome(string NodeId, string NodeUid, string CertificateSpkiSha256, DateTimeOffset NotAfter, bool PendingApproval);
+public sealed record EnrollmentOutcome(string NodeId, string NodeUid, string CertificateSpkiSha256, DateTimeOffset NotAfter, bool PendingApproval)
+{
+    /// <summary>HTTPS registry reachability, when the controller supplied a registry.</summary>
+    public bool? RecipeRegistryReachable { get; init; }
+}

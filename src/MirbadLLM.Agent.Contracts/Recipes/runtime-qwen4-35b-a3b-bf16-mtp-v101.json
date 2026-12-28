@@ -1,5 +1,6 @@
 {
   "id": "qwen4-35b-a3b-bf16-mtp-v101",
+  "upgradeFrom": "qwen4-35b-a3b-bf16-mtp",
   "title": "Qwen/Qwen4-35B-A3B · SGLang 1.0.1",
   "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
   "arch": "arm64",

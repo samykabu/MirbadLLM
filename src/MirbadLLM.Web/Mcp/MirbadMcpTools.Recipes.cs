@@ -16,13 +16,15 @@ public sealed partial class MirbadMcpTools
     public object ListRecipes() => new { items = InstallRecipe.Catalog };
 
     [McpServerTool(Name = "mirbad_preview_recipe", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]
-    [Description("Check recipe requirements on a target without downloading, pulling, starting or stopping anything. Supply modelId to preview the saved deployment before Move.")]
+    [Description("Check recipe requirements on a target without downloading, pulling, starting or stopping anything. Supply modelId to preview the saved deployment before Move or the upgradeFrom profile to preview a side-by-side upgrade.")]
     public async Task<object> PreviewRecipe(string recipeId, string nodeId, string? modelId = null, CancellationToken ct = default)
     {
         var recipe = InstallRecipe.Find(recipeId);
         var moves = services.GetRequiredService<MoveService>();
         if (modelId is null) return await moves.PreviewInstallAsync(recipe, nodeId, ct).ConfigureAwait(false);
         var model = await RequireModel(modelId, ct).ConfigureAwait(false);
+        if (recipe.UpgradeFrom == modelId)
+            return await moves.PreviewInstallAsync(recipe.WithSettingsFrom(model), nodeId, ct).ConfigureAwait(false);
         if (model.InstallRecipeId != recipeId)
             throw new McpException("This model is not registered with the specified recipe.");
         return await moves.PreviewRecipeAsync(recipe, model, nodeId, ct).ConfigureAwait(false);
@@ -79,12 +81,12 @@ public sealed partial class MirbadMcpTools
     }
 
     [McpServerTool(Name = "mirbad_install_recipe", ReadOnly = false, Destructive = false, OpenWorld = true, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]
-    [Description("Install a bundled recipe on a target through a placement operation. Checks requirements first, queues all pinned checkpoints and leaves the model stopped.")]
-    public async Task<object> InstallFromRecipe(string recipeId, string nodeId, CancellationToken ct = default)
+    [Description("Install a bundled recipe on a target through a placement operation. Checks requirements first, queues all pinned checkpoints and leaves the model stopped. Set settingsFrom to the recipe's upgradeFrom ID to copy compatible settings and keep the original available for rollback.")]
+    public async Task<object> InstallFromRecipe(string recipeId, string nodeId, string? settingsFrom = null, CancellationToken ct = default)
     {
         RequireOperator();
         string actor = "mcp:" + (http.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "operator");
-        var record = await services.GetRequiredService<MoveService>().InstallRecipeAsync(recipeId, nodeId, new MoveCaller(actor, actor), ct).ConfigureAwait(false);
+        var record = await services.GetRequiredService<MoveService>().InstallRecipeAsync(recipeId, nodeId, new MoveCaller(actor, actor), settingsFrom, ct).ConfigureAwait(false);
         return new { modelId = record.ModelId, operationId = record.Id, record.Stage };
     }
 }

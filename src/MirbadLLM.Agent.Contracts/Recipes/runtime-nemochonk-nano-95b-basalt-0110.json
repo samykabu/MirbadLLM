@@ -7,6 +7,7 @@
   "computeCapability": "12.1",
   "buildScript": "",
   "localImage": "basalt:0.11.0",
+  "imageBytes": 6594140904,
   "downloadBytes": {
     "Mistral-5-Nano-Basalt": 59214119810
   },

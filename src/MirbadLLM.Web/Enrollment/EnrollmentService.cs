@@ -62,6 +62,7 @@ public sealed class EnrollmentService : IDisposable
     private readonly MasterCertificates? _master;
     private readonly CaRotationService? _caRotation;
     private readonly EnrollmentOptions _options;
+    private readonly string? _registryHost;
     private readonly string _bootstrapNodeId;
     private readonly TimeProvider _time;
     private readonly ILogger<EnrollmentService> _logger;
@@ -79,7 +80,8 @@ public sealed class EnrollmentService : IDisposable
         ILogger<EnrollmentService> logger,
         IAuditLog? audit = null,
         MasterCertificates? masterCertificates = null,
-        CaRotationService? caRotation = null)
+        CaRotationService? caRotation = null,
+        IOptions<MirbadLLMOptions>? runtimeOptions = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(ca);
@@ -92,6 +94,9 @@ public sealed class EnrollmentService : IDisposable
         _master = masterCertificates;
         _caRotation = caRotation;
         _options = options.Value;
+        if (runtimeOptions?.Value.RecipeMirror is { Length: > 0 } mirror &&
+            Uri.TryCreate($"https://{mirror}", UriKind.Absolute, out var url) && url.UserInfo.Length == 0)
+            _registryHost = url.Authority;
         _bootstrapNodeId = migration.Value.EffectiveBootstrapNodeId;
         _time = time;
         _logger = logger;
@@ -189,6 +194,7 @@ public sealed class EnrollmentService : IDisposable
                 NodeUid = uid,
                 MasterSpiffeId = Protocol.IssuedMasterSpiffeId,
                 PendingApproval = !preApproved,
+                RecipeRegistryHost = _registryHost,
             }, null);
         }
         catch (Exception ex) when (ex is PkiException or InvalidOperationException or ArgumentException or IOException)

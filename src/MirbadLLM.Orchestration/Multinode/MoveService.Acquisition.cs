@@ -18,7 +18,7 @@ public sealed partial class MoveService
         }
 
         var folders = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (string? path in RemoteModelFolders.CheckpointPaths(model))
+        foreach (string? path in RemoteModelFolders.CheckpointPaths(InstallRecipe.OnTarget(model)))
         {
             Add(path);
         }

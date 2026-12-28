@@ -65,6 +65,12 @@ public sealed record NodeCapabilities
     /// <summary>Logical storage roots (<c>models</c>, <c>cache</c>) with free space.</summary>
     public IReadOnlyList<ModelRootInfo> ModelRoots { get; init; } = [];
 
+    /// <summary>Credential-free registry v2 check. Null when the agent has no registry configured.</summary>
+    public bool? RecipeRegistryReachable { get; init; }
+
+    /// <summary>Container filesystem space, an estimate for local Docker storage.</summary>
+    public ModelRootInfo? EngineStorage { get; init; }
+
     /// <summary>Host-service management support. Null = the agent does not manage services (design §9.1).</summary>
     public HostServicesCapability? HostServices { get; init; }
 

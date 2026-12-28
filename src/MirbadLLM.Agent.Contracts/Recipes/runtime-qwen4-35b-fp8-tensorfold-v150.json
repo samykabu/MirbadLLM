@@ -1,5 +1,6 @@
 {
   "id": "qwen4-35b-fp8-tensorfold-v150",
+  "upgradeFrom": "qwen4-35b-fp8-tensorfold-v1",
   "title": "Qwen4 35B FP8 · TensorFold 1.5.0 + DFlash2 (text only)",
   "source": "https://github.com/ashhart/TensorFold/releases/tag/v1.5.0",
   "arch": "arm64",

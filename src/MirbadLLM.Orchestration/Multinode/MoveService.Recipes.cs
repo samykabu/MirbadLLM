@@ -99,6 +99,7 @@ public sealed partial class MoveService
         items.Add(new("Checkpoint verification", verifiedDownloads ? "Available" : "Agent upgrade required",
             "The target must support verified checkpoint downloads.", !verifiedDownloads));
 
+        long engineBytes = 0;
         if (recipe.Id == NemoChonkRecipe.Id)
         {
             bool supported = caps.Features.Contains(NemoChonkRecipe.BuilderFeature);
@@ -116,6 +117,17 @@ public sealed partial class MoveService
             string repository = recipe.LocalImage[..recipe.LocalImage.LastIndexOf(':')];
             bool cached = HasImage(caps.Images, recipe.LocalImage, pinned.Digest) ||
                 HasImage(caps.Images, $"{repository}@{pinned.Digest}", pinned.Digest);
+            if (!cached) engineBytes = recipe.ImageBytes;
+            if (recipe.MirrorRepository is not null && mirrorConfigured)
+                items.Add(new("Private registry", caps.RecipeRegistryReachable switch
+                {
+                    true => "Reachable", false => "Unreachable", _ => "Not checked",
+                }, caps.RecipeRegistryReachable switch
+                {
+                    true => "Registry v2 answered over HTTPS. Pull authorization is verified during staging.",
+                    false => "Check DNS, routing and TLS on the target node.",
+                    _ => "The agent has no registry probe result. Access will be checked during staging.",
+                }, !cached && caps.RecipeRegistryReachable == false));
             bool missingMirror = !cached && recipe.MirrorRepository is not null && !mirrorConfigured;
             items.Add(new("Engine image", !supported ? "Unavailable" : cached ? "Verify on target" :
                 missingMirror ? "Mirror required" : "Pull on target",
@@ -155,6 +167,18 @@ public sealed partial class MoveService
         }
 
         var root = caps.ModelRoots.FirstOrDefault(r => r.Name == "models");
+        if (engineBytes > 0)
+        {
+            var engine = caps.EngineStorage;
+            bool shared = root is not null && root.TotalBytes == engine?.TotalBytes;
+            long estimate = engineBytes + (shared ? missingBytes : 0);
+            bool insufficient = engine?.FreeBytes < estimate;
+            items.Add(new("Engine storage", engine is null ? "Unknown" : insufficient ? "Insufficient" : "Available",
+                $"Allow {engineBytes / 1073741824.0:F1} GiB for the image. " +
+                (engine is null ? "Docker storage was not reported." :
+                    $"{engine.FreeBytes / 1073741824.0:F1} GiB free on the container filesystem (estimated)." +
+                    (shared ? " Includes checkpoint space in the check." : "")), insufficient));
+        }
         if (root is not null)
             items.Add(new("Model storage", root.FreeBytes < missingBytes ? "Insufficient" : "Available",
                 $"{root.FreeBytes / 1073741824.0:F1} GiB free. At least {missingBytes / 1073741824.0:F1} GiB needed for checkpoint data. Verification may require additional space.",
@@ -175,10 +199,16 @@ public sealed partial class MoveService
     }
 
     /// <summary>Install through the same durable placement operation as Move, from an unplaced, stopped definition.</summary>
-    public async Task<OwnershipRecord> InstallRecipeAsync(string recipeId, string nodeId, MoveCaller caller, CancellationToken ct = default)
+    public Task<OwnershipRecord> InstallRecipeAsync(string recipeId, string nodeId, MoveCaller caller, CancellationToken ct = default) =>
+        InstallRecipeAsync(recipeId, nodeId, caller, null, ct);
+
+    public async Task<OwnershipRecord> InstallRecipeAsync(string recipeId, string nodeId, MoveCaller caller, string? settingsFrom, CancellationToken ct)
     {
         RoleGate.Demand(UserRole.Operator);
         var recipe = InstallRecipe.Find(recipeId);
+        if (settingsFrom is not null)
+            recipe = recipe.WithSettingsFrom(await _models.GetAsync(settingsFrom, ct).ConfigureAwait(false)
+                ?? throw new MoveRefusedException("The source profile no longer exists."));
         var model = ResolveInstallModel(recipe);
         RequireRecipeTarget(await PreviewRecipeAsync(recipe, model, nodeId, ct).ConfigureAwait(false));
         var stored = await _models.GetAsync(model.Id, ct).ConfigureAwait(false);
@@ -187,7 +217,7 @@ public sealed partial class MoveService
             using var create = ModelWriteScope.ExpectNewModel();
             await _models.UpsertAsync(model, ct).ConfigureAwait(false);
         }
-        else if (stored.InstallRecipeId != recipeId || stored.Placement is not null)
+        else if (settingsFrom is not null || stored.InstallRecipeId != recipeId || stored.Placement is not null)
         {
             throw new MoveRefusedException($"Model '{model.Id}' already exists. Open its settings to manage its placement.");
         }

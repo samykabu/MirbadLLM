@@ -1,0 +1,57 @@
+{
+  "id": "midad-gemma4-12b",
+  "title": "Gemma-4-12B-IT-QAT · llama.cpp cuda12-b12375-port8000",
+  "source": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/tree/2b318d6ebebf093f50ca4376e858325f10703358",
+  "arch": "arm64",
+  "memoryModel": "unified",
+  "computeCapability": "12.1",
+  "buildScript": "",
+  "localImage": "mirbadllm/llama-midad:cuda12-b12375-port8000",
+  "mirrorRepository": "llama-midad",
+  "imageBytes": 6794833795,
+  "downloadBytes": {
+    "Midad-Gemma4-12B": 7150992992
+  },
+  "model": {
+    "id": "midad-gemma4-12b",
+    "servedName": "Gemma-4-12B-IT-QAT",
+    "modelPath": "Midad-Gemma4-12B",
+    "kvCacheDtype": "fp8",
+    "maxModelLen": 16384,
+    "maxNumSeqs": 1,
+    "memoryBudgetGiB": 14,
+    "enablePrefixCaching": true,
+    "extraArgs": [],
+    "autoStart": false,
+    "tags": [
+      "chat",
+      "vision"
+    ],
+    "sources": [
+      {
+        "folder": "Midad-Gemma4-12B",
+        "repoId": "google/gemma-4-12B-it-qat-q4_0-gguf",
+        "revision": "2b318d6ebebf093f50ca4376e858325f10703358",
+        "allowPatterns": [
+          "gemma-4-12b-it-qat-q4_0.gguf",
+          "mmproj-gemma-4-12b-it-qat-q4_0.gguf"
+        ]
+      }
+    ],
+    "runtime": "llamacpp",
+    "llamaCpp": {
+      "modelFile": "Midad-Gemma4-12B/gemma-4-12b-it-qat-q4_0.gguf",
+      "projectorFile": "Midad-Gemma4-12B/mmproj-gemma-4-12b-it-qat-q4_0.gguf",
+      "contextSize": 16384,
+      "parallel": 1,
+      "gpuLayers": 999,
+      "delivery": "container",
+      "image": "mirbadllm/llama-midad:cuda12-b12375-port8000",
+      "imageDigest": "sha256:b628a954f4ad45bfe6679a3b2d62dc683e3e3435d75e199120f865b1936a80a5",
+      "extraArgs": [],
+      "reasoning": false
+    },
+    "startOnRequest": false,
+    "stopToMakeRoom": false
+  }
+}

@@ -161,6 +161,9 @@ public sealed partial class AgentOptions
     /// </summary>
     public MemoryModel? MemoryModel { get; set; }
 
+    /// <summary>Optional private registry path for availability checks on existing agents. No credentials.</summary>
+    public string? RecipeMirror { get; set; }
+
     /// <summary>
     /// What runs the model weights on this node: unset or <c>cuda</c> (NVIDIA, the behaviour before this setting existed),
     /// <c>cpu</c> (no usable GPU: llama.cpp on the CPU, containers created without a GPU request, <c>nvidia-smi</c> never
@@ -499,6 +502,8 @@ public sealed partial class AgentOptions
     {
         ArgumentNullException.ThrowIfNull(storage);
         storage.StateDirectory = StateDirectory;
+        if (RecipeMirror is { Length: > 0 } mirror && Uri.TryCreate($"https://{mirror}", UriKind.Absolute, out var url) && url.UserInfo.Length == 0)
+            storage.RecipeRegistryHost = url.Authority;
         storage.ModelsRoot = ModelsRoot;
         storage.CacheRoot = CacheRoot;
         storage.AllowTagPulls = AllowTagPulls;

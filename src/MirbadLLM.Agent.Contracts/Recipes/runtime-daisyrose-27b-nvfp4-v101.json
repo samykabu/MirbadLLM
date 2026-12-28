@@ -1,5 +1,6 @@
 {
   "id": "daisyrose-27b-nvfp4-v101",
+  "upgradeFrom": "daisyrose-27b-nvfp4",
   "title": "RadixArk/DaisyRose-27B-NVFP4 · SGLang 1.0.1",
   "source": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
   "arch": "arm64",
