@@ -1,0 +1,111 @@
+name: Activate the verified read-only Mirbad mirror
+on:
+  push:
+    branches: [feat/mistral-runtime-recipes]
+    paths: [.github/workflows/enable-mistral.yml]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    environment: mirbad-runtime-mirror
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 180
+    env:
+      SDK: ${{ vars.CI_DOTNET_SDK_IMAGE || 'mcr.microsoft.com/dotnet/sdk:10.0' }}
+      CACHE: ${{ vars.CI_NUGET_CACHE_DIR || '/tmp/mirbadllm-ci-nuget' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7051313f27c1f25951f656c3f88ce03a22780fdd
+          persist-credentials: false
+      - name: Activate the verified mirror and check the controller
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "::add-mask::${MIRROR%%/*}"
+          echo "::add-mask::$MIRROR"
+          echo "::add-mask::$(hostname)"
+          export GITHUB_SHA=7051313f27c1f25951f656c3f88ce03a22780fdd
+          source <(sed -n '1,/^# ---- what runs now ----/p' deploy/ci-deploy-multinode.sh)
+          export ENV_FILE PORT
+          export MIRBADLLM_IMAGE="$master_tag" MIRBADLLM_AGENT_IMAGE="$agent_tag" MIRBADLLM_REVISION="${GITHUB_SHA:0:12}"
+          python3 - "$COMPOSE_FILE" "${speech_files[@]}" <<'PY'
+          import sys,os,pathlib,tempfile,subprocess as sp,time,json,urllib.request
+          e=os.environ
+          def require(test,reason):
+           if not test:raise SystemExit(reason)
+          def run(*args):
+           p=sp.run(args,stdout=sp.PIPE,stderr=sp.PIPE,timeout=180)
+           require(p.returncode==0,'Command failed: '+args[0]+' '+args[1])
+           return p.stdout
+          def inspect(name):return json.loads(run('docker','inspect','--type','container',name))[0]
+          def vars_of(container):return dict(x.split('=',1) for x in container['Config']['Env'])
+          def check():
+           for _ in range(80):
+            try:
+             with urllib.request.urlopen("http://127.0.0.1:"+e['PORT']+"/healthz", timeout=3) as r:
+              if r.status==200 and inspect("mirbadllm")["State"]["Health"]["Status"]=="healthy":return True
+            except Exception:pass
+            time.sleep(2)
+           return False
+          path=pathlib.Path(e['ENV_FILE'])
+          require(path.is_file() and not path.is_symlink() and path.stat().st_uid==os.getuid(),'Check the deployment environment path or owner')
+          raw=path.read_bytes()
+          old=inspect('mirbadllm')
+          agent=inspect('mirbadllm-agent')
+          require(old["Config"]["Image"]==e["MIRBADLLM_IMAGE"] and agent["Config"]["Image"]==e["MIRBADLLM_AGENT_IMAGE"],'Deployment version changed')
+          def compose(*args):
+           return run("docker","compose","-f",*sys.argv[1:],"--env-file",str(path),*args)
+          def validate():
+           spec=json.loads(compose('config','--format','json'))['services']['master']
+           current=vars_of(old)
+           require(all(current.get(k)==v for k,v in spec['environment'].items() if not k.startswith('MirbadLLM__RecipeMirror')),'Unrelated controller configuration drift')
+           for v in spec['volumes']:
+            if v['type']=='bind':require(any(x['Destination']==v['target'] and x['Source']==v['source'] for x in old['Mounts']),'Controller volume drift')
+           return spec['environment']
+          def write(data):
+           with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+            tmp=pathlib.Path(f.name)
+            try:
+             f.write(data);f.flush();os.fsync(f.fileno())
+            except BaseException:
+             tmp.unlink(missing_ok=True)
+             raise
+           try:tmp.replace(path)
+           finally:tmp.unlink(missing_ok=True)
+          fields={'MIRBADLLM_RECIPE_MIRROR':'MIRROR','MIRBADLLM_RECIPE_MIRROR_USER':'PULL_USER','MIRBADLLM_RECIPE_MIRROR_PASSWORD':'PULL_PASSWORD'}
+          require(all(e.get(k) and not any(c in e[k] for c in "\n\r'\\") for k in fields.values()),'Unsupported or empty mirror login')
+          body=[x for x in raw.decode().splitlines() if x.partition('=')[0].strip() not in fields]
+          body.extend(k+"='"+e[v]+"'" for k,v in fields.items())
+          expected={'MirbadLLM__RecipeMirror'+s:e[v] for s,v in zip(('','User','Password'),fields.values())}
+          def match(env):return all(env.get(k)==v for k,v in expected.items())
+          validate()
+          require(check(),'Controller was not healthy')
+          require(path.read_bytes()==raw,'Deployment changed concurrently')
+          changed=False
+          try:
+           write(('\n'.join(body)+'\n').encode())
+           require(match(validate()),'Compose mirror validation failed')
+           if not match(vars_of(old)):
+            changed=True
+            compose('up','-d','--no-build','--no-deps','master')
+           require(check() and match(vars_of(inspect('mirbadllm'))),'Controller did not load mirror settings')
+           require(agent['Id']==inspect('mirbadllm-agent')['Id'],'Agent changed unexpectedly')
+          except BaseException:
+           write(raw)
+           if changed:
+            compose('up','-d','--no-build','--no-deps','master')
+            require(check(),'Controller failed rollback health check')
+           print('Original settings restored')
+           raise
+          print('Verified persistent read-only configuration, healthy controller and unchanged agent')
+          PY
+        env:
+          MIRROR: ${{ secrets.MIRBAD_MIRROR }}
+          PULL_USER: ${{ secrets.HARBOR_PULL_USERNAME }}
+          PULL_PASSWORD: ${{ secrets.HARBOR_PULL_PASSWORD }}
