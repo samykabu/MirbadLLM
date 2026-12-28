@@ -73,6 +73,11 @@ for pair in c.get("Env", []):
   echo "Verified read-only pull $src"
 }
 
+# docker exec -i must not consume subsequent catalog rows.
+processed=0
 while read -r src target pin; do
-  publish "$src" "$target" "$pin"
+  publish "$src" "$target" "$pin" </dev/null
+  processed=$((processed + 1))
 done <<<"$catalog"
+test "$processed" -eq "$(wc -l <<<"$catalog")"
+echo "Verified all $processed approved runtime images"
