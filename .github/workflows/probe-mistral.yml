@@ -101,7 +101,7 @@ jobs:
           (t/r).write_text(v)
 
           PY
-          docker run --rm --user 1000:1000 --memory=16g --memory-swap=16g -e HOME=/tmp/home -e NUGET_PACKAGES=/nuget \
+          docker run --rm --user 1000:1000 --memory=16g --memory-swap=16g -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e NUGET_PACKAGES=/nuget \
             -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -v "$CACHE:/nuget" -v "$PWD:/src" -w /src "$SDK" \
             dotnet build tests/MirbadLLM.UnitTests -c Debug -v:q
       - name: Replay actual Install and Move requests through the storage endpoint on empty ARM64 Docker
@@ -144,7 +144,7 @@ jobs:
           test "$(cold info --format '{{.Images}}')" = 0
           echo 'Fresh agent Docker store confirmed empty'
           docker run --rm --user 1000:1000 --group-add 0 --network none --memory=8g --memory-swap=8g \
-            -e HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -e MIRROR -e PULL_USER -e PULL_PASSWORD \
+            -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -e MIRROR -e PULL_USER -e PULL_PASSWORD \
             -v "$socket:/probe:ro" -v "$PWD:/src:ro" -w /src "$SDK" \
             dotnet artifacts/bin/MirbadLLM.UnitTests/debug/MirbadLLM.UnitTests.dll -method MirbadLLM.UnitTests.Multinode.RecipeTests.PinnedInstallAndMoveVerifyTheSameImageAndWeights -reporter verbose -noColor
           check() {
