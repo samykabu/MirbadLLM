@@ -145,7 +145,7 @@ jobs:
           echo 'Fresh agent Docker store confirmed empty'
           docker run --rm --user 1000:1000 --group-add 0 --network none --memory=8g --memory-swap=8g \
             -e HOME=/tmp -e DOTNET_CLI_HOME=/tmp -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 -e MIRROR -e PULL_USER -e PULL_PASSWORD \
-            -v "$socket:/probe:ro" -v "$PWD:/src:ro" -w /src "$SDK" \
+            -v "$socket:/probe:ro" -v "$CACHE:/nuget:ro" -v "$PWD:/src:ro" -w /src "$SDK" \
             dotnet artifacts/bin/MirbadLLM.UnitTests/debug/MirbadLLM.UnitTests.dll -method MirbadLLM.UnitTests.Multinode.RecipeTests.PinnedInstallAndMoveVerifyTheSameImageAndWeights -reporter verbose -noColor
           check() {
             local id="$(cold image inspect --format '{{.Architecture}} {{.Id}}' "$1")"
