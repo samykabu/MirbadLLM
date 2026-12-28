@@ -66,9 +66,11 @@ public sealed record NodeCapabilities
     public IReadOnlyList<ModelRootInfo> ModelRoots { get; init; } = [];
 
     /// <summary>Credential-free registry v2 check. Null when the agent has no registry configured.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RecipeRegistryReachable { get; init; }
 
     /// <summary>Container filesystem space, an estimate for local Docker storage.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ModelRootInfo? EngineStorage { get; init; }
 
     /// <summary>Host-service management support. Null = the agent does not manage services (design §9.1).</summary>
