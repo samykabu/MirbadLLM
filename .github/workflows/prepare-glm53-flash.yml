@@ -1,0 +1,83 @@
+name: Prepare GLM 5.3 Flash on the DGX
+on:
+  push:
+    branches: [trial/glm53-flash-image]
+    paths: [.github/workflows/prepare-glm53-flash.yml]
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 120
+    steps:
+      - name: Build Mia's pinned engine, then add the MirbadLLM launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          ref=ccfc2be6681f76d3dcd9bc1e83865cccc8ec5a00
+          base=tensorfold-glm53-spark:ccfc2be
+          image=mirbadllm/tensorfold-glm53:ccfc2be-mirbad
+          test "$(df -BG --output=avail "$(docker info --format '{{.DockerRootDir}}')" | tail -1 | tr -cd '0-9')" -gt 80
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          git init -q "$work/src"
+          git -C "$work/src" fetch -q --depth 1 https://github.com/MiaAI-Lab/GLM-5.3-Flash-Single-DGX-Spark.git "$ref"
+          git -C "$work/src" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$work/src" rev-parse HEAD)" = "$ref"
+          docker build --platform linux/arm64 --progress plain -f "$work/src/docker/Dockerfile" -t "$base" \
+            --build-arg TF_REPO=https://github.com/ashhart/TensorFold.git \
+            --build-arg TF_REF=81de26f649677aa72ae0034d4af6e010cd947038 \
+            --build-arg ZIG_VERSION=0.17.0 \
+            --build-arg ZIG_SHA256=9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8 \
+            --build-arg SM=121 --build-arg ZIG_CPU=native --build-arg WITH_VIDEO=1 --build-arg PATCHES_HASH=ccfc2be "$work/src"
+
+          mkdir "$work/ctx"
+          # The recipe's EFFORT_LINE=thinking rewrite, applied once to its vision template.
+          python3 - "$work/src/templates/glm-5.3-flash-vision.jinja" "$work/ctx/chat_template.jinja" <<'PY'
+          import sys
+          base = "{%- set effective_reasoning_effort = reasoning_effort if reasoning_effort is defined and reasoning_effort in ['low', 'high'] else 'max' -%}"
+          line = "{%- set effective_reasoning_effort = (reasoning_effort if reasoning_effort in ['low', 'high'] else 'max') if (reasoning_effort is defined and reasoning_effort is not none) else none -%}"
+          src = open(sys.argv[1], encoding="utf-8").read()
+          assert src.count(base) == 1
+          open(sys.argv[2], "w", encoding="utf-8").write(src.replace(base, line))
+          PY
+          cat > "$work/ctx/tensorfold-native" <<'SH'
+          #!/bin/bash
+          # MirbadLLM mounts checkpoints read-only. Serve a linked view whose config.json names the EXL3 width.
+          set -euo pipefail
+          bin=/opt/tensorfold/native/bin/tensorfold-native
+          [[ "${1:-}" == serve && -f "${2:-}/config.json" ]] || exec "$bin" "$@"
+          src=$2; shift 2
+          cache=${CUDA_CACHE_PATH:-/tmp/cuda}
+          export HOME=${cache%/*}/glm53-home
+          view=$HOME/view-${src##*/}
+          mkdir -p "$view"
+          for file in "$src"/*; do
+            [[ "${file##*/}" == config.json || ! -f "$file" ]] || ln -sfn "$file" "$view/${file##*/}"
+          done
+          sed '0,/"quant_method": *"exl3",/s//"quant_method": "exl3", "bits": 4,/' "$src/config.json" > "$view/config.json.tmp"
+          grep -q '"bits": 4,' "$view/config.json.tmp"
+          cmp -s "$view/config.json.tmp" "$view/config.json" || mv "$view/config.json.tmp" "$view/config.json"
+          exec "$bin" serve "$view" "$@"
+          SH
+          chmod 755 "$work/ctx/tensorfold-native"
+          cat > "$work/ctx/Dockerfile" <<DOCKERFILE
+          FROM $base
+          RUN rm /usr/local/bin/tensorfold-native
+          COPY tensorfold-native /usr/local/bin/tensorfold-native
+          COPY chat_template.jinja /opt/mirbad/glm53-chat-template.jinja
+          ENV HF_HUB_OFFLINE=1 TENSORFOLD_NO_UPDATE_CHECK=1 TENSORFOLD_NO_LIVE=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
+              TENSORFOLD_MEMORY_RESERVE_GIB=4.5 TENSORFOLD_PREFILL_SHARE=0.68 TF_BIN=/usr/local/bin/tensorfold-native \
+              TF_GLM_DENSE_BITS=8 TF_GLM_HEAD_BITS=8 TF_GLM_CLEAR_THINKING=1 TF_GLM_CE_EXCHANGE=0 TF_GLM_ABSORB_MMA=1 \
+              TF_GLM_W8A8=0 TF_GLM_RANK=0 TF_GLM_WORLD=1 TF_CUDA_DEVICE=0 TF_ROCE=0 TF_GLM_HOST_CACHE_GIB=0 \
+              TF_KV_PAGES=on TF_KV_SHARE=2 TF_PROMPT_CACHE_FIRST=1 TF_GLM_L2PF=1 TF_GLM_L2PF_SITES=f TF_EXTRA_EOS="<|assistant|>"
+          LABEL com.mirbadllm.recipe-commit=$ref
+          DOCKERFILE
+          docker build --platform linux/arm64 --progress plain -t "$image" "$work/ctx"
+          docker run --rm --network none --gpus all "$image" tensorfold-native --version
+          docker run --rm --network none "$image" cat /opt/tensorfold/BUILD-INFO | head -12
+          docker image inspect --format '{{.Id}} {{.Size}}' "$image"
